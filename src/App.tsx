@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { LazyMotion, domMax } from "framer-motion";
 import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 import LoadingIndicator from "./components/landing/LoadingIndicator";
 import RouteSeo from "./components/RouteSeo";
 import { SkinProvider } from "./components/theme/SkinProvider";
@@ -52,6 +53,7 @@ const App = () => (
           </Suspense>
         </BrowserRouter>
         <Analytics />
+        <SpeedInsights />
       </LazyMotion>
     </SkinProvider>
   </QueryClientProvider>
