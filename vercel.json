@@ -2,9 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "trailingSlash": false,
   "functions": {
+    "api/releases.ts": { "maxDuration": 15 },
     "api/specs.ts": { "maxDuration": 25 },
     "api/spec.ts": { "maxDuration": 25 },
-    "api/devicebot.ts": { "maxDuration": 25 },
+    "api/devicebot.ts": { "maxDuration": 10 },
     "api/sync-devices.ts": { "maxDuration": 25 },
     "api/reset.ts": { "maxDuration": 25 },
     "api/info.ts": { "maxDuration": 10 },
@@ -21,6 +22,20 @@
     }
   ],
   "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'sha256-A1DfB1IpcTxicRPywN19C4LppgB0I6g1QaAoPw6/5jw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://fdn2.gsmarena.com https://i.ibb.co; font-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
+        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
+        { "key": "Strict-Transport-Security", "value": "max-age=63072000; includeSubDomains; preload" }
+      ]
+    },
     {
       "source": "/admin/(.*)",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]

@@ -588,7 +588,10 @@ async function handleImageUpload(req: VercelRequest, res: VercelResponse) {
   }
 }
 
+import { guardAdminOrigin } from './_lib/http.js';
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (guardAdminOrigin(req, res)) return;
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');

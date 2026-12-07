@@ -318,15 +318,12 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse, action: stri
   return res.status(400).json({ error: `Unknown action ${action}` });
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  if (req.method === 'OPTIONS') return res.status(200).end();
+import { applyPublicCors, guardAdminOrigin } from './_lib/http.js';
 
-  // Admin ops (own SKINS_ADMIN_PASSWORD session). Routed by ?action=.
+export default async function handler(req: VercelRequest, res: VercelResponse) {
   const adminAction = String(req.query.action || '');
   if (adminAction) {
+    if (guardAdminOrigin(req, res)) return;
     if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN || !process.env.SKINS_ADMIN_PASSWORD) {
       return res.status(500).json({ error: 'Missing config. Set UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN and SKINS_ADMIN_PASSWORD on Vercel.' });
     }
@@ -335,9 +332,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return await handleAdmin(req, res, adminAction, redis);
     } catch (e) {
       console.error('[skins] admin error:', e);
-      return res.status(500).json({ error: `Admin failed: ${e instanceof Error ? e.message : 'unknown error'}` });
+      return res.status(500).json({ error: 'Admin operation failed' });
     }
   }
+
+  applyPublicCors(req, res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
 
   if (req.method === 'GET') {
     // Public status lookup for the app's own submissions (?status=id1,id2).
