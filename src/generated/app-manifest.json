@@ -1,0 +1,1251 @@
+{
+  "schemaVersion": 1,
+  "app": {
+    "versionName": "1.1.8",
+    "versionCode": 19,
+    "minSdk": 31,
+    "targetSdk": 37,
+    "license": "GPL-3.0",
+    "packageId": "com.frerox.toolz"
+  },
+  "toolCount": 51,
+  "categories": [
+    {
+      "id": "smart-flow",
+      "name": "Smart Flow & AI",
+      "tools": [
+        {
+          "slug": "ai-assistant",
+          "name": "AI Assistant",
+          "description": "Gemini Flash AI",
+          "route": "ai_assistant?chatId=-1&isCoachMode=false",
+          "icon": "auto_awesome",
+          "accent": "#8E24AA",
+          "beta": false,
+          "requiresNetwork": true
+        },
+        {
+          "slug": "whisper",
+          "name": "Whisper",
+          "description": "Private messaging",
+          "route": "whisper",
+          "icon": "chat",
+          "accent": "#00B0FF",
+          "beta": true,
+          "requiresNetwork": true
+        },
+        {
+          "slug": "search",
+          "name": "Search",
+          "description": "Search the web",
+          "route": "search",
+          "icon": "search",
+          "accent": "#3F51B5",
+          "beta": false,
+          "requiresNetwork": true
+        },
+        {
+          "slug": "focus-flow",
+          "name": "Focus Flow",
+          "description": "Flow insights",
+          "route": "focus_flow",
+          "icon": "toll",
+          "accent": "#1976D2",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "todo-list",
+          "name": "Todo List",
+          "description": "Physics tasks",
+          "route": "todo",
+          "icon": "task_alt",
+          "accent": "#43A047",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "notepad",
+          "name": "Notepad",
+          "description": "Quick notes",
+          "route": "notepad",
+          "icon": "description",
+          "accent": "#FDD835",
+          "beta": false,
+          "requiresNetwork": false
+        }
+      ]
+    },
+    {
+      "id": "time-agenda",
+      "name": "Time & Agenda",
+      "tools": [
+        {
+          "slug": "calendar",
+          "name": "Calendar",
+          "description": "Time agenda",
+          "route": "calendar",
+          "icon": "calendar_month",
+          "accent": "#1E88E5",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "timer",
+          "name": "Timer",
+          "description": "Countdown",
+          "route": "timer",
+          "icon": "timer",
+          "accent": "#43A047",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "stopwatch",
+          "name": "Stopwatch",
+          "description": "Laps",
+          "route": "stopwatch",
+          "icon": "history",
+          "accent": "#FB8C00",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "pomodoro",
+          "name": "Pomodoro",
+          "description": "Deep focus",
+          "route": "pomodoro",
+          "icon": "av_timer",
+          "accent": "#FF5252",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "world-clock",
+          "name": "World Clock",
+          "description": "Global time",
+          "route": "world_clock",
+          "icon": "public",
+          "accent": "#3949AB",
+          "beta": false,
+          "requiresNetwork": false
+        }
+      ]
+    },
+    {
+      "id": "media-audio",
+      "name": "Media & Audio",
+      "tools": [
+        {
+          "slug": "music-player",
+          "name": "Music Player",
+          "description": "Audio library",
+          "route": "music_player?tab=0",
+          "icon": "music_note",
+          "accent": "#D81B60",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "media-downloader",
+          "name": "Media Downloader",
+          "description": "YouTube • TikTok • Reels",
+          "route": "media_downloader",
+          "icon": "cloud_download",
+          "accent": "#00ACC1",
+          "beta": false,
+          "requiresNetwork": true
+        },
+        {
+          "slug": "voice-recorder",
+          "name": "Voice Recorder",
+          "description": "Audio memo",
+          "route": "voice_recorder",
+          "icon": "mic",
+          "accent": "#E53935",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "file-converter",
+          "name": "File Converter",
+          "description": "Media transform",
+          "route": "file_converter",
+          "icon": "transform",
+          "accent": "#FB8C00",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "sound-meter",
+          "name": "Sound Meter",
+          "description": "Noise DB",
+          "route": "sound_meter",
+          "icon": "graphic_eq",
+          "accent": "#00B0FF",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "background-remover",
+          "name": "Background Remover",
+          "description": "Remove BG with AI",
+          "route": "background_remover",
+          "icon": "portrait",
+          "accent": "#673AB7",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "living-frames",
+          "name": "Living Widgets",
+          "description": "GIF & video widgets",
+          "route": "living_widgets",
+          "icon": "image",
+          "accent": "#EC407A",
+          "beta": false,
+          "requiresNetwork": false
+        }
+      ]
+    },
+    {
+      "id": "utilities-math",
+      "name": "Utilities & Math",
+      "tools": [
+        {
+          "slug": "calculator",
+          "name": "Calculator",
+          "description": "Standard math",
+          "route": "calculator",
+          "icon": "calculate",
+          "accent": "#00ACC1",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "unit-converter",
+          "name": "Unit Converter",
+          "description": "Instant swap",
+          "route": "unit_converter",
+          "icon": "sync_alt",
+          "accent": "#3949AB",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "smart-encrypter",
+          "name": "Encrypter",
+          "description": "Secure data",
+          "route": "smart_encrypter",
+          "icon": "enhanced_encryption",
+          "accent": "#2E7D32",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "equation-solver",
+          "name": "Equation Solver",
+          "description": "Solve math",
+          "route": "equation_solver",
+          "icon": "functions",
+          "accent": "#5E35B1",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "pdf-reader",
+          "name": "PDF Reader",
+          "description": "View docs",
+          "route": "pdf_reader",
+          "icon": "picture_as_pdf",
+          "accent": "#E53935",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "tip-calculator",
+          "name": "Tip Calc",
+          "description": "Split bills",
+          "route": "tip_calculator",
+          "icon": "receipt_long",
+          "accent": "#D81B60",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "clipboard",
+          "name": "Clipboard",
+          "description": "History",
+          "route": "clipboard",
+          "icon": "content_paste",
+          "accent": "#546E7A",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "ruler",
+          "name": "Ruler",
+          "description": "Measure",
+          "route": "ruler",
+          "icon": "straighten",
+          "accent": "#6D4C41",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "web-to-app",
+          "name": "Web to App",
+          "description": "APK & Studio builder",
+          "route": "web_to_app",
+          "icon": "language",
+          "accent": "#2563EB",
+          "beta": false,
+          "requiresNetwork": true
+        }
+      ]
+    },
+    {
+      "id": "sensors-vision",
+      "name": "Sensors & Vision",
+      "tools": [
+        {
+          "slug": "scanner",
+          "name": "Scanner",
+          "description": "QR / Barcode",
+          "route": "scanner",
+          "icon": "qr_code_scanner",
+          "accent": "#546E7A",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "qr-generator",
+          "name": "QR Generator",
+          "description": "Create codes",
+          "route": "qr_generator",
+          "icon": "qr_code",
+          "accent": "#26A69A",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "flashlight",
+          "name": "Flashlight",
+          "description": "Torch tools",
+          "route": "flashlight",
+          "icon": "flashlight_on",
+          "accent": "#FFD600",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "screen-light",
+          "name": "Screen Light",
+          "description": "Bright display",
+          "route": "screen_light",
+          "icon": "laptop",
+          "accent": "#81D4FA",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "magnifier",
+          "name": "Magnifier",
+          "description": "Camera zoom",
+          "route": "magnifier",
+          "icon": "zoom_in",
+          "accent": "#00ACC1",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "compass",
+          "name": "Compass",
+          "description": "Navigation",
+          "route": "compass",
+          "icon": "explore",
+          "accent": "#00897B",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "bubble-level",
+          "name": "Bubble Level",
+          "description": "Leveling",
+          "route": "bubble_level",
+          "icon": "architecture",
+          "accent": "#7CB342",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "light-meter",
+          "name": "Light Meter",
+          "description": "Lux measure",
+          "route": "light_meter",
+          "icon": "light_mode",
+          "accent": "#FBC02D",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "speedometer",
+          "name": "Speedometer",
+          "description": "GPS Speed",
+          "route": "speedometer",
+          "icon": "speed",
+          "accent": "#1976D2",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "altimeter",
+          "name": "Altimeter",
+          "description": "Altitude",
+          "route": "altimeter",
+          "icon": "terrain",
+          "accent": "#795548",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "color-picker",
+          "name": "Color Picker",
+          "description": "Identify color",
+          "route": "color_picker",
+          "icon": "palette",
+          "accent": "#6200EA",
+          "beta": false,
+          "requiresNetwork": false
+        }
+      ]
+    },
+    {
+      "id": "system-health",
+      "name": "System & Health",
+      "tools": [
+        {
+          "slug": "password-vault",
+          "name": "Password Vault",
+          "description": "Encrypted",
+          "route": "password_vault",
+          "icon": "security",
+          "accent": "#2E7D32",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "network-tweaks",
+          "name": "Network Tweaks",
+          "description": "Power tools",
+          "route": "wifi_tweaks",
+          "icon": "network_check",
+          "accent": "#1976D2",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "password-generator",
+          "name": "Random Gen",
+          "description": "Secure keys",
+          "route": "password_generator",
+          "icon": "key",
+          "accent": "#455A64",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "device-info",
+          "name": "Device Info",
+          "description": "Hardware",
+          "route": "device_info",
+          "icon": "info",
+          "accent": "#757575",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "battery-info",
+          "name": "Battery Info",
+          "description": "Status",
+          "route": "battery_info",
+          "icon": "battery_charging_full",
+          "accent": "#2E7D32",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "file-cleaner",
+          "name": "File Cleaner",
+          "description": "Storage",
+          "route": "file_cleaner",
+          "icon": "cleaning_services",
+          "accent": "#D81B60",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "step-counter",
+          "name": "Step Counter",
+          "description": "Fitness",
+          "route": "step_counter",
+          "icon": "directions_run",
+          "accent": "#43A047",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "notification-vault",
+          "name": "Notification Vault",
+          "description": "Logs",
+          "route": "notification_vault",
+          "icon": "verified_user",
+          "accent": "#3949AB",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "bmi-calculator",
+          "name": "BMI Calc",
+          "description": "Health",
+          "route": "bmi_calculator",
+          "icon": "monitor_weight",
+          "accent": "#00ACC1",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "periodic-table",
+          "name": "Periodic Table",
+          "description": "Elements",
+          "route": "periodic_table",
+          "icon": "science",
+          "accent": "#5E35B1",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "caffeinate",
+          "name": "Caffeinate",
+          "description": "Wake mode",
+          "route": "caffeinate",
+          "icon": "coffee",
+          "accent": "#6F4E37",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "flip-coin",
+          "name": "Flip Coin",
+          "description": "Decide",
+          "route": "flip_coin",
+          "icon": "casino",
+          "accent": "#FB8C00",
+          "beta": false,
+          "requiresNetwork": false
+        },
+        {
+          "slug": "purge-shot",
+          "name": "PurgeShot",
+          "description": "Auto-delete shots",
+          "route": "purge_shot",
+          "icon": "delete_sweep",
+          "accent": "#EF6C00",
+          "beta": false,
+          "requiresNetwork": false
+        }
+      ]
+    }
+  ],
+  "skins": [
+    {
+      "id": "legacy-default",
+      "name": "Toolz Default",
+      "author": "Toolz",
+      "description": "Classic citrus + ocean with Grape Haze icon.",
+      "themeMode": "SYSTEM",
+      "dynamicColor": true,
+      "primary": null,
+      "secondary": null,
+      "gradient": true,
+      "iconPresetId": "grape-haze",
+      "featured": true
+    },
+    {
+      "id": "legacy-midnight",
+      "name": "Midnight Mono",
+      "author": "Toolz",
+      "description": "Pure black icon, system theme, dynamic on.",
+      "themeMode": "SYSTEM",
+      "dynamicColor": true,
+      "primary": null,
+      "secondary": null,
+      "gradient": false,
+      "iconPresetId": "midnight",
+      "featured": true
+    },
+    {
+      "id": "legacy-grape",
+      "name": "Grape Haze",
+      "author": "Toolz",
+      "description": "Signature purple, light or dark.",
+      "themeMode": "SYSTEM",
+      "dynamicColor": false,
+      "primary": "#7B2FBE",
+      "secondary": "#B07FE8",
+      "gradient": true,
+      "iconPresetId": "grape-haze",
+      "featured": false
+    },
+    {
+      "id": "legacy-lagoon",
+      "name": "Lagoon Deep",
+      "author": "Toolz",
+      "description": "Teal dark theme lovers.",
+      "themeMode": "DARK",
+      "dynamicColor": false,
+      "primary": "#0C7E78",
+      "secondary": "#5FBFB4",
+      "gradient": true,
+      "iconPresetId": "lagoon",
+      "featured": false
+    },
+    {
+      "id": "legacy-paper",
+      "name": "Paper",
+      "author": "Toolz",
+      "description": "Clean light appearance.",
+      "themeMode": "LIGHT",
+      "dynamicColor": false,
+      "primary": "#CC5A17",
+      "secondary": "#0C7E78",
+      "gradient": true,
+      "iconPresetId": "paper-light",
+      "featured": false
+    },
+    {
+      "id": "legacy-carbon",
+      "name": "Carbon",
+      "author": "Toolz",
+      "description": "AMOLED dark, no gradient.",
+      "themeMode": "DARK",
+      "dynamicColor": false,
+      "primary": "#EDEDF2",
+      "secondary": "#9AA3B2",
+      "gradient": false,
+      "iconPresetId": "carbon",
+      "featured": false
+    }
+  ],
+  "iconPresets": [
+    {
+      "id": "liquid-glass",
+      "name": "Liquid Glass",
+      "tag": "Vivid",
+      "rim": "#DFBCFF",
+      "bodyStart": "#8534CE",
+      "bodyEnd": "#120A22",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#7B2FBE",
+      "themeSecondaryLight": "#0C7E78",
+      "themePrimaryDark": "#D5B9EE",
+      "themeSecondaryDark": "#9AD9D2"
+    },
+    {
+      "id": "grape-haze",
+      "name": "Grape Haze",
+      "tag": "Vivid",
+      "rim": "#DFBCFF",
+      "bodyStart": "#8534CE",
+      "bodyEnd": "#D5B9EE",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#7B2FBE",
+      "themeSecondaryLight": "#0C7E78",
+      "themePrimaryDark": "#D5B9EE",
+      "themeSecondaryDark": "#9AD9D2"
+    },
+    {
+      "id": "grape-deep",
+      "name": "Grape Deep",
+      "tag": "Dark",
+      "rim": "#9D8AAE",
+      "bodyStart": "#370068",
+      "bodyEnd": "#130024",
+      "disc": "#BEBEBE",
+      "themePrimaryLight": "#370068",
+      "themeSecondaryLight": "#7E57C2",
+      "themePrimaryDark": "#E1BEE7",
+      "themeSecondaryDark": "#B39DDB"
+    },
+    {
+      "id": "lagoon",
+      "name": "Lagoon",
+      "tag": "Dark",
+      "rim": "#4CB3AE",
+      "bodyStart": "#00393F",
+      "bodyEnd": "#002925",
+      "disc": "#74DFD5",
+      "themePrimaryLight": "#0C7E78",
+      "themeSecondaryLight": "#004D40",
+      "themePrimaryDark": "#74DFD5",
+      "themeSecondaryDark": "#B7F1EA"
+    },
+    {
+      "id": "mono-grey",
+      "name": "Mono Grey",
+      "tag": "Mono",
+      "rim": "#BEBEBE",
+      "bodyStart": "#444444",
+      "bodyEnd": "#232323",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#444444",
+      "themeSecondaryLight": "#616161",
+      "themePrimaryDark": "#E0E0E0",
+      "themeSecondaryDark": "#9E9E9E"
+    },
+    {
+      "id": "midnight",
+      "name": "Midnight",
+      "tag": "Mono",
+      "rim": "#4A4A4A",
+      "bodyStart": "#000000",
+      "bodyEnd": "#3A3A42",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#000000",
+      "themeSecondaryLight": "#616161",
+      "themePrimaryDark": "#F5F5F5",
+      "themeSecondaryDark": "#BDBDBD"
+    },
+    {
+      "id": "legacy-citrus",
+      "name": "Legacy Citrus",
+      "tag": "Legacy",
+      "rim": "#FFDCC6",
+      "bodyStart": "#CC5A17",
+      "bodyEnd": "#7A3408",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#B94E12",
+      "themeSecondaryLight": "#0C7E78",
+      "themePrimaryDark": "#FFDCC6",
+      "themeSecondaryDark": "#B7F1EA"
+    },
+    {
+      "id": "legacy-ocean",
+      "name": "Legacy Ocean",
+      "tag": "Legacy",
+      "rim": "#B7F1EA",
+      "bodyStart": "#0C7E78",
+      "bodyEnd": "#06403D",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#0C7E78",
+      "themeSecondaryLight": "#B94E12",
+      "themePrimaryDark": "#B7F1EA",
+      "themeSecondaryDark": "#FFDCC6"
+    },
+    {
+      "id": "legacy-night",
+      "name": "Legacy Night",
+      "tag": "Legacy",
+      "rim": "#FFB785",
+      "bodyStart": "#100D0B",
+      "bodyEnd": "#3A2415",
+      "disc": "#FFB785",
+      "themePrimaryLight": "#3A2415",
+      "themeSecondaryLight": "#8D4A1F",
+      "themePrimaryDark": "#FFB785",
+      "themeSecondaryDark": "#D7A67C"
+    },
+    {
+      "id": "paper-light",
+      "name": "Paper Light",
+      "tag": "Light",
+      "rim": "#CC5A17",
+      "bodyStart": "#FCF9F6",
+      "bodyEnd": "#E3D2BE",
+      "disc": "#CC5A17",
+      "themePrimaryLight": "#B94E12",
+      "themeSecondaryLight": "#0C7E78",
+      "themePrimaryDark": "#FFDCC6",
+      "themeSecondaryDark": "#B7F1EA"
+    },
+    {
+      "id": "paper-dark",
+      "name": "Paper Dark",
+      "tag": "Dark",
+      "rim": "#FBF8FF",
+      "bodyStart": "#1B1B1F",
+      "bodyEnd": "#000000",
+      "disc": "#FBF8FF",
+      "themePrimaryLight": "#1B1B1F",
+      "themeSecondaryLight": "#5C5C66",
+      "themePrimaryDark": "#FBF8FF",
+      "themeSecondaryDark": "#C9C9D4"
+    },
+    {
+      "id": "citrus-pop",
+      "name": "Citrus Pop",
+      "tag": "Vivid",
+      "rim": "#FFDCC6",
+      "bodyStart": "#FF6D00",
+      "bodyEnd": "#CC5A17",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#B94E12",
+      "themeSecondaryLight": "#4E342E",
+      "themePrimaryDark": "#FFCC80",
+      "themeSecondaryDark": "#D7CCC8"
+    },
+    {
+      "id": "ocean-pop",
+      "name": "Ocean Pop",
+      "tag": "Vivid",
+      "rim": "#00201D",
+      "bodyStart": "#00BFA5",
+      "bodyEnd": "#0C7E78",
+      "disc": "#00201D",
+      "themePrimaryLight": "#00796B",
+      "themeSecondaryLight": "#00201D",
+      "themePrimaryDark": "#80CBC4",
+      "themeSecondaryDark": "#4DB6AC"
+    },
+    {
+      "id": "royal",
+      "name": "Royal",
+      "tag": "Vivid",
+      "rim": "#D8E7FF",
+      "bodyStart": "#2968C8",
+      "bodyEnd": "#001B3F",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#2968C8",
+      "themeSecondaryLight": "#001B3F",
+      "themePrimaryDark": "#D8E7FF",
+      "themeSecondaryDark": "#A9C8FF"
+    },
+    {
+      "id": "rose",
+      "name": "Rose",
+      "tag": "Vivid",
+      "rim": "#FFD9E2",
+      "bodyStart": "#C81E5B",
+      "bodyEnd": "#7A0F36",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#C81E5B",
+      "themeSecondaryLight": "#7A0F36",
+      "themePrimaryDark": "#F8BBD0",
+      "themeSecondaryDark": "#F48FB1"
+    },
+    {
+      "id": "mint",
+      "name": "Mint",
+      "tag": "Dark",
+      "rim": "#B7F1EA",
+      "bodyStart": "#0F5132",
+      "bodyEnd": "#07271A",
+      "disc": "#B7F1EA",
+      "themePrimaryLight": "#0F5132",
+      "themeSecondaryLight": "#00695C",
+      "themePrimaryDark": "#B7F1EA",
+      "themeSecondaryDark": "#A5D6A7"
+    },
+    {
+      "id": "sand",
+      "name": "Sand",
+      "tag": "Light",
+      "rim": "#5C4A32",
+      "bodyStart": "#E8DCC8",
+      "bodyEnd": "#C2AF8E",
+      "disc": "#5C4A32",
+      "themePrimaryLight": "#5C4A32",
+      "themeSecondaryLight": "#7A5C3E",
+      "themePrimaryDark": "#E8DCC8",
+      "themeSecondaryDark": "#D7C9A8"
+    },
+    {
+      "id": "slate",
+      "name": "Slate",
+      "tag": "Dark",
+      "rim": "#9AA3B2",
+      "bodyStart": "#2B2F36",
+      "bodyEnd": "#121419",
+      "disc": "#EDF0F4",
+      "themePrimaryLight": "#2B2F36",
+      "themeSecondaryLight": "#546E7A",
+      "themePrimaryDark": "#EDF0F4",
+      "themeSecondaryDark": "#B0BEC5"
+    },
+    {
+      "id": "snow",
+      "name": "Snow",
+      "tag": "Light",
+      "rim": "#1B1B1F",
+      "bodyStart": "#FFFFFF",
+      "bodyEnd": "#D7DCE4",
+      "disc": "#1B1B1F",
+      "themePrimaryLight": "#1B1B1F",
+      "themeSecondaryLight": "#424242",
+      "themePrimaryDark": "#FFFFFF",
+      "themeSecondaryDark": "#E0E0E0"
+    },
+    {
+      "id": "carbon",
+      "name": "Carbon",
+      "tag": "Mono",
+      "rim": "#3A3A42",
+      "bodyStart": "#101014",
+      "bodyEnd": "#33333E",
+      "disc": "#EDEDF2",
+      "themePrimaryLight": "#101014",
+      "themeSecondaryLight": "#3A3A42",
+      "themePrimaryDark": "#EDEDF2",
+      "themeSecondaryDark": "#B9B9C7"
+    },
+    {
+      "id": "cobalt",
+      "name": "Cobalt",
+      "tag": "Dark",
+      "rim": "#7F9CFF",
+      "bodyStart": "#1A2340",
+      "bodyEnd": "#0B1030",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#283593",
+      "themeSecondaryLight": "#1A2340",
+      "themePrimaryDark": "#C5CAE9",
+      "themeSecondaryDark": "#9FA8DA"
+    },
+    {
+      "id": "sunset",
+      "name": "Sunset",
+      "tag": "Vivid",
+      "rim": "#7A1E3C",
+      "bodyStart": "#FF8A3D",
+      "bodyEnd": "#C81E5B",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#C81E5B",
+      "themeSecondaryLight": "#7A1E3C",
+      "themePrimaryDark": "#FFAB91",
+      "themeSecondaryDark": "#F8BBD0"
+    },
+    {
+      "id": "forest",
+      "name": "Forest",
+      "tag": "Dark",
+      "rim": "#95D5B2",
+      "bodyStart": "#1B4332",
+      "bodyEnd": "#0A1F16",
+      "disc": "#D8F3DC",
+      "themePrimaryLight": "#1B4332",
+      "themeSecondaryLight": "#2E7D32",
+      "themePrimaryDark": "#D8F3DC",
+      "themeSecondaryDark": "#A5D6A7"
+    },
+    {
+      "id": "lavender",
+      "name": "Lavender",
+      "tag": "Light",
+      "rim": "#7B2FBE",
+      "bodyStart": "#E6DEF7",
+      "bodyEnd": "#BFA8E6",
+      "disc": "#7B2FBE",
+      "themePrimaryLight": "#7B2FBE",
+      "themeSecondaryLight": "#4527A0",
+      "themePrimaryDark": "#E6DEF7",
+      "themeSecondaryDark": "#D1C4E9"
+    },
+    {
+      "id": "peach",
+      "name": "Peach",
+      "tag": "Light",
+      "rim": "#CC5A17",
+      "bodyStart": "#FFDCC6",
+      "bodyEnd": "#F0A878",
+      "disc": "#CC5A17",
+      "themePrimaryLight": "#B94E12",
+      "themeSecondaryLight": "#6D4C41",
+      "themePrimaryDark": "#FFDCC6",
+      "themeSecondaryDark": "#E8C39E"
+    },
+    {
+      "id": "crimson",
+      "name": "Crimson",
+      "tag": "Vivid",
+      "rim": "#FFD9DE",
+      "bodyStart": "#B42346",
+      "bodyEnd": "#5F1023",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#B42346",
+      "themeSecondaryLight": "#5F1023",
+      "themePrimaryDark": "#FFD9DE",
+      "themeSecondaryDark": "#F4A9BC"
+    },
+    {
+      "id": "ember",
+      "name": "Ember",
+      "tag": "Vivid",
+      "rim": "#FFE3C2",
+      "bodyStart": "#E8590C",
+      "bodyEnd": "#7A2E0E",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#BF360C",
+      "themeSecondaryLight": "#5D2A00",
+      "themePrimaryDark": "#FFE3C2",
+      "themeSecondaryDark": "#F5B47C"
+    },
+    {
+      "id": "arctic",
+      "name": "Arctic",
+      "tag": "Light",
+      "rim": "#0B3B4F",
+      "bodyStart": "#E8F4F8",
+      "bodyEnd": "#A9CBD9",
+      "disc": "#0B3B4F",
+      "themePrimaryLight": "#0B3B4F",
+      "themeSecondaryLight": "#01579B",
+      "themePrimaryDark": "#E8F4F8",
+      "themeSecondaryDark": "#B3E5FC"
+    },
+    {
+      "id": "dusk",
+      "name": "Dusk",
+      "tag": "Dark",
+      "rim": "#A78BFA",
+      "bodyStart": "#2E1A5E",
+      "bodyEnd": "#100826",
+      "disc": "#EDE9FE",
+      "themePrimaryLight": "#2E1A5E",
+      "themeSecondaryLight": "#5E35B1",
+      "themePrimaryDark": "#A78BFA",
+      "themeSecondaryDark": "#EDE9FE"
+    },
+    {
+      "id": "moss",
+      "name": "Moss",
+      "tag": "Dark",
+      "rim": "#A8D5BA",
+      "bodyStart": "#1E4D3B",
+      "bodyEnd": "#0A241C",
+      "disc": "#C7F0D8",
+      "themePrimaryLight": "#1E4D3B",
+      "themeSecondaryLight": "#33691E",
+      "themePrimaryDark": "#C7F0D8",
+      "themeSecondaryDark": "#A5D6A7"
+    },
+    {
+      "id": "amber",
+      "name": "Amber",
+      "tag": "Vivid",
+      "rim": "#7A4A00",
+      "bodyStart": "#FFB703",
+      "bodyEnd": "#FB8500",
+      "disc": "#402E00",
+      "themePrimaryLight": "#A85E00",
+      "themeSecondaryLight": "#402E00",
+      "themePrimaryDark": "#FFE082",
+      "themeSecondaryDark": "#FFCC80"
+    },
+    {
+      "id": "bubblegum",
+      "name": "Bubblegum",
+      "tag": "Vivid",
+      "rim": "#FFE3EE",
+      "bodyStart": "#F06292",
+      "bodyEnd": "#AD1457",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#AD1457",
+      "themeSecondaryLight": "#6A1B9A",
+      "themePrimaryDark": "#FCE4EC",
+      "themeSecondaryDark": "#F48FB1"
+    },
+    {
+      "id": "tangerine",
+      "name": "Tangerine",
+      "tag": "Vivid",
+      "rim": "#5D3A00",
+      "bodyStart": "#FFA726",
+      "bodyEnd": "#FB8C00",
+      "disc": "#402600",
+      "themePrimaryLight": "#BF360C",
+      "themeSecondaryLight": "#402600",
+      "themePrimaryDark": "#FFD8A8",
+      "themeSecondaryDark": "#FFAB40"
+    },
+    {
+      "id": "lime",
+      "name": "Lime",
+      "tag": "Vivid",
+      "rim": "#2E4400",
+      "bodyStart": "#9BC53D",
+      "bodyEnd": "#4C6A00",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#4C6A00",
+      "themeSecondaryLight": "#2E4400",
+      "themePrimaryDark": "#DCE775",
+      "themeSecondaryDark": "#C0CA33"
+    },
+    {
+      "id": "teal-pop",
+      "name": "Teal Pop",
+      "tag": "Vivid",
+      "rim": "#00332E",
+      "bodyStart": "#2DD4BF",
+      "bodyEnd": "#0F766E",
+      "disc": "#00332E",
+      "themePrimaryLight": "#00796B",
+      "themeSecondaryLight": "#00332E",
+      "themePrimaryDark": "#80CBC4",
+      "themeSecondaryDark": "#B2DFDB"
+    },
+    {
+      "id": "sky",
+      "name": "Sky",
+      "tag": "Light",
+      "rim": "#0C4A6E",
+      "bodyStart": "#E0F2FE",
+      "bodyEnd": "#7DD3FC",
+      "disc": "#0C4A6E",
+      "themePrimaryLight": "#0C4A6E",
+      "themeSecondaryLight": "#01579B",
+      "themePrimaryDark": "#E0F2FE",
+      "themeSecondaryDark": "#B3E5FC"
+    },
+    {
+      "id": "indigo-pop",
+      "name": "Indigo Pop",
+      "tag": "Vivid",
+      "rim": "#E0E7FF",
+      "bodyStart": "#6366F1",
+      "bodyEnd": "#3730A3",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#3949AB",
+      "themeSecondaryLight": "#1A237E",
+      "themePrimaryDark": "#C5CAE9",
+      "themeSecondaryDark": "#9FA8DA"
+    },
+    {
+      "id": "violet-haze",
+      "name": "Violet Haze",
+      "tag": "Light",
+      "rim": "#4C1D95",
+      "bodyStart": "#F3E8FF",
+      "bodyEnd": "#C4B5FD",
+      "disc": "#4C1D95",
+      "themePrimaryLight": "#4C1D95",
+      "themeSecondaryLight": "#7B1FA2",
+      "themePrimaryDark": "#F3E8FF",
+      "themeSecondaryDark": "#E1BEE7"
+    },
+    {
+      "id": "mocha",
+      "name": "Mocha",
+      "tag": "Dark",
+      "rim": "#D7CCC8",
+      "bodyStart": "#4E342E",
+      "bodyEnd": "#211512",
+      "disc": "#EFDCD2",
+      "themePrimaryLight": "#4E342E",
+      "themeSecondaryLight": "#795548",
+      "themePrimaryDark": "#EFDCD2",
+      "themeSecondaryDark": "#D7CCC8"
+    },
+    {
+      "id": "olive",
+      "name": "Olive",
+      "tag": "Dark",
+      "rim": "#A8BD6E",
+      "bodyStart": "#556B2F",
+      "bodyEnd": "#2A3500",
+      "disc": "#F1F5D6",
+      "themePrimaryLight": "#556B2F",
+      "themeSecondaryLight": "#2A3500",
+      "themePrimaryDark": "#E6EE9C",
+      "themeSecondaryDark": "#C5D6A0"
+    },
+    {
+      "id": "rose-gold",
+      "name": "Rose Gold",
+      "tag": "Light",
+      "rim": "#7A4A2E",
+      "bodyStart": "#F7D8C4",
+      "bodyEnd": "#E8A87C",
+      "disc": "#7A4A2E",
+      "themePrimaryLight": "#7A4A2E",
+      "themeSecondaryLight": "#8D5A2B",
+      "themePrimaryDark": "#F7D8C4",
+      "themeSecondaryDark": "#EFC9A8"
+    },
+    {
+      "id": "storm",
+      "name": "Storm",
+      "tag": "Mono",
+      "rim": "#616161",
+      "bodyStart": "#757575",
+      "bodyEnd": "#212121",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#424242",
+      "themeSecondaryLight": "#616161",
+      "themePrimaryDark": "#E0E0E0",
+      "themeSecondaryDark": "#BDBDBD"
+    },
+    {
+      "id": "crimson-deep",
+      "name": "Crimson Deep",
+      "tag": "Dark",
+      "rim": "#FF8A80",
+      "bodyStart": "#7F1D1D",
+      "bodyEnd": "#2A0808",
+      "disc": "#FFD9DE",
+      "themePrimaryLight": "#7F1D1D",
+      "themeSecondaryLight": "#B71C1C",
+      "themePrimaryDark": "#FFD9DE",
+      "themeSecondaryDark": "#EF9A9A"
+    },
+    {
+      "id": "system-auto",
+      "name": "System Auto",
+      "tag": "Adaptive",
+      "rim": "#DFBCFF",
+      "bodyStart": "#8534CE",
+      "bodyEnd": "#D5B9EE",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#7B2FBE",
+      "themeSecondaryLight": "#0C7E78",
+      "themePrimaryDark": "#D5B9EE",
+      "themeSecondaryDark": "#9AD9D2"
+    },
+    {
+      "id": "dynamic-glow",
+      "name": "Dynamic Glow",
+      "tag": "Adaptive",
+      "rim": "#D8E2FF",
+      "bodyStart": "#2962FF",
+      "bodyEnd": "#1B3FA8",
+      "disc": "#FFFFFF",
+      "themePrimaryLight": "#2962FF",
+      "themeSecondaryLight": "#0F766E",
+      "themePrimaryDark": "#D8E2FF",
+      "themeSecondaryDark": "#A7F3D0"
+    }
+  ],
+  "integrations": [
+    {
+      "id": "whisper",
+      "name": "Whisper",
+      "status": "beta",
+      "summary": "End-to-end encrypted messaging with UnifiedPush wake-ups."
+    },
+    {
+      "id": "media-downloader",
+      "name": "Media Downloader",
+      "status": "stable",
+      "summary": "Saves YouTube, TikTok and Reels with quality picker and audio-only mode."
+    },
+    {
+      "id": "ai-assistant",
+      "name": "AI Assistant",
+      "status": "stable",
+      "summary": "On-demand assistant inside Smart Flow when you opt in."
+    }
+  ],
+  "screenshots": [],
+  "assets": {
+    "logo": "toolz-logo.png"
+  }
+}

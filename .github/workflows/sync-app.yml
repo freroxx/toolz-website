@@ -1,0 +1,31 @@
+name: Sync App Manifest
+
+on:
+  repository_dispatch:
+    types: [app-manifest-updated]
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Sync from toolz repo
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TOOLZ_SYNC_REF: ${{ github.event.client_payload.ref || 'master' }}
+        run: bun run sync:app
+      - name: Verify
+        run: bun run typecheck:api && bun run test && bun run build
+      - name: Commit if changed
+        run: |
+          git config user.name "toolz-bot"
+          git config user.email "bot@toolz.local"
+          git add src/generated public/app
+          git diff --cached --quiet || (git commit -m "chore(sync): app manifest $(date -u +%F)" && git push)
