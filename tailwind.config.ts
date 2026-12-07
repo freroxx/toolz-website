@@ -17,9 +17,9 @@ export default {
     },
     extend: {
       fontFamily: {
-        sans: ["Roboto Flex", "system-ui", "sans-serif"],
-        display: ["Roboto Flex", "sans-serif"],
-        google: ["Roboto Flex", "sans-serif"],
+        sans: ["Roboto Flex Variable", "Roboto Flex", "system-ui", "sans-serif"],
+        display: ["Roboto Flex Variable", "Roboto Flex", "sans-serif"],
+        google: ["Roboto Flex Variable", "Roboto Flex", "sans-serif"],
       },
       colors: {
         /* Shadcn bridge tokens */

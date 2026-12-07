@@ -1,20 +1,19 @@
-/** Shared M3 Expressive spring presets. */
+/**
+ * DashMotion — M3 Expressive spring & tween presets matching the Android app.
+ */
 
-// Fast spatial — buttons, chips, small components (M3 Expressive Fast Spatial)
-export const SPRING_BOUNCY = { type: "spring", stiffness: 800, damping: 20, mass: 0.8 } as const;
-// Default spatial — mid-sized containers, cards
-export const SPRING_STANDARD = { type: "spring", stiffness: 380, damping: 28 } as const;
-// Slow spatial — large layout transitions, page elements
-export const SPRING_SLOW = { type: "spring", stiffness: 200, damping: 24 } as const;
+export const DASH_MOTION = {
+  spatial: { type: "spring", damping: 24, stiffness: 280, mass: 0.9 } as const,
+  fast: { type: "spring", damping: 20, stiffness: 650, mass: 0.65 } as const,
+  settled: { type: "spring", damping: 32, stiffness: 380, mass: 1.0 } as const,
+  effects: { duration: 0.22, ease: [0.4, 0, 0.2, 1] } as const,
+};
 
-// Press interaction: compress then bounce back
-export const PRESS_SPRING = { type: "spring", stiffness: 800, damping: 15, mass: 0.8 } as const;
-
-// Staggered entrance: cards, sections sliding in
-export const ENTRANCE_SPRING = { type: "spring", damping: 20, stiffness: 350 } as const;
-
-// Navigation indicator pill movement
-export const INDICATOR_SPRING = { type: "spring", stiffness: 500, damping: 30 } as const;
-
-// Layout transitions: large containers
-export const LAYOUT_SPRING = { type: "spring", damping: 24, stiffness: 200 } as const;
+// Backwards-compatible aliases used across existing components
+export const SPRING_BOUNCY = DASH_MOTION.fast;
+export const SPRING_STANDARD = DASH_MOTION.settled;
+export const SPRING_SLOW = DASH_MOTION.spatial;
+export const PRESS_SPRING = DASH_MOTION.fast;
+export const ENTRANCE_SPRING = DASH_MOTION.spatial;
+export const INDICATOR_SPRING = { type: "spring", stiffness: 500, damping: 32 } as const;
+export const LAYOUT_SPRING = DASH_MOTION.spatial;

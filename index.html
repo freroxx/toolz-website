@@ -4,20 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <title>Toolz — One home. All your tools.</title>
+    <title>Toolz: One home, all your tools.</title>
     <meta
       name="description"
-      content="Toolz is a free, open-source Android utility suite: 50+ tools in one APK. Offline-first, encrypted vaults, no ads, no tracking."
+      content="Toolz is a free, open-source Android utility suite: 51 tools on the dashboard in one APK. Offline-first, encrypted vaults, no ads, no tracking."
     />
     <meta name="author" content="frerox" />
     <meta
       name="robots"
       content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
     />
-    <meta name="theme-color" content="#120922" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0B0714" />
+    <meta name="color-scheme" content="dark light" />
 
-    <!-- Apply the saved skin mode before first paint to avoid a dark/light flash. -->
     <script>
       (function () {
         try {
@@ -35,7 +34,7 @@
           var meta = document.querySelector('meta[name="theme-color"]');
           if (!meta) return;
           if (skin === "site-default") {
-            meta.setAttribute("content", resolved === "light" ? "#FAF6FE" : "#120922");
+            meta.setAttribute("content", resolved === "light" ? "#FCF9F6" : "#0B0714");
           } else {
             var saved = localStorage.getItem("toolz-site-skin-theme-color");
             if (saved) meta.setAttribute("content", saved);
@@ -50,34 +49,28 @@
     <link rel="apple-touch-icon" href="/favicon.png" />
     <link rel="alternate" type="application/rss+xml" title="Toolz news" href="/api/news-rss" />
 
-    <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Toolz" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:url" content="https://toolz-app.vercel.app/" />
-    <meta property="og:title" content="Toolz — One home. All your tools." />
+    <meta property="og:title" content="Toolz: One home, all your tools." />
     <meta
       property="og:description"
-      content="Free, open-source Android utility suite: 50+ tools in one APK. Offline-first, no ads, no tracking."
+      content="Free, open-source Android utility suite: 51 dashboard tools in one APK. Offline-first, no ads, no tracking."
     />
     <meta property="og:image" content="https://toolz-app.vercel.app/logo.png" />
     <meta property="og:image:width" content="1080" />
     <meta property="og:image:height" content="1080" />
     <meta property="og:image:alt" content="Toolz logo: a purple T-shaped mark" />
 
-    <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Toolz — One home. All your tools." />
+    <meta name="twitter:title" content="Toolz: One home, all your tools." />
     <meta
       name="twitter:description"
-      content="Free, open-source Android utility suite: 50+ tools in one APK. Offline-first, no ads, no tracking."
+      content="Free, open-source Android utility suite: 51 dashboard tools in one APK. Offline-first, no ads, no tracking."
     />
     <meta name="twitter:image" content="https://toolz-app.vercel.app/logo.png" />
     <meta name="twitter:image:alt" content="Toolz logo: a purple T-shaped mark" />
-
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="preconnect" href="https://fdn2.gsmarena.com" />
 
     <script type="application/ld+json">
       {
@@ -104,7 +97,7 @@
             "@id": "https://toolz-app.vercel.app/#website",
             "url": "https://toolz-app.vercel.app/",
             "name": "Toolz",
-            "description": "Free, open-source Android utility suite with 50+ offline-first tools.",
+            "description": "Free, open-source Android utility suite with 51 dashboard tools.",
             "inLanguage": "en",
             "publisher": { "@id": "https://toolz-app.vercel.app/#organization" }
           },
@@ -115,19 +108,18 @@
             "applicationCategory": "UtilitiesApplication",
             "applicationSubCategory": "Android utility suite",
             "operatingSystem": "Android 12+",
-            "softwareVersion": "latest",
-            "description": "50+ privacy-first Android tools in a single APK: file utilities, device info, converters, vaults and more. Offline-first, free and open source.",
+            "softwareVersion": "1.1.8",
+            "description": "51 privacy-first Android tools on the dashboard in a single APK: file utilities, device info, converters, vaults and more. Offline-first, free and open source.",
             "url": "https://toolz-app.vercel.app/",
-            "downloadUrl": "https://github.com/freroxx/toolz/releases/latest",
-            "codeRepository": "https://github.com/freroxx/toolz",
+            "downloadUrl": "https://toolz-app.vercel.app/downloads",
             "license": "https://www.gnu.org/licenses/gpl-3.0.html",
-            "image": "https://toolz-app.vercel.app/logo.png",
+            "isAccessibleForFree": true,
             "offers": {
               "@type": "Offer",
               "price": "0",
               "priceCurrency": "USD"
             },
-            "publisher": { "@id": "https://toolz-app.vercel.app/#organization" }
+            "author": { "@id": "https://toolz-app.vercel.app/#organization" }
           }
         ]
       }
@@ -135,18 +127,6 @@
   </head>
   <body>
     <div id="root"></div>
-    <noscript>
-      <div style="max-width: 42rem; margin: 0 auto; padding: 4rem 1.5rem; color: #efe7f8; background: #120922; font-family: system-ui, sans-serif; line-height: 1.6">
-        <h1>Toolz — one home for all your Android tools</h1>
-        <p>
-          Toolz is a free, open-source Android utility suite with 50+ offline-first tools,
-          encrypted vaults, and no ads or tracking. JavaScript is required for the interactive
-          site; you can still browse the
-          <a style="color: #c9a5ee" href="https://github.com/freroxx/toolz">source on GitHub</a>
-          or read the <a style="color: #c9a5ee" href="/api/info">specs API documentation</a>.
-        </p>
-      </div>
-    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
