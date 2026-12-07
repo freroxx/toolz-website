@@ -1,338 +1,185 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import { Newspaper, ArrowLeft, Megaphone, ExternalLink, Link2, Check } from "lucide-react";
-import Navbar from "@/components/landing/Navbar";
-import Footer from "@/components/landing/Footer";
-import LazyDownloadDialog from "@/components/landing/LazyDownloadDialog";
-import { NewsBody } from "@/components/news/NewsBody";
-import { newsPriorityChipStyle } from "@/lib/newsStyle";
-import { usePublicNews, formatNewsDate } from "@/hooks/usePublicNews";
+import { useMemo, useState } from "react";
+import ControlRailNav from "@/components/landing/ControlRailNav";
+import ColophonFooter from "@/components/landing/ColophonFooter";
+import { usePublicNews } from "@/hooks/usePublicNews";
+import { Symbol } from "@/components/ui/Symbol";
 
-const filters = ["all", "critical", "feature", "fix", "promo", "info"] as const;
+const PRIORITIES = ["all", "feature", "fix", "info", "promo", "critical"] as const;
 
 const News = () => {
-  const [downloadOpen, setDownloadOpen] = useState(false);
-  const [filter, setFilter] = useState<(typeof filters)[number]>("all");
-  const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<"newest" | "oldest">("newest");
-  const [shown, setShown] = useState(10);
-  const [brokenImages, setBrokenImages] = useState<Set<string>>(new Set());
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [activeHash, setActiveHash] = useState<string | null>(null);
-  const { items, loading, unavailable, refreshing, refresh } = usePublicNews();
+  const { data, isLoading, isError, refetch } = usePublicNews();
+  const [filter, setFilter] = useState<(typeof PRIORITIES)[number]>("all");
 
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const base = (filter === "all" ? items : items.filter((n) => n.priority === filter)).filter(
-      (n) => !q || `${n.title} ${n.body}`.toLowerCase().includes(q),
-    );
-    const sorted = [...base].sort((a, b) => {
-      const ta = Date.parse(a.publishAt ?? "") || 0;
-      const tb = Date.parse(b.publishAt ?? "") || 0;
-      if ((b.pinned ? 1 : 0) !== (a.pinned ? 1 : 0)) return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
-      return sort === "newest" ? tb - ta : ta - tb;
-    });
-    return sorted;
-  }, [items, filter, query, sort]);
-
-  const paged = useMemo(() => visible.slice(0, shown), [visible, shown]);
-
-  // SEO: honest title + description (no per-item route; anchors carry the id).
-  useEffect(() => {
-    document.title = "Toolz news — announcements & changelog";
-    const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", "Every Toolz announcement — changelogs, fixes and notices. Same feed the app shows.");
-  }, []);
-
-  // Deep-link: /news#news-<id> highlights the item (matches the app's "Read on website").
-  // First just remember the anchor; rendering depends on the filter state below.
-  useEffect(() => {
-    if (loading || items.length === 0) return;
-    const hash = window.location.hash.replace(/^#/, "");
-    if (!hash.startsWith("news-")) return;
-    setActiveHash(hash);
-  }, [loading, items]);
-
-  // The anchor must actually be in the DOM to scroll to it. An active
-  // filter/search or the initial 10-item page can hide the target, so a
-  // deep link clears filters and paginates until its card renders — then
-  // scrolls smoothly. Converges: once the element exists nothing re-sets.
-  useEffect(() => {
-    if (!activeHash || loading) return;
-    const el = document.getElementById(activeHash);
-    if (el) {
-      const t = setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
-      return () => clearTimeout(t);
-    }
-    const target = items.find((x) => `news-${x.id}` === activeHash);
-    if (!target) return;
-    if (filter !== "all") setFilter("all");
-    if (query.trim()) setQuery("");
-    const idx = visible.findIndex((x) => x.id === target.id);
-    if (idx >= shown) setShown(idx + 5);
-  }, [activeHash, loading, items, visible, filter, query, shown]);
-
-  // Per-anchor OG so shares show the right card when crawlers execute JS.
-  useEffect(() => {
-    if (!activeHash) return;
-    const n = items.find((x) => `news-${x.id}` === activeHash);
-    if (!n) return;
-    document.title = `${n.title} — Toolz news`;
-    const setMeta = (sel: string, attr: string, val: string) => {
-      let el = document.querySelector(sel) as HTMLMetaElement | null;
-      if (!el) {
-        el = document.createElement("meta");
-        if (sel.includes("property")) el.setAttribute("property", sel.match(/property="([^"]+)"/)?.[1] ?? "");
-        else el.setAttribute("name", sel.match(/name="([^"]+)"/)?.[1] ?? "");
-        document.head.appendChild(el);
-      }
-      el.setAttribute(attr, val);
-    };
-    setMeta('meta[name="description"]', "content", n.body.slice(0, 160));
-    setMeta('meta[property="og:title"]', "content", n.title);
-    setMeta('meta[property="og:description"]', "content", n.body.slice(0, 200));
-  }, [activeHash, items]);
-
-  const copyLink = async (id: string) => {
-    const url = `${window.location.origin}/news#news-${id}`;
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = url;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-    }
-    setCopiedId(id);
-    setTimeout(() => setCopiedId((c) => (c === id ? null : c)), 1600);
-  };
+  const items = useMemo(() => {
+    const list = data?.items ?? [];
+    if (filter === "all") return list;
+    return list.filter((i) => i.priority === filter);
+  }, [data?.items, filter]);
 
   return (
-    <div className="min-h-screen bg-surface font-sans" style={{ background: "hsl(var(--md-surface))" }}>
-      <Navbar onDownloadClick={() => setDownloadOpen(true)} />
-      <main className="container mx-auto px-4 pt-28 pb-20 max-w-5xl">
-        <Link
-          to="/#news"
-          className="m3-label-large inline-flex items-center gap-2 mb-8 hover:underline"
-          style={{ color: "hsl(var(--md-on-surface-variant))" }}
-        >
-          <ArrowLeft size={16} />
-          Back home
-        </Link>
+    <div className="min-h-screen w-full" style={{ background: "hsl(var(--md-surface))" }}>
+      <ControlRailNav />
 
-        <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 200, damping: 25 }}>
-          <div className="m3-chip inline-flex mb-6 gap-2">
-            <Newspaper size={14} />
-            Announcements
+      <main id="main-content" className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:py-16">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-on-surface sm:text-4xl">
+              News and changelog
+            </h1>
+            <p className="mt-2 text-sm text-on-surface-variant sm:text-base">
+              The same announcements feed synced into the Toolz Android app.
+            </p>
           </div>
-          <h1 className="m3-display-small mb-4" style={{ color: "hsl(var(--md-on-surface))" }}>
-            Toolz{" "}
-            <span
-              style={{
-                background: "linear-gradient(135deg, hsl(var(--md-secondary)), hsl(var(--md-primary)))",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-                backgroundClip: "text",
-              }}
-            >
-              news.
-            </span>
-          </h1>
-          <p className="m3-body-large max-w-2xl mb-10" style={{ color: "hsl(var(--md-on-surface-variant))" }}>
-            Every announcement from the team — changelogs, fixes and notices.
-            The same feed your app shows, readable right here.
-          </p>
-        </motion.div>
 
-        <div className="flex flex-wrap items-center gap-2 mb-8">
-          <input
-            value={query}
-            onChange={(e) => { setQuery(e.target.value); setShown(10); }}
-            placeholder="Search announcements…"
-            aria-label="Search announcements"
-            className="h-10 min-w-[200px] flex-1 rounded-full border px-4 text-sm"
-            style={{ background: "hsl(var(--md-surface-container-high))", borderColor: "hsl(var(--md-outline-variant))" }}
-          />
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as "newest" | "oldest")}
-            aria-label="Sort announcements"
-            className="h-10 rounded-full border px-3 text-sm"
-            style={{ background: "hsl(var(--md-surface-container-high))", borderColor: "hsl(var(--md-outline-variant))" }}
-          >
-            <option value="newest">Newest</option>
-            <option value="oldest">Oldest</option>
-          </select>
-        </div>
-        <div className="flex flex-wrap gap-2 mb-8">
-          {filters.map((f) => (
-            <button
-              key={f}
-              onClick={() => { setFilter(f); setShown(10); }}
-              className="px-4 py-2 rounded-full m3-label-large capitalize transition-all active:scale-95"
-              style={{
-                background: filter === f
-                  ? "hsl(var(--md-secondary-container))"
-                  : "hsl(var(--md-surface-container-high))",
-                color: filter === f
-                  ? "hsl(var(--md-on-secondary-container))"
-                  : "hsl(var(--md-on-surface-variant))",
-                border: "1px solid hsl(var(--md-outline-variant))",
-              }}
-            >
-              {f}
-            </button>
-          ))}
           <a
             href="/api/news-rss"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-4 py-2 rounded-full m3-label-large transition-all active:scale-95 hover:underline"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-[16px] px-4 py-2 text-sm font-medium no-underline"
             style={{
-              background: "hsl(var(--md-surface-container-high))",
-              color: "hsl(var(--md-on-surface-variant))",
-              border: "1px solid hsl(var(--md-outline-variant))",
+              background: "hsl(var(--md-surface-container))",
+              color: "hsl(var(--md-on-surface))",
             }}
-            title="Subscribe via RSS"
           >
-            RSS
+            <Symbol name="rss_feed" size={18} />
+            <span>RSS feed</span>
           </a>
         </div>
 
-        {loading ? (
-          <div className="grid gap-5">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="rounded-3xl p-8 min-h-[160px] animate-pulse" style={{ background: "hsl(var(--md-surface-container-high))" }} />
-            ))}
-          </div>
-        ) : unavailable ? (
-          <div className="rounded-3xl p-12 text-center" style={{ background: "hsl(var(--md-surface-container-high))" }}>
-            <Megaphone size={28} className="mx-auto mb-4" style={{ color: "hsl(var(--md-primary-ink))" }} />
-            <div className="m3-title-large font-bold mb-2" style={{ color: "hsl(var(--md-on-surface))" }}>
-              News feed unavailable
-            </div>
-            <p className="m3-body-large mb-6" style={{ color: "hsl(var(--md-on-surface-variant))" }}>
-              We couldn't reach the announcements feed. Check your connection and try again.
-            </p>
-            <button onClick={() => refresh()} disabled={refreshing} className="m3-btn-filled h-11 px-5 text-sm gap-2">
-              {refreshing ? "Retrying…" : "Retry"}
-            </button>
-          </div>
-        ) : visible.length === 0 ? (
-          <div className="rounded-3xl p-12 text-center" style={{ background: "hsl(var(--md-surface-container-high))" }}>
-            <Megaphone size={28} className="mx-auto mb-4" style={{ color: "hsl(var(--md-primary-ink))" }} />
-            <div className="m3-title-large font-bold mb-2" style={{ color: "hsl(var(--md-on-surface))" }}>
-              {query.trim()
-                ? `No matches for “${query.trim()}”`
-                : items.length === 0
-                  ? "No announcements yet"
-                  : "Nothing in this category"}
-            </div>
-            <p className="m3-body-large" style={{ color: "hsl(var(--md-on-surface-variant))" }}>
-              {query.trim()
-                ? "Try a different search or clear the filter."
-                : items.length === 0
-                  ? "Check back soon — news will appear here first."
-                  : "Try another filter."}
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-5">
-            <p className="m3-label-large" style={{ color: "hsl(var(--md-on-surface-variant))" }}>
-              Showing {paged.length} of {visible.length}{query.trim() ? ` for “${query.trim()}”` : ""}
-            </p>
-            {paged.map((n) => (
-              <motion.article
-                key={n.id}
-                id={`news-${n.id}`}
-                whileHover={{ y: -2 }}
-                transition={{ type: "spring", stiffness: 300, damping: 28 }}
-                className="rounded-[20px] p-6 sm:p-8 scroll-mt-28"
+        {/* Filter rail */}
+        <div
+          role="tablist"
+          aria-label="Filter news by type"
+          className="mt-6 flex gap-1.5 overflow-x-auto pb-2"
+        >
+          {PRIORITIES.map((p) => {
+            const active = filter === p;
+            return (
+              <button
+                key={p}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(p)}
+                className="min-h-[40px] shrink-0 rounded-[32px] px-4 py-1.5 text-sm font-medium capitalize"
                 style={{
-                  background: "hsl(var(--md-surface-container-high))",
-                  border: activeHash === `news-${n.id}`
-                    ? "2px solid hsl(var(--md-primary))"
-                    : "1px solid hsl(var(--md-outline-variant))",
+                  background: active
+                    ? "hsl(var(--md-primary-container))"
+                    : "hsl(var(--md-surface-container))",
+                  color: active
+                    ? "hsl(var(--md-on-primary-container))"
+                    : "hsl(var(--md-on-surface-variant))",
                 }}
               >
-                <div className="flex flex-wrap items-center gap-2 mb-4">
-                  <span
-                    className="m3-label-small px-3 py-1 rounded-full font-bold uppercase tracking-wider"
-                    style={newsPriorityChipStyle(n.priority)}
-                  >
-                    {n.priority}
-                  </span>
-                  {n.pinned && (
-                    <span className="m3-label-small font-bold" style={{ color: "hsl(var(--md-primary-ink))" }}>
-                      Pinned
-                    </span>
-                  )}
-                  <span className="m3-label-small ml-auto" style={{ color: "hsl(var(--md-on-surface-variant))" }}>
-                    {formatNewsDate(n.publishAt)}
-                  </span>
-                </div>
-                <h2 className="m3-headline-small font-bold mb-3" style={{ color: "hsl(var(--md-on-surface))" }}>
-                  {n.title}
-                </h2>
-                {n.imageUrl && !brokenImages.has(n.id) && (
-                  <img
-                    src={n.imageUrl}
-                    alt={n.title}
-                    loading="lazy"
-                    onError={() => setBrokenImages((prev) => new Set(prev).add(n.id))}
-                    className="w-full h-auto rounded-2xl mb-4"
-                  />
-                )}
-                <div className="m3-body-large" style={{ color: "hsl(var(--md-on-surface-variant))" }}>
-                  <NewsBody body={n.body} />
-                </div>
-                <div className="mt-6 flex flex-wrap items-center gap-2">
-                  {n.actionUrl ? (
-                    n.actionUrl.startsWith("toolz://") ? (
-                      <span
-                        className="m3-label-large inline-flex h-11 items-center px-5 text-sm"
-                        style={{ color: "hsl(var(--md-on-surface-variant))" }}
-                        title="This button opens inside the Toolz app"
-                      >
-                        {n.actionLabel || "Open"} · in-app only
-                      </span>
-                    ) : (
-                      <a
-                        href={n.actionUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="m3-btn-filled h-11 px-5 text-sm gap-2 inline-flex"
-                      >
-                        {n.actionLabel || "Open"}
-                        <ExternalLink size={14} />
-                      </a>
-                    )
-                  ) : null}
-                  <button
-                    onClick={() => copyLink(n.id)}
-                    className="m3-label-large inline-flex h-11 items-center gap-2 px-4 text-sm hover:underline"
-                    style={{ color: "hsl(var(--md-on-surface-variant))" }}
-                    title="Copy link to this announcement"
-                  >
-                    {copiedId === n.id ? <Check size={14} /> : <Link2 size={14} />}
-                    {copiedId === n.id ? "Copied" : "Copy link"}
-                  </button>
-                </div>
-              </motion.article>
-            ))}
-            {paged.length < visible.length && (
-              <button onClick={() => setShown((s) => s + 10)} className="m3-btn-outlined h-11 px-5 text-sm mx-auto">
-                Show more ({visible.length - paged.length} left)
+                {p}
               </button>
-            )}
-          </div>
-        )}
+            );
+          })}
+        </div>
+
+        <div className="mt-6 space-y-4">
+          {isLoading ? (
+            <div
+              className="rounded-[28px] p-8 text-sm text-on-surface-variant"
+              style={{ background: "hsl(var(--md-surface-container-low))" }}
+            >
+              Loading announcements from /api/news...
+            </div>
+          ) : isError ? (
+            <div
+              className="flex flex-wrap items-center justify-between gap-4 rounded-[28px] p-8"
+              style={{ background: "hsl(var(--md-surface-container-low))" }}
+            >
+              <div>
+                <h2 className="text-base font-semibold text-on-surface">
+                  Could not load news
+                </h2>
+                <p className="mt-1 text-sm text-on-surface-variant">
+                  The news endpoint returned an error. Retry in a moment.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => refetch()}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-[16px] px-4 py-2 text-sm font-semibold"
+                style={{
+                  background: "hsl(var(--md-primary-container))",
+                  color: "hsl(var(--md-on-primary-container))",
+                }}
+              >
+                <Symbol name="refresh" size={18} />
+                <span>Retry</span>
+              </button>
+            </div>
+          ) : items.length === 0 ? (
+            <div
+              className="rounded-[28px] p-8 text-sm text-on-surface-variant"
+              style={{ background: "hsl(var(--md-surface-container-low))" }}
+            >
+              {filter === "all"
+                ? "No announcements published yet."
+                : `No "${filter}" announcements found. Switch back to All to see everything.`}
+            </div>
+          ) : (
+            <div
+              className="divide-y overflow-hidden rounded-[28px]"
+              style={{
+                background: "hsl(var(--md-surface-container-low))",
+                border: "1px solid hsl(var(--md-outline-variant) / 0.55)",
+              }}
+            >
+              {items.map((item) => (
+                <article
+                  key={item.id}
+                  id={item.id}
+                  className="p-6 sm:p-8"
+                  style={{ borderColor: "hsl(var(--md-outline-variant) / 0.4)" }}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className="rounded-[8px] px-2.5 py-0.5 text-xs font-semibold capitalize"
+                      style={{
+                        background: "hsl(var(--md-surface-container-high))",
+                        color: "hsl(var(--md-on-surface-variant))",
+                      }}
+                    >
+                      {item.priority}
+                    </span>
+                    <time dateTime={item.createdAt} className="text-xs text-on-surface-variant">
+                      {new Date(item.createdAt).toLocaleDateString("en-US", {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </time>
+                  </div>
+
+                  <h2 className="mt-3 text-xl font-bold text-on-surface">{item.title}</h2>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-on-surface-variant sm:text-base">
+                    {item.body}
+                  </p>
+
+                  {item.actionUrl && !item.actionUrl.startsWith("toolz://") && (
+                    <a
+                      href={item.actionUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-[14px] px-4 py-2 text-xs font-semibold no-underline"
+                      style={{
+                        background: "hsl(var(--md-primary-container))",
+                        color: "hsl(var(--md-on-primary-container))",
+                      }}
+                    >
+                      <span>{item.actionLabel || "Open link"}</span>
+                      <Symbol name="open_in_new" size={16} />
+                    </a>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
       </main>
-      <Footer />
-      <LazyDownloadDialog open={downloadOpen} onOpenChange={setDownloadOpen} />
+
+      <ColophonFooter />
     </div>
   );
 };

@@ -1,36 +1,40 @@
 import { useState } from "react";
-import Navbar from "@/components/landing/Navbar";
-import Hero from "@/components/landing/Hero";
-import ToolCatalog from "@/components/landing/ToolCatalog";
-import DownloadzSection from "@/components/landing/DownloadzSection";
-import Gallery from "@/components/landing/Gallery";
-import HowItWorks from "@/components/landing/HowItWorks";
-import CatalogSection from "@/components/landing/CatalogSection";
-import NewsSection from "@/components/landing/NewsSection";
-import Discord from "@/components/landing/Discord";
-import CTA from "@/components/landing/CTA";
-import Footer from "@/components/landing/Footer";
-import LazyDownloadDialog from "@/components/landing/LazyDownloadDialog";
+import ControlRailNav from "@/components/landing/ControlRailNav";
+import HeroDashboardTour from "@/components/landing/HeroDashboardTour";
+import ToolDrawerCatalog from "@/components/landing/ToolDrawerCatalog";
+import PrivacyLedgerSection from "@/components/landing/PrivacyLedgerSection";
+import IntegrationsSection from "@/components/landing/IntegrationsSection";
+import SkinStudioSection from "@/components/landing/SkinStudioSection";
+import ScreenshotsSection from "@/components/landing/ScreenshotsSection";
+import DownloadSection from "@/components/landing/DownloadSection";
+import NewsTeaserSection from "@/components/landing/NewsTeaserSection";
+import ColophonFooter from "@/components/landing/ColophonFooter";
+import DownloadDialog from "@/components/landing/DownloadDialog";
 
 const Index = () => {
   const [downloadOpen, setDownloadOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-surface font-sans selection:bg-primary/30 selection:text-primary-foreground">
-      <Navbar onDownloadClick={() => setDownloadOpen(true)} />
-      <main>
-        <Hero onDownloadClick={() => setDownloadOpen(true)} />
-        <ToolCatalog />
-        <DownloadzSection onDownloadClick={() => setDownloadOpen(true)} />
-        <Gallery />
-        <HowItWorks />
-        <CatalogSection />
-        <NewsSection />
-        <Discord />
-        <CTA onDownloadClick={() => setDownloadOpen(true)} />
+    <div
+      className="min-h-screen w-full"
+      style={{ background: "hsl(var(--md-surface))" }}
+    >
+      <ControlRailNav />
+
+      <main id="main-content">
+        <HeroDashboardTour onOpenDownload={() => setDownloadOpen(true)} />
+        <ToolDrawerCatalog />
+        <PrivacyLedgerSection />
+        <IntegrationsSection />
+        <SkinStudioSection />
+        <ScreenshotsSection />
+        <DownloadSection onOpenDownload={() => setDownloadOpen(true)} />
+        <NewsTeaserSection />
       </main>
-      <Footer />
-      <LazyDownloadDialog open={downloadOpen} onOpenChange={setDownloadOpen} />
+
+      <ColophonFooter />
+
+      <DownloadDialog open={downloadOpen} onOpenChange={setDownloadOpen} />
     </div>
   );
 };

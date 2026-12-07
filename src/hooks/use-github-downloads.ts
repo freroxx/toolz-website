@@ -19,6 +19,17 @@ export interface GithubRelease {
 }
 
 async function fetchReleases(): Promise<GithubRelease[]> {
+  try {
+    const proxyRes = await fetch("/api/releases", { headers: { Accept: "application/json" } });
+    if (proxyRes.ok) {
+      const payload = await proxyRes.json();
+      if (Array.isArray(payload?.releases)) {
+        return payload.releases;
+      }
+    }
+  } catch {
+    /* fall through to direct GitHub in local dev */
+  }
   const res = await fetch("https://api.github.com/repos/freroxx/toolz/releases", {
     headers: { Accept: "application/vnd.github+json" },
   });

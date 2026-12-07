@@ -8,11 +8,10 @@ import RouteSeo from "./components/RouteSeo";
 import { SkinProvider } from "./components/theme/SkinProvider";
 import Index from "./pages/Index";
 
-// Route-level splitting: the landing page stays lean; heavy routes
-// (Spec, News, Downloads, admin) load on demand.
 const Downloads = lazy(() => import("./pages/Downloads"));
 const Spec = lazy(() => import("./pages/Spec"));
 const News = lazy(() => import("./pages/News"));
+const LegalDocPage = lazy(() => import("./pages/LegalDocPage"));
 const AdminNews = lazy(() => import("./pages/AdminNews"));
 const AdminSkins = lazy(() => import("./pages/AdminSkins"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -32,9 +31,6 @@ const RouteFallback = () => (
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <SkinProvider>
-      {/* domMax instead of the full framer-motion bundle (~70% smaller runtime).
-          Covers everything used: AnimatePresence, layoutId, useScroll,
-          useTransform, useSpring, useMotionValue, useInView. */}
       <LazyMotion features={domMax} strict>
         <BrowserRouter>
           <RouteSeo />
@@ -44,9 +40,10 @@ const App = () => (
               <Route path="/downloads" element={<Downloads />} />
               <Route path="/spec" element={<Spec />} />
               <Route path="/news" element={<News />} />
+              <Route path="/security" element={<LegalDocPage kind="security" />} />
+              <Route path="/privacy" element={<LegalDocPage kind="privacy" />} />
               <Route path="/admin/news" element={<AdminNews />} />
               <Route path="/admin/skins" element={<AdminSkins />} />
-              {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

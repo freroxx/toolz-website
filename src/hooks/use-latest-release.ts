@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { appManifest } from "@/lib/tools-catalog";
 import { useGithubReleases } from "@/hooks/use-github-downloads";
 import { fetchManifest } from "@/hooks/use-update-manifest";
 import {
@@ -64,7 +65,7 @@ export function useLatestRelease(): LatestReleaseState {
     if (githubApks.length > 0 && latest) {
       return {
         versionName:
-          versionFromTag(latest.tag_name) || manifest.data?.versionName || "1.1.0",
+          versionFromTag(latest.tag_name) || manifest.data?.versionName || appManifest.app.versionName,
         changelog: latest.body ?? "",
         apks: githubApks,
         detectedAbi,

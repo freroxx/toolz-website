@@ -21,7 +21,8 @@ import {
   RefreshCw,
   WifiOff,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import ControlRailNav from "@/components/landing/ControlRailNav";
+import ColophonFooter from "@/components/landing/ColophonFooter";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useSkin } from "@/components/theme/skin-context";
@@ -763,55 +764,17 @@ const SpecPage = () => {
 
   return (
     <div className="min-h-screen overflow-x-clip bg-surface font-sans text-on-surface">
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
-        {/* Top app bar */}
-        <header className="flex h-16 items-center justify-between gap-4">
-          <button
-            onClick={() => navigate("/")}
-            className={cn("flex items-center gap-3 rounded-full text-left", FOCUS)}
-            aria-label="Back to Toolz home"
-          >
-            <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-[22%] bg-surface-container-high p-1.5">
-              <SkinIcon skin={activeSkin} size={28} />
-            </span>
-            <span className="leading-tight">
-              <span className="block font-display text-[16px] font-bold tracking-tight">Toolz</span>
-              <span className="block text-[12px] text-on-surface-variant">Phone specs</span>
-            </span>
-          </button>
-
-          <nav className="flex items-center gap-1">
-            <QuickModeToggle />
-            <button onClick={() => navigate("/")} className={cn(BTN_TEXT, "h-10 px-4")}>
-              <ArrowLeft size={16} />
-              <span className="hidden sm:inline">Back to site</span>
-            </button>
-            <a
-              href="/api/info"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(BTN_TONAL, "h-10 px-5")}
-            >
-              API
-              <ArrowUpRight size={15} />
-            </a>
-          </nav>
-        </header>
-
+      <ControlRailNav />
+      <main id="main-content" className="mx-auto max-w-[1200px] px-4 sm:px-6">
         {/* Hero */}
-        <section className="pb-10 pt-12 sm:pt-16">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-primary-ink">
-            Spec catalog
-          </p>
+        <section className="pb-10 pt-10 sm:pt-14">
           <h1
-            className="mt-3 max-w-3xl text-balance font-display font-extrabold tracking-tight"
-            style={{ fontSize: "clamp(2.5rem, 6vw, 4.25rem)", lineHeight: 1.04 }}
+            className="max-w-3xl text-balance font-display font-extrabold tracking-tight text-on-surface"
+            style={{ fontSize: "clamp(2.25rem, 5vw, 3.5rem)", lineHeight: 1.06 }}
           >
-            Find any phone.
-            <br />
-            <span className="text-primary">Read every spec.</span>
+            Find any phone and read every spec.
           </h1>
-          <p className="mt-5 max-w-xl text-pretty text-[16px] leading-relaxed text-on-surface-variant">
+          <p className="mt-4 max-w-xl text-pretty text-[16px] leading-relaxed text-on-surface-variant">
             Search real device hardware, open a complete datasheet, or line up three phones to see
             exactly what changes between them.
             {typeof data?.totalInRedis === "number" && (
@@ -968,30 +931,11 @@ const SpecPage = () => {
           </div>
         </section>
 
-        {/* Footer */}
-        <footer className="mb-28 flex flex-col justify-between gap-4 border-t border-outline-variant/40 pt-8 text-[14px] text-on-surface-variant sm:flex-row sm:items-center">
-          <p>© 2026 Toolz Project · Data and images © GSMArena</p>
-          <nav className="flex flex-wrap items-center gap-x-6 gap-y-2">
-            <a href="/" className="transition-colors hover:text-on-surface">
-              Home
-            </a>
-            <a href="/downloads" className="transition-colors hover:text-on-surface">
-              Download
-            </a>
-            <a href="/news" className="transition-colors hover:text-on-surface">
-              News
-            </a>
-            <a
-              href="/api/info"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="transition-colors hover:text-on-surface"
-            >
-              API
-            </a>
-          </nav>
-        </footer>
-      </div>
+        <p className="mb-10 mt-6 text-xs text-on-surface-variant">
+          Specifications and device photos © GSMArena. Served via <code className="font-mono">/api/spec</code>.
+        </p>
+      </main>
+      <ColophonFooter />
 
       {/* Compare tray */}
       <AnimatePresence>
