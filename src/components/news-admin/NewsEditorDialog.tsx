@@ -324,7 +324,7 @@ export function NewsEditorDialog({
   const verdictBanner = (
     <div
       role="status"
-      className={`break-words rounded-xl px-4 py-3 text-[13px] font-bold leading-snug ${
+      className={`break-words rounded-xl px-4 py-3 text-[13px] font-bold leading-snug landscape:px-3 landscape:py-2 landscape:text-xs ${
         verdict.live
           ? 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]'
           : 'bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]'
@@ -370,16 +370,16 @@ export function NewsEditorDialog({
             el.focus({ preventScroll: true });
           }
         }}
-        className="grid-rows-[auto_auto_auto_minmax(0,1fr)_auto] max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-5xl sm:rounded-3xl"
+        className="grid-rows-[auto_auto_auto_minmax(0,1fr)_auto] max-h-[92dvh] landscape:max-h-[96dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-5xl sm:rounded-3xl"
       >
-        <DialogHeader className="px-4 pb-3 pt-5 text-left sm:px-6 sm:pt-6">
+        <DialogHeader className="px-4 pb-3 pt-5 text-left landscape:pb-2 landscape:pt-3 sm:px-6 sm:pt-6">
           <DialogTitle className="pr-10 text-lg font-extrabold sm:text-xl">{isNew ? 'New announcement' : 'Edit announcement'}</DialogTitle>
         </DialogHeader>
 
         {/* Status + priority share one strip: the two setup choices are visible
             up front without a full column each. Status is a joined segmented
             control, priority chips reuse the /news container colors. */}
-        <div className="flex flex-wrap items-start gap-x-8 gap-y-3 px-4 pb-1 sm:px-6">
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-3 px-4 pb-1 landscape:gap-y-2 sm:px-6">
           <div className="min-w-0 max-w-full" role="group" aria-labelledby="news-editor-status-label">
             <Label id="news-editor-status-label" className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Status</Label>
             <div className="flex max-w-full overflow-hidden rounded-xl border border-[hsl(var(--md-outline-variant))]">
@@ -401,9 +401,11 @@ export function NewsEditorDialog({
             </div>
             <p className="mt-1 text-xs text-[hsl(var(--md-on-surface-variant))]">{statusCaption}</p>
           </div>
-          <div className="min-w-0" role="group" aria-labelledby="news-editor-priority-label">
+          <div className="min-w-0 max-w-full" role="group" aria-labelledby="news-editor-priority-label">
             <Label id="news-editor-priority-label" className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Priority</Label>
-            <div className="flex flex-wrap gap-1.5">
+            {/* One row: chips scroll sideways on narrow phones instead of
+                wrapping under the status control and growing the pinned strip. */}
+            <div className="flex max-w-full gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
               {(['info', 'feature', 'fix', 'promo', 'critical'] as const).map((p) => (
                 <button
                   key={p}
@@ -411,7 +413,7 @@ export function NewsEditorDialog({
                   aria-pressed={form.priority === p}
                   onClick={() => setPriority(p)}
                   style={form.priority === p ? newsPriorityChipStyle(p) : undefined}
-                  className={`inline-flex min-h-11 items-center justify-center rounded-xl border px-3 py-2 text-[13px] font-bold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--md-surface))] sm:min-h-10 sm:px-3.5 sm:text-sm ${
+                  className={`inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-xl border px-2.5 py-2 text-[13px] font-bold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--md-surface))] sm:min-h-10 sm:px-3.5 sm:text-sm ${
                     form.priority === p
                       ? 'border-transparent'
                       : 'border-[hsl(var(--md-outline-variant))] text-[hsl(var(--md-on-surface-variant))] hover:bg-[hsl(var(--md-surface-container-low))]'
@@ -427,7 +429,7 @@ export function NewsEditorDialog({
           </div>
         </div>
 
-        <div className="px-4 pb-3 pt-2 sm:px-6">{verdictBanner}</div>
+        <div className="px-4 pb-3 pt-2 landscape:pb-2 landscape:pt-1 sm:px-6">{verdictBanner}</div>
 
         {/* Scrollable body: the form on the left, the live preview pinned on
             the right on large screens: write and see the result without
@@ -436,9 +438,9 @@ export function NewsEditorDialog({
           <div className="min-w-0 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-7">
             <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)}>
               <TabsList className="sticky top-0 z-10 h-11 w-full rounded-xl bg-[hsl(var(--md-surface-container-high))] shadow-sm sm:h-10">
-                <TabsTrigger value="content" className="min-h-9 min-w-0 flex-1 rounded-xl px-1.5 text-[13px] sm:min-h-8 sm:px-3 sm:text-sm">Content{tabErrors.content ? ` (${tabErrors.content})` : ''}</TabsTrigger>
-                <TabsTrigger value="targeting" className="min-h-9 min-w-0 flex-1 rounded-xl px-1.5 text-[13px] sm:min-h-8 sm:px-3 sm:text-sm">Targeting{tabErrors.targeting ? ` (${tabErrors.targeting})` : ''}</TabsTrigger>
-                <TabsTrigger value="behavior" className="min-h-9 min-w-0 flex-1 rounded-xl px-1.5 text-[13px] sm:min-h-8 sm:px-3 sm:text-sm">Behavior{tabErrors.behavior ? ` (${tabErrors.behavior})` : ''}</TabsTrigger>
+                <TabsTrigger value="content" className="min-h-9 min-w-0 flex-1 truncate rounded-xl px-1.5 text-[13px] sm:min-h-8 sm:px-3 sm:text-sm">Content{tabErrors.content ? ` (${tabErrors.content})` : ''}</TabsTrigger>
+                <TabsTrigger value="targeting" className="min-h-9 min-w-0 flex-1 truncate rounded-xl px-1.5 text-[13px] sm:min-h-8 sm:px-3 sm:text-sm">Targeting{tabErrors.targeting ? ` (${tabErrors.targeting})` : ''}</TabsTrigger>
+                <TabsTrigger value="behavior" className="min-h-9 min-w-0 flex-1 truncate rounded-xl px-1.5 text-[13px] sm:min-h-8 sm:px-3 sm:text-sm">Behavior{tabErrors.behavior ? ` (${tabErrors.behavior})` : ''}</TabsTrigger>
               </TabsList>
 
               <TabsContent value="content" className="grid gap-4 pt-4">
@@ -729,7 +731,7 @@ export function NewsEditorDialog({
             any sticky-scroll tricks. */}
         <div className="border-t border-[hsl(var(--md-outline-variant)/0.6)] px-4 pt-3 sm:px-6">
           {err && (
-            <div role="alert" tabIndex={0} className="max-h-28 overflow-y-auto overscroll-contain break-words rounded-xl bg-[hsl(var(--md-error-container))] px-4 py-3 text-[13px] font-semibold leading-snug text-[hsl(var(--md-on-error-container))] [scrollbar-gutter:stable]">
+            <div role="alert" tabIndex={0} className="max-h-28 overflow-y-auto overscroll-contain break-words rounded-xl bg-[hsl(var(--md-error-container))] px-4 py-3 text-[13px] font-semibold leading-snug text-[hsl(var(--md-on-error-container))] landscape:max-h-16 [scrollbar-gutter:stable]">
               {err}
             </div>
           )}

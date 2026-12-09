@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { MarkdownArticle } from "@/components/docs/MarkdownArticle";
@@ -14,6 +16,27 @@ export function LegalDocPage({ kind }: LegalDocPageProps) {
     doc?.source ?? `freroxx/toolz/${kind === "security" ? "SECURITY.md" : "PRIVACY.md"}`;
   const fallbackTitle = kind === "security" ? "Security Policy" : "Privacy Policy";
   const title = doc ? stripMarkdownInline(doc.title) || doc.title : fallbackTitle;
+  const { hash } = useLocation();
+
+  // Mirror DocPage: /security and /privacy are sibling routes rendering this
+  // same component, so a kind switch must reset scroll, and a cold load
+  // carrying a heading hash must land on that heading once it renders.
+  useEffect(() => {
+    if (hash) {
+      let id = hash.slice(1);
+      try {
+        id = decodeURIComponent(id);
+      } catch {
+        id = hash.slice(1);
+      }
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ block: "start" });
+        return;
+      }
+    }
+    window.scrollTo(0, 0);
+  }, [kind, hash, doc]);
 
   return (
     <div className="min-h-screen w-full bg-surface font-sans text-on-surface">

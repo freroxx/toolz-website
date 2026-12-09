@@ -13,7 +13,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: "Tools", to: "/#catalog", icon: "apps" },
+  { label: "Tools", to: "/tools", icon: "apps" },
   { label: "Skins", to: "/#skins", icon: "palette" },
   { label: "Downloads", to: "/downloads", icon: "download" },
   { label: "Specs", to: "/spec", icon: "smartphone" },

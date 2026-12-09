@@ -134,21 +134,35 @@ function brandMatchesFilter(brand: string, filter: string): boolean {
   return brand === filter;
 }
 
+// Identity is name + source page, not the display name alone: two catalog
+// entries can share a title (variants scraped from different GSMArena URLs),
+// and keying compare state on the name alone selects/removes both at once.
+function deviceKey(device: SpecPayload): string {
+  return `${(device.matched_device ?? "").trim()}|${(device.source_url ?? "").trim().replace(/\/+$/, "")}`;
+}
+
+// Mirror the API's sanitizeDeviceToken: its 400 verdicts are permanent, so a
+// token it would reject (overlong or URL/HTML-shaped) can never match and
+// should not spend query retries reporting a connection error.
+function isInvalidSpecQuery(q: string): boolean {
+  return q.length > 80 || q.includes("://") || /[<>"'`\\]/.test(q);
+}
+
 function getDisplaySummary(device: SpecPayload): string {
   const v =
     device.specifications?.["Display"]?.["Size"] ??
     device.specifications?.["Display"]?.["Type"] ??
     "";
-  if (!v) return "N/A";
-  return v.split(",")[0].trim().slice(0, 30);
+  if (!v) return "Not listed";
+  return v.split(",")[0].trim().slice(0, 30) || "Not listed";
 }
 
 function getBatterySummary(device: SpecPayload): string {
   const v = device.specifications?.["Battery"]?.["Type"] ?? "";
-  if (!v) return "N/A";
+  if (!v) return "Not listed";
   const m = v.match(/(\d[\d\s,]*)\s*mAh/i);
   if (m) return `${m[1].replace(/\s/g, "")} mAh`;
-  return v.split(",")[0].trim().slice(0, 24);
+  return v.split(",")[0].trim().slice(0, 24) || "Not listed";
 }
 
 function getChipSummary(device: SpecPayload): string {
@@ -156,8 +170,8 @@ function getChipSummary(device: SpecPayload): string {
     device.specifications?.["Platform"]?.["Chipset"] ??
     device.specifications?.["Platform"]?.["CPU"] ??
     "";
-  if (!v) return "N/A";
-  return v.split(",")[0].trim().slice(0, 36);
+  if (!v) return "Not listed";
+  return v.split(",")[0].trim().slice(0, 36) || "Not listed";
 }
 
 const handleImgError = (e: React.SyntheticEvent<HTMLImageElement>) => {
@@ -197,6 +211,7 @@ const DeviceImage = ({
       alt={decorative ? "" : device.matched_device}
       className="max-h-full max-w-full object-contain"
       loading="lazy"
+      decoding="async"
       onError={handleImgError}
     />
   </div>
@@ -250,7 +265,7 @@ const FactRow = ({
   muted?: boolean;
 }) => (
   <div className="flex items-baseline justify-between gap-4 py-2.5 text-[14px]">
-    <dt className={muted ? "opacity-70" : "text-on-surface-variant"}>{label}</dt>
+    <dt className={muted ? undefined : "text-on-surface-variant"}>{label}</dt>
     <dd title={value} className="min-w-0 truncate text-right font-medium tabular-nums">{value}</dd>
   </div>
 );
@@ -284,11 +299,13 @@ const SpecDetailsDialog = ({
   compareSelected,
   compareDisabled,
   onToggleCompare,
+  onCloseAutoFocus,
 }: {
   device: SpecPayload;
   compareSelected: boolean;
   compareDisabled: boolean;
   onToggleCompare: () => void;
+  onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
 }) => {
   const sections = Object.entries(device.specifications ?? {}).filter(
     ([, data]) => Object.keys(data ?? {}).length > 0
@@ -314,7 +331,7 @@ const SpecDetailsDialog = ({
   };
 
   return (
-    <DialogContent className={cn("flex max-h-[92dvh] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-[28px] border-0 bg-surface-container-low p-0 shadow-2xl sm:mx-auto sm:w-[94vw] sm:max-w-5xl", DIALOG_CHROME)}>
+    <DialogContent onCloseAutoFocus={onCloseAutoFocus} className={cn("flex max-h-[92dvh] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-[28px] border-0 bg-surface-container-low p-0 shadow-2xl sm:mx-auto sm:w-[94vw] sm:max-w-5xl", DIALOG_CHROME)}>
       <DialogTitle className="sr-only">{device.matched_device} specifications</DialogTitle>
 
       <div ref={scrollRef} className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
@@ -324,9 +341,10 @@ const SpecDetailsDialog = ({
             <p className="pr-14 text-[14px] text-on-surface-variant">
               {getBrand(device.matched_device)}
             </p>
-            <h2 className="mt-0.5 pr-14 font-display text-2xl font-bold leading-tight tracking-tight">
+            {/* The sr-only DialogTitle above is the heading; this is its visual echo. */}
+            <p className="mt-0.5 pr-14 font-display text-2xl font-bold leading-tight tracking-tight">
               {device.matched_device}
-            </h2>
+            </p>
 
             <DeviceImage device={device} className="mt-5 aspect-[4/3]" />
 
@@ -409,10 +427,10 @@ const SpecDetailsDialog = ({
                         <dd
                           className={cn(
                             "font-medium leading-relaxed tabular-nums",
-                            !value && "font-normal text-on-surface-variant"
+                            !value?.trim() && "font-normal text-on-surface-variant"
                           )}
                         >
-                          {value || "Not listed"}
+                          {value?.trim() ? value : "Not listed"}
                         </dd>
                       </div>
                     ))}
@@ -443,31 +461,35 @@ const SpecCard = ({
 }) => (
   <article
     className={cn(
-      "relative flex flex-col overflow-hidden rounded-[22px] transition-[background-color,box-shadow] duration-200 ease-out sm:rounded-[28px]",
+      "relative flex flex-col overflow-hidden rounded-[22px] p-3 transition-[background-color,box-shadow] duration-200 ease-out sm:rounded-[28px] sm:p-4",
       compareSelected
         ? "bg-primary-container text-on-primary-container ring-1 ring-primary/40"
         : "bg-surface-container text-on-surface [@media(hover:hover)]:hover:bg-surface-container-high"
     )}
   >
+    {/* Stretched tap target: the heading and facts stay outside the button so
+        assistive tech exposes them as a heading and a list, not button text. */}
     <button
+      data-spec-open={deviceKey(device)}
       onClick={onOpen}
       aria-label={`Open ${device.matched_device} specifications`}
       className={cn(
-        "flex flex-1 flex-col rounded-[22px] p-3 text-left transition-colors duration-200 ease-out sm:rounded-[28px] sm:p-4",
+        "absolute inset-0 z-10 rounded-[22px] transition-colors duration-200 ease-out sm:rounded-[28px]",
         compareSelected ? "active:bg-on-primary-container/[0.08]" : "active:bg-on-surface/[0.08]",
         FOCUS
       )}
-    >
+    />
+    <div className="pointer-events-none flex flex-1 flex-col">
       <DeviceImage device={device} className="aspect-[4/3] w-full p-2.5 sm:p-5" />
 
       <div className="mt-3 px-1 sm:mt-4">
-        <p className={cn("text-[12px] sm:text-[14px]", compareSelected ? "opacity-70" : "text-on-surface-variant")}>
+        <p className={cn("text-[12px] sm:text-[14px]", compareSelected ? "text-on-primary-container" : "text-on-surface-variant")}>
           {getBrand(device.matched_device)}
         </p>
-        <h3 className="mt-0.5 line-clamp-2 min-h-[2.6em] font-display text-[14px] font-bold leading-[1.3] sm:min-h-0 sm:text-[18px] sm:leading-snug">
+        <h3 className="mt-0.5 line-clamp-2 min-h-[2.6em] font-display text-[14px] font-bold leading-[1.3] sm:text-[18px] sm:leading-snug">
           {device.matched_device}
         </h3>
-        <p className={cn("mt-1 truncate text-[12px] sm:hidden", compareSelected ? "opacity-70" : "text-on-surface-variant")}>
+        <p className={cn("mt-1 truncate text-[12px] sm:hidden", compareSelected ? "text-on-primary-container" : "text-on-surface-variant")}>
           {getChipSummary(device)}
         </p>
       </div>
@@ -482,7 +504,7 @@ const SpecCard = ({
         <FactRow label="Chipset" value={getChipSummary(device)} muted={compareSelected} />
         <FactRow label="Battery" value={getBatterySummary(device)} muted={compareSelected} />
       </dl>
-    </button>
+    </div>
 
     <button
       onClick={onToggleCompare}
@@ -501,7 +523,7 @@ const SpecCard = ({
             : "Add to compare"
       }
       className={cn(
-        "absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full shadow-sm transition-[background-color,color,transform] duration-200 ease-out active:scale-95 motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none sm:right-5 sm:top-5",
+        "absolute right-3 top-3 z-20 flex h-11 w-11 items-center justify-center rounded-full shadow-sm transition-[background-color,color,transform] duration-200 ease-out active:scale-95 motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none sm:right-5 sm:top-5",
         FOCUS,
         compareSelected
           ? "bg-primary text-on-primary"
@@ -529,7 +551,7 @@ function buildCompareRows(devices: SpecPayload[]): { section: string; rows: Comp
       const map = sections.get(section)!;
       Object.entries(entries).forEach(([k, v]) => {
         if (!map.has(k)) map.set(k, devices.map(() => "Not listed"));
-        map.get(k)![di] = v || "Not listed";
+        map.get(k)![di] = v?.trim() ? v : "Not listed";
       });
     });
   });
@@ -586,7 +608,8 @@ const CompareDialog = ({
 
       <div className="flex flex-wrap items-center gap-3 px-6 py-5 pr-16">
         <div>
-          <h2 className="font-display text-2xl font-bold">Compare devices</h2>
+          {/* The sr-only DialogTitle above is the heading; this is its visual echo. */}
+          <p className="font-display text-2xl font-bold">Compare devices</p>
           <p className="mt-0.5 text-[14px] text-on-surface-variant">
             {diffCount} spec{diffCount === 1 ? "" : "s"} differ
           </p>
@@ -632,7 +655,7 @@ const CompareDialog = ({
             <div />
             {devices.map((d) => (
               <div
-                key={d.matched_device}
+                key={deviceKey(d)}
                 className="relative rounded-[20px] bg-surface-container p-3 text-center"
               >
                 <button
@@ -712,7 +735,7 @@ const SpecPage = () => {
   const [search, setSearch] = useState(
     () => new URLSearchParams(window.location.search).get("q") ?? ""
   );
-  const [debouncedSearch, setDebouncedSearch] = useState(search);
+  const [debouncedSearch, setDebouncedSearch] = useState(search.trim());
   const [filter, setFilter] = useState<string>("All");
   // Selected devices are stored as objects so they survive new searches.
   const [compareList, setCompareList] = useState<SpecPayload[]>([]);
@@ -726,8 +749,10 @@ const SpecPage = () => {
   const [details, setDetails] = useState<SpecPayload | null>(null);
   // Paged rendering: mounting 700+ cards at once is what caused the lag.
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [prevPagingKey, setPrevPagingKey] = useState(`${filter}|${debouncedSearch}`);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const trayRemoveRefs = useRef(new Map<string, HTMLButtonElement>());
 
   // Keep the query shareable / SEO-friendly without remounting the route.
   useEffect(() => {
@@ -772,15 +797,40 @@ const SpecPage = () => {
 
   const { data, isLoading, isFetching, isError, refetch } = useQuery<CatalogResponse>({
     queryKey: ["specs", debouncedSearch],
-    queryFn: async () => {
-      const res = await fetch(`/api/spec?json=1&q=${encodeURIComponent(debouncedSearch)}`);
+    queryFn: async ({ signal }) => {
+      const q = debouncedSearch.trim();
+      if (q && isInvalidSpecQuery(q)) {
+        return { totalInRedis: 0, count: 0, query: q, autoEnriched: false, devices: [] } satisfies CatalogResponse;
+      }
+      const res = await fetch(`/api/spec?json=1&q=${encodeURIComponent(q)}`, { signal });
       if (!res.ok) throw new Error("Failed to fetch catalog");
       return res.json();
     },
     staleTime: 60000,
   });
 
-  const devices = useMemo(() => data?.devices ?? [], [data]);
+  const devices = useMemo(() => {
+    const seen = new Set<string>();
+    return (data?.devices ?? []).filter((d) => {
+      const key = deviceKey(d);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }, [data]);
+
+  // Dialogs and the tray keep working copies of device objects; resolve them
+  // against the current catalog by key so a background refetch refreshes their
+  // specs instead of leaving the snapshot taken when they were selected.
+  const deviceByKey = useMemo(
+    () => new Map(devices.map((d) => [deviceKey(d), d] as const)),
+    [devices]
+  );
+  const detailsDevice = details ? (deviceByKey.get(deviceKey(details)) ?? details) : null;
+  const compareDevices = useMemo(
+    () => compareList.map((d) => deviceByKey.get(deviceKey(d)) ?? d),
+    [compareList, deviceByKey]
+  );
 
   const brandCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -800,10 +850,14 @@ const SpecPage = () => {
     return devices.filter((dev) => brandMatchesFilter(getBrand(dev.matched_device), filter));
   }, [devices, filter]);
 
-  // Reset paging whenever the result set changes.
-  useEffect(() => {
+  // Reset paging when the query or brand changes, during render so the old
+  // page size never paints a frame of the new result set. A same-query
+  // refetch (data identity only) must not collapse a scrolled-deep list.
+  const pagingKey = `${filter}|${debouncedSearch}`;
+  if (prevPagingKey !== pagingKey) {
+    setPrevPagingKey(pagingKey);
     setVisibleCount(PAGE_SIZE);
-  }, [debouncedSearch, filter, data]);
+  }
 
   const visibleDevices = useMemo(
     () => filteredDevices.slice(0, visibleCount),
@@ -830,24 +884,40 @@ const SpecPage = () => {
     return () => io.disconnect();
   }, [hasMore, filteredDevices.length, visibleCount]);
 
-  const compareIds = useMemo(() => compareList.map((d) => d.matched_device), [compareList]);
+  const compareKeys = useMemo(() => new Set(compareList.map(deviceKey)), [compareList]);
   const compareFull = compareList.length >= MAX_COMPARE;
 
   const toggleCompare = (device: SpecPayload) => {
+    const key = deviceKey(device);
     setCompareList((prev) =>
-      prev.some((d) => d.matched_device === device.matched_device)
-        ? prev.filter((d) => d.matched_device !== device.matched_device)
+      prev.some((d) => deviceKey(d) === key)
+        ? prev.filter((d) => deviceKey(d) !== key)
         : prev.length >= MAX_COMPARE
           ? prev
           : [...prev, device]
     );
   };
 
-  const resultsLabel = isLoading
-    ? "Loading…"
-    : filteredDevices.length > PAGE_SIZE
-      ? `Showing ${visibleDevices.length} of ${filteredDevices.length} devices`
-      : `${filteredDevices.length} device${filteredDevices.length === 1 ? "" : "s"}`;
+  const resultsLabel =
+    isError && !data
+      ? "Couldn't load devices"
+      : isLoading
+        ? "Loading…"
+        : filteredDevices.length > PAGE_SIZE
+          ? `Showing ${visibleDevices.length} of ${filteredDevices.length} devices`
+          : `${filteredDevices.length} device${filteredDevices.length === 1 ? "" : "s"}`;
+
+  // Live announcements track the result total, filter, and query only. The
+  // visible "Showing X of Y" count changes on every paged load, and putting
+  // it in the live region would interrupt speech for every page appended.
+  const liveResultsLabel =
+    isError && !data
+      ? "Couldn't load devices"
+      : isLoading && !data
+        ? "Loading devices"
+        : `${filteredDevices.length} device${filteredDevices.length === 1 ? "" : "s"}${
+            filter !== "All" ? `, ${filter}` : ""
+          }${debouncedSearch ? `, for "${debouncedSearch}"` : ""}`;
 
   return (
     <div className="min-h-screen overflow-x-clip bg-surface font-sans text-on-surface">
@@ -878,6 +948,7 @@ const SpecPage = () => {
 
         {/* Catalog */}
         <section id="catalog">
+          <h2 className="sr-only">Device catalog</h2>
           <div className="sticky top-[65px] z-30 -mx-4 border-b border-outline-variant/40 bg-surface px-4 pb-3 pt-3 sm:-mx-6 sm:px-6 lg:top-[79px]">
             <div className="relative">
               <Search
@@ -894,7 +965,8 @@ const SpecPage = () => {
                 autoComplete="off"
                 spellCheck={false}
                 aria-label="Search phone models"
-                className="h-14 w-full rounded-full bg-surface-container-high pl-14 pr-28 text-[16px] text-on-surface shadow-sm outline-none transition-shadow duration-200 placeholder:text-on-surface-variant/70 focus:shadow-md focus:ring-2 focus:ring-primary [@media(hover:hover)]:hover:shadow-md [&::-webkit-search-cancel-button]:hidden"
+                aria-keyshortcuts="/ Control+K"
+                className="h-14 w-full rounded-full bg-surface-container-high pl-14 pr-20 text-[16px] text-on-surface shadow-sm outline-none transition-shadow duration-200 placeholder:text-on-surface-variant/70 focus:shadow-md focus:ring-2 focus:ring-primary sm:pr-28 [@media(hover:hover)]:hover:shadow-md [&::-webkit-search-cancel-button]:hidden"
               />
               <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
                 {isFetching && (
@@ -936,15 +1008,15 @@ const SpecPage = () => {
           </div>
 
           {/* Result meta */}
-          <p
-            className="flex flex-wrap items-center gap-x-2 px-1 pb-5 pt-6 text-[14px] text-on-surface-variant"
-            aria-live="polite"
-          >
+          <p className="flex flex-wrap items-center gap-x-2 px-1 pb-5 pt-6 text-[14px] text-on-surface-variant">
             <span className="font-medium tabular-nums text-on-surface">{resultsLabel}</span>
             {filter !== "All" && <span>· {filter}</span>}
             {debouncedSearch && <span>· “{debouncedSearch}”</span>}
             {data?.autoEnriched && <span>· New match cached</span>}
           </p>
+          <span className="sr-only" aria-live="polite">
+            {liveResultsLabel}
+          </span>
 
           {/* Grid */}
           <div className="min-h-[400px] pb-16">
@@ -985,10 +1057,10 @@ const SpecPage = () => {
                 <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                   {visibleDevices.map((dev) => (
                     <SpecCard
-                      key={dev.matched_device}
+                      key={deviceKey(dev)}
                       device={dev}
-                      compareSelected={compareIds.includes(dev.matched_device)}
-                      compareDisabled={compareFull && !compareIds.includes(dev.matched_device)}
+                      compareSelected={compareKeys.has(deviceKey(dev))}
+                      compareDisabled={compareFull && !compareKeys.has(deviceKey(dev))}
                       onOpen={() => setDetails(dev)}
                       onToggleCompare={() => toggleCompare(dev)}
                     />
@@ -1016,7 +1088,13 @@ const SpecPage = () => {
                 }.`}
               >
                 {search && (
-                  <button onClick={() => setSearch("")} className={cn(BTN_OUTLINED, "h-12 px-6")}>
+                  <button
+                    onClick={() => {
+                      setSearch("");
+                      searchRef.current?.focus();
+                    }}
+                    className={cn(BTN_OUTLINED, "h-12 px-6")}
+                  >
                     Clear search
                   </button>
                 )}
@@ -1035,6 +1113,10 @@ const SpecPage = () => {
         </p>
       </main>
       <ColophonFooter />
+      {/* Scroll room so the fixed compare tray never covers the footer at the bottom. */}
+      {compareList.length > 0 && (
+        <div aria-hidden="true" className="h-[calc(76px+env(safe-area-inset-bottom))] sm:h-[92px]" />
+      )}
 
       {/* Compare tray */}
       <AnimatePresence>
@@ -1048,10 +1130,22 @@ const SpecPage = () => {
           >
             <div className="pointer-events-auto flex w-full items-center gap-3 rounded-full border border-outline-variant/50 bg-surface-container-highest p-2 pl-3 shadow-lg sm:w-auto">
               <div className="flex items-center">
-                {compareList.map((d, i) => (
+                {compareDevices.map((d, i) => (
                   <button
-                    key={d.matched_device}
-                    onClick={() => toggleCompare(d)}
+                    key={deviceKey(d)}
+                    ref={(el) => {
+                      if (el) trayRemoveRefs.current.set(deviceKey(d), el);
+                      else trayRemoveRefs.current.delete(deviceKey(d));
+                    }}
+                    onClick={() => {
+                      // This button unmounts itself on removal; land focus on
+                      // the next avatar (or search when the tray empties).
+                      const remaining = compareDevices.filter((x) => deviceKey(x) !== deviceKey(d));
+                      const next = remaining[i] ?? remaining[remaining.length - 1];
+                      if (next) trayRemoveRefs.current.get(deviceKey(next))?.focus({ preventScroll: true });
+                      else searchRef.current?.focus({ preventScroll: true });
+                      toggleCompare(d);
+                    }}
                     aria-label={`Remove ${d.matched_device} from compare`}
                     title={`Remove ${d.matched_device}`}
                     className={cn(
@@ -1064,6 +1158,8 @@ const SpecPage = () => {
                       src={d.image || FALLBACK_IMG}
                       alt=""
                       className="h-full w-full object-contain p-1"
+                      loading="lazy"
+                      decoding="async"
                       onError={handleImgError}
                     />
                   </button>
@@ -1089,6 +1185,7 @@ const SpecPage = () => {
                   <Trash2 size={16} />
                 </button>
                 <button
+                  data-compare-open="true"
                   onClick={() => compareList.length >= 2 && setCompareOpen(true)}
                   disabled={compareList.length < 2}
                   className={cn(BTN_FILLED, "h-11 px-5")}
@@ -1104,12 +1201,21 @@ const SpecPage = () => {
 
       {/* One shared datasheet dialog */}
       <Dialog open={details !== null} onOpenChange={(o) => !o && setDetails(null)}>
-        {details && (
+        {detailsDevice && (
           <SpecDetailsDialog
-            device={details}
-            compareSelected={compareIds.includes(details.matched_device)}
-            compareDisabled={compareFull && !compareIds.includes(details.matched_device)}
-            onToggleCompare={() => toggleCompare(details)}
+            device={detailsDevice}
+            compareSelected={compareKeys.has(deviceKey(detailsDevice))}
+            compareDisabled={compareFull && !compareKeys.has(deviceKey(detailsDevice))}
+            onToggleCompare={() => toggleCompare(detailsDevice)}
+            onCloseAutoFocus={(event) => {
+              // These dialogs open from state, not a Radix Trigger, and the
+              // default focus return lands on <body>; go back to the card.
+              event.preventDefault();
+              const opener = [...document.querySelectorAll<HTMLElement>("[data-spec-open]")].find(
+                (el) => el.dataset.specOpen === deviceKey(detailsDevice)
+              );
+              (opener ?? searchRef.current)?.focus({ preventScroll: true });
+            }}
           />
         )}
       </Dialog>
@@ -1117,12 +1223,12 @@ const SpecPage = () => {
       <Dialog open={compareOpen} onOpenChange={setCompareOpen}>
         {compareList.length >= 2 ? (
           <CompareDialog
-            devices={compareList}
+            devices={compareDevices}
             diffOnly={diffOnly}
             setDiffOnly={setDiffOnly}
             onRemove={(device) => {
               toggleCompare(device);
-              if (compareList.length <= 2) {
+              if (compareDevices.length <= 2) {
                 compareFocusFallbackRef.current = true;
                 setCompareOpen(false);
               }
@@ -1133,10 +1239,14 @@ const SpecPage = () => {
               setCompareOpen(false);
             }}
             onCloseAutoFocus={(event) => {
-              if (!compareFocusFallbackRef.current) return;
-              compareFocusFallbackRef.current = false;
               event.preventDefault();
-              searchRef.current?.focus({ preventScroll: true });
+              if (compareFocusFallbackRef.current) {
+                compareFocusFallbackRef.current = false;
+                searchRef.current?.focus({ preventScroll: true });
+                return;
+              }
+              const opener = document.querySelector<HTMLElement>("[data-compare-open]");
+              (opener ?? searchRef.current)?.focus({ preventScroll: true });
             }}
           />
         ) : null}

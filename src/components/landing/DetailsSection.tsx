@@ -55,7 +55,7 @@ export function DetailsSection() {
           <div className="lg:sticky lg:top-24 lg:self-start">
             <h2
               id="details-heading"
-              className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl"
+              className="font-display text-balance text-3xl font-extrabold leading-[1.12] tracking-[-0.016em] text-on-surface sm:text-4xl sm:leading-[1.08]"
             >
               Built like an app, not a demo.
             </h2>
@@ -90,7 +90,7 @@ export function DetailsSection() {
                   <Symbol name={item.icon} size={20} filled />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-balance text-base font-bold leading-snug tracking-[-0.01em] text-on-surface">
+                  <h3 className="font-display text-balance text-base font-bold leading-snug tracking-[-0.01em] text-on-surface">
                     {item.title}
                   </h3>
                   <p className="mt-1.5 max-w-xl text-pretty text-sm leading-6 text-on-surface-variant">

@@ -29,8 +29,9 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
   return (
     <section
       id="start-here"
+      tabIndex={-1}
       aria-labelledby="start-here-heading"
-      className="mx-auto max-w-6xl scroll-mt-28 px-4 pb-4 sm:px-6"
+      className="mx-auto max-w-6xl scroll-mt-20 px-4 focus:outline-none sm:px-6"
     >
       <ExpressiveReveal>
         <div
@@ -134,7 +135,7 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
               onClick={onOpenDownload}
               whileTap={{ scale: 0.96 }}
               transition={PRESS_SPRING}
-              className="shape-morph-fast inline-flex min-h-[52px] items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold active:rounded-[8px] active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
+              className="shape-morph-fast inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold active:rounded-[8px] active:brightness-95 max-sm:flex-1 [@media(hover:hover)]:hover:brightness-[1.06]"
               style={{
                 background: "hsl(var(--md-primary))",
                 color: "hsl(var(--md-on-primary))",
@@ -149,7 +150,7 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
             </m.button>
             <Link
               to="/downloads"
-              className="shape-morph-fast inline-flex min-h-[52px] items-center gap-2 rounded-full bg-surface-container-high px-6 py-3.5 text-sm font-semibold text-on-surface no-underline active:rounded-[8px] active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-highest"
+              className="shape-morph-fast inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-surface-container-high px-6 py-3.5 text-sm font-semibold text-on-surface no-underline active:rounded-[8px] active:brightness-95 max-sm:flex-1 [@media(hover:hover)]:hover:bg-surface-container-highest"
               style={{ border: "1px solid hsl(var(--md-outline-variant) / 0.55)" }}
             >
               <Symbol name="list_alt" size={19} />

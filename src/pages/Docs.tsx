@@ -121,7 +121,10 @@ export function Docs() {
             </p>
             <button
               type="button"
-              onClick={() => setQuery("")}
+              onClick={() => {
+                setQuery("");
+                searchRef.current?.focus();
+              }}
               className={`mt-5 inline-flex min-h-[44px] items-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary [@media(hover:hover)]:hover:bg-primary/90 ${FOCUS}`}
             >
               Show all documents

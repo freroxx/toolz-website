@@ -73,28 +73,30 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                     <span className="whitespace-nowrap">v{release.versionName}</span>
                   </>
                 )}
-                <span aria-hidden="true">·</span>
-                <span
-                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 font-bold"
-                  style={{
-                    background: "hsl(var(--md-surface-container-high))",
-                    color: "hsl(var(--md-on-surface))",
-                  }}
-                >
-                  <Symbol name="download" size={14} filled />
-                  {isDownloadsLoading ? (
-                    <>
-                      <span className="sr-only">Loading download count</span>
-                      <span aria-hidden="true">...</span>
-                    </>
-                  ) : isDownloadsError ? (
-                    <span>GitHub downloads</span>
-                  ) : (
-                    <span>
-                      <DownloadCounter value={totalDownloads || 0} /> downloads
+                {!isDownloadsError && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span
+                      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 font-bold"
+                      style={{
+                        background: "hsl(var(--md-surface-container-high))",
+                        color: "hsl(var(--md-on-surface))",
+                      }}
+                    >
+                      <Symbol name="download" size={14} filled />
+                      {isDownloadsLoading ? (
+                        <>
+                          <span className="sr-only">Loading download count</span>
+                          <span aria-hidden="true">...</span>
+                        </>
+                      ) : (
+                        <span>
+                          <DownloadCounter value={totalDownloads || 0} /> downloads
+                        </span>
+                      )}
                     </span>
-                  )}
-                </span>
+                  </>
+                )}
               </DialogDescription>
             </div>
             <m.button
@@ -110,7 +112,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
           </div>
 
           {/* Scrollable Body with fading edges */}
-          <div className="fade-edge-y flex-1 overflow-y-auto px-6 py-6">
+          <div className="fade-edge-y min-h-0 flex-1 overflow-y-auto px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">
             <div className="space-y-8">
               {/* Primary build */}
               {release.isLoading ? (
@@ -204,7 +206,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                           href={apk.downloadUrl}
                           whileTap={{ scale: 0.97 }}
                           transition={PRESS_SPRING}
-                          className="flex min-h-[52px] items-center justify-between gap-3 rounded-[18px] bg-surface-container px-4 py-3 text-on-surface no-underline transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high"
+                          className="shape-morph-fast flex min-h-[52px] items-center justify-between gap-3 rounded-[18px] bg-surface-container px-4 py-3 text-on-surface no-underline active:rounded-[8px] active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high"
                         >
                           <div className="min-w-0">
                             <div className="truncate text-sm font-bold">{apk.label}</div>

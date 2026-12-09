@@ -109,6 +109,7 @@ export const SkinProvider = ({ children }: { children: ReactNode }) => {
       community,
       activeSkin,
       activeId: activeSkin.id,
+      gradient: activeSkin.gradient,
       modePreference,
       resolvedMode,
       setModePreference,

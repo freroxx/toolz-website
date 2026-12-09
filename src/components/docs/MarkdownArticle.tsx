@@ -21,7 +21,7 @@
  * beyond one level flattens into the first sublist.
  */
 
-import React, { useState, type ReactNode } from "react";
+import React, { memo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Symbol } from "@/components/ui/Symbol";
 import { isSafeWebHref } from "@/lib/newsStyle";
@@ -40,7 +40,7 @@ const CODE_CLASS =
 const INERT_LINK_CLASS =
   "break-words text-on-surface-variant underline decoration-outline-variant underline-offset-[3px]";
 const BADGE_CHIP_CLASS =
-  "inline-flex max-w-full items-center rounded-full border border-outline-variant/60 bg-surface-container-high px-2.5 py-1 align-middle text-[12px] font-medium leading-snug text-on-surface";
+  "inline-flex max-w-full items-center rounded-full border border-outline-variant/60 bg-surface-container-high px-2.5 py-1 align-middle text-[12px] font-medium leading-snug text-on-surface [overflow-wrap:anywhere]";
 const BADGE_CHIP_LINK_CLASS = `${BADGE_CHIP_CLASS} no-underline transition-colors duration-150 [@media(hover:hover)]:hover:border-outline [@media(hover:hover)]:hover:bg-surface-container-highest active:bg-surface-container-highest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none`;
 
 /** Hosts the site CSP allows images from (plus same-origin/relative). */
@@ -169,8 +169,15 @@ function DocImage({
   block?: boolean;
   badge?: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
   const src = decodeHtmlEntities(parts.src).trim();
+  const [failed, setFailed] = useState(false);
+  const [prevSrc, setPrevSrc] = useState(src);
+  // Same-position instances survive same-route doc switches (e.g. /docs/a to
+  // /docs/b reuse this slot), so a new src must not inherit a prior failure.
+  if (src !== prevSrc) {
+    setPrevSrc(src);
+    setFailed(false);
+  }
   const alt = parts.alt ?? "";
   const href = parts.href ? decodeHtmlEntities(parts.href).trim() : undefined;
 
@@ -1321,7 +1328,13 @@ interface MarkdownArticleProps {
   headings?: DocHeading[];
 }
 
-export function MarkdownArticle({ markdown, title, headings }: MarkdownArticleProps) {
+/**
+ * Memoized: DocPage re-renders on every scrollspy change, and re-parsing the
+ * full markdown on each one (127KB for WHISPER) would jank scrolling. Props
+ * are stable per doc (synced payload objects), so this only re-renders when
+ * the document actually changes.
+ */
+export const MarkdownArticle = memo(function MarkdownArticle({ markdown, title, headings }: MarkdownArticleProps) {
   if (!markdown || !markdown.trim()) return null;
   const ctx: RenderCtx = {
     usedIds: new Set<string>(),
@@ -1335,6 +1348,6 @@ export function MarkdownArticle({ markdown, title, headings }: MarkdownArticlePr
   const blocks = renderBlocks(lines, ctx, "b");
   if (blocks.length === 0) return null;
   return <div className="grid min-w-0 gap-4 text-[15px] leading-[1.7] sm:text-base">{blocks}</div>;
-}
+});
 
 export default MarkdownArticle;

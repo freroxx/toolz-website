@@ -78,9 +78,7 @@
 
     /* Shape scale: official M3 ten-step corner radius scale
        (none 0, xs 4, sm 8, md 12, lg 16, lg-inc 20, xl 28, xl-inc 32,
-       xxl 48, full). The increased steps are added tokens;
-       --md-shape-2xl (40px) is a legacy off-scale alias kept for
-       existing consumers. Prefer the ten-step tokens above. */
+       xxl 48, full). The increased steps are added tokens. */
     --md-shape-none: 0px;
     --md-shape-xs: 4px;
     --md-shape-sm: 8px;
@@ -90,7 +88,6 @@
     --md-shape-xl: 28px;
     --md-shape-xl-inc: 32px;
     --md-shape-xxl: 48px;
-    --md-shape-2xl: 40px;
     --md-shape-full: 9999px;
 
     /* Motion. On web the emphasized easing token resolves to standard
@@ -318,147 +315,6 @@
   .m3-surface-container-highest { background: hsl(var(--md-surface-container-highest)); }
   .m3-surface-container-low { background: hsl(var(--md-surface-container-low)); }
 
-  /* Filled Button */
-  .m3-btn-filled {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 24px;
-    border-radius: var(--md-shape-full);
-    background: hsl(var(--md-primary));
-    color: hsl(var(--md-on-primary));
-    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: 0.1px;
-    line-height: 20px;
-    border: none;
-    cursor: pointer;
-    transition: box-shadow var(--md-duration-short4) var(--md-easing-standard),
-                background var(--md-duration-short4) var(--md-easing-standard),
-                border-radius 350ms var(--md-motion-express-fast-spatial),
-                transform 350ms var(--md-motion-express-fast-spatial);
-    position: relative;
-    overflow: hidden;
-    text-decoration: none;
-    white-space: nowrap;
-    user-select: none;
-  }
-  .m3-btn-filled::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: hsl(var(--md-on-primary) / 0);
-    transition: background var(--md-duration-short4) var(--md-easing-standard);
-    border-radius: inherit;
-  }
-  .m3-btn-filled:hover::before { background: hsl(var(--md-on-primary) / 0.08); }
-  .m3-btn-filled:active::before { background: hsl(var(--md-on-primary) / 0.12); }
-  /* Pressed buttons morph to the small corner token (official pressed shape). */
-  .m3-btn-filled:active { transform: scale(0.94); border-radius: var(--md-shape-sm); }
-  .m3-btn-filled:hover { box-shadow: 0 1px 2px hsl(var(--md-shadow) / 0.3), 0 1px 3px 1px hsl(var(--md-shadow) / 0.15); }
-  .m3-btn-filled:disabled {
-    background: hsl(var(--md-on-surface) / 0.12);
-    color: hsl(var(--md-on-surface) / 0.38);
-    box-shadow: none;
-    border-radius: var(--md-shape-full);
-    cursor: not-allowed;
-  }
-
-  /* Tonal Button */
-  .m3-btn-tonal {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 24px;
-    border-radius: var(--md-shape-full);
-    background: hsl(var(--md-secondary-container));
-    color: hsl(var(--md-on-secondary-container));
-    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: 0.1px;
-    line-height: 20px;
-    border: none;
-    cursor: pointer;
-    transition: box-shadow var(--md-duration-short4) var(--md-easing-standard),
-                border-radius 350ms var(--md-motion-express-fast-spatial),
-                transform 350ms var(--md-motion-express-fast-spatial);
-    position: relative;
-    overflow: hidden;
-    text-decoration: none;
-    white-space: nowrap;
-    user-select: none;
-  }
-  .m3-btn-tonal::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: hsl(var(--md-on-secondary-container) / 0);
-    transition: background var(--md-duration-short4) var(--md-easing-standard);
-    border-radius: inherit;
-  }
-  .m3-btn-tonal:hover::before { background: hsl(var(--md-on-secondary-container) / 0.08); }
-  .m3-btn-tonal:active::before { background: hsl(var(--md-on-secondary-container) / 0.12); }
-  .m3-btn-tonal:hover {
-    box-shadow: 0 1px 3px hsl(var(--md-shadow) / 0.25), 0 2px 4px 1px hsl(var(--md-shadow) / 0.12);
-    transform: translateY(-1px);
-  }
-  .m3-btn-tonal:active { transform: scale(0.94); border-radius: var(--md-shape-sm); }
-  .m3-btn-tonal:disabled {
-    background: hsl(var(--md-on-surface) / 0.12);
-    color: hsl(var(--md-on-surface) / 0.38);
-    box-shadow: none;
-    transform: none;
-    border-radius: var(--md-shape-full);
-    cursor: not-allowed;
-  }
-  .m3-btn-tonal:disabled::before { background: transparent; }
-
-  /* Outlined Button */
-  .m3-btn-outlined {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 24px;
-    border-radius: var(--md-shape-full);
-    background: transparent;
-    color: hsl(var(--md-primary-ink));
-    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: 0.1px;
-    line-height: 20px;
-    border: 1px solid hsl(var(--md-outline));
-    cursor: pointer;
-    transition: border-color var(--md-duration-short4) var(--md-easing-standard),
-                background var(--md-duration-short4) var(--md-easing-standard),
-                border-radius 350ms var(--md-motion-express-fast-spatial),
-                transform 350ms var(--md-motion-express-fast-spatial);
-    position: relative;
-    overflow: hidden;
-    text-decoration: none;
-    white-space: nowrap;
-    user-select: none;
-  }
-  .m3-btn-outlined:hover {
-    background: hsl(var(--md-primary) / 0.08);
-    border-color: hsl(var(--md-primary));
-    transform: translateY(-1px);
-  }
-  .m3-btn-outlined:active { background: hsl(var(--md-primary) / 0.12); transform: scale(0.94); border-radius: var(--md-shape-sm); }
-  .m3-btn-outlined:disabled {
-    color: hsl(var(--md-on-surface) / 0.38);
-    border-color: hsl(var(--md-on-surface) / 0.12);
-    background: transparent;
-    transform: none;
-    border-radius: var(--md-shape-full);
-    cursor: not-allowed;
-  }
-
   /* Extended FAB */
   .m3-fab-extended {
     display: inline-flex;
@@ -480,7 +336,6 @@
     box-shadow: 0 3px 5px hsl(var(--md-shadow) / 0.15), 0 1px 18px hsl(var(--md-shadow) / 0.12);
     transition: box-shadow var(--md-duration-short4) var(--md-easing-standard),
                 transform var(--md-duration-short3) var(--md-easing-spring),
-                border-radius 350ms var(--md-motion-express-fast-spatial),
                 background var(--md-duration-short4) var(--md-easing-standard);
     position: relative;
     overflow: hidden;
@@ -490,80 +345,9 @@
     box-shadow: 0 6px 10px hsl(var(--md-shadow) / 0.15), 0 1px 18px hsl(var(--md-shadow) / 0.12);
     background: hsl(var(--md-primary-container) / 0.9);
   }
-  /* Pressed corner 12dp (medium) per M3 button pressed-state table. */
-  .m3-fab-extended:active { transform: scale(0.94); border-radius: var(--md-shape-md); transition: transform 350ms var(--md-motion-express-fast-spatial), border-radius 350ms var(--md-motion-express-fast-spatial); box-shadow: 0 1px 2px hsl(var(--md-shadow) / 0.3); }
-
-  /* M3 Card – Filled */
-  .m3-card-filled {
-    background: hsl(var(--md-surface-container-highest));
-    border-radius: var(--md-shape-xl);
-    overflow: hidden;
-    position: relative;
-    transition: box-shadow var(--md-duration-medium2) var(--md-easing-standard),
-                transform var(--md-duration-medium2) var(--md-easing-emphasized);
-  }
-  .m3-card-filled:hover {
-    box-shadow: 0 1px 3px hsl(var(--md-shadow) / 0.3), 0 4px 8px 3px hsl(var(--md-shadow) / 0.15);
-    transform: translateY(-2px);
-  }
-
-  /* M3 Card – Outlined */
-  .m3-card-outlined {
-    background: hsl(var(--md-surface));
-    border: 1px solid hsl(var(--md-outline-variant));
-    border-radius: var(--md-shape-xl);
-    overflow: hidden;
-    position: relative;
-    transition: border-color var(--md-duration-medium2) var(--md-easing-standard),
-                box-shadow var(--md-duration-medium2) var(--md-easing-standard),
-                transform var(--md-duration-medium2) var(--md-easing-emphasized);
-  }
-  .m3-card-outlined:hover {
-    border-color: hsl(var(--md-primary) / 0.5);
-    box-shadow: 0 1px 3px hsl(var(--md-shadow) / 0.3), 0 4px 8px 3px hsl(var(--md-shadow) / 0.15);
-    transform: translateY(-2px);
-  }
-
-  /* M3 Card – Elevated */
-  .m3-card-elevated {
-    background: hsl(var(--md-surface-container-low));
-    border-radius: var(--md-shape-xl);
-    overflow: hidden;
-    position: relative;
-    box-shadow: 0 1px 2px hsl(var(--md-shadow) / 0.3), 0 1px 3px 1px hsl(var(--md-shadow) / 0.15);
-    transition: box-shadow var(--md-duration-medium2) var(--md-easing-standard),
-                transform var(--md-duration-medium2) var(--md-easing-emphasized);
-  }
-  .m3-card-elevated:hover {
-    box-shadow: 0 2px 6px 2px hsl(var(--md-shadow) / 0.15), 0 1px 2px hsl(var(--md-shadow) / 0.3);
-    transform: translateY(-4px);
-  }
-
-  /* M3 Chip – Assist */
-  .m3-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 16px;
-    border-radius: var(--md-shape-sm);
-    border: 1px solid hsl(var(--md-outline-variant));
-    background: hsl(var(--md-surface-container-low));
-    color: hsl(var(--md-on-surface-variant));
-    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
-    font-size: 13px;
-    font-weight: 500;
-    letter-spacing: 0.1px;
-    line-height: 18px;
-    cursor: default;
-    user-select: none;
-  }
-
-  /* M3 Chip – Filter (active) */
-  .m3-chip-active {
-    background: hsl(var(--md-secondary-container));
-    color: hsl(var(--md-on-secondary-container));
-    border-color: transparent;
-  }
+  /* Official FAB token table defines pressed elevation only; the
+     container shape stays corner-large (16px) in every state. */
+  .m3-fab-extended:active { transform: scale(0.94); transition: transform 350ms var(--md-motion-express-fast-spatial); box-shadow: 0 1px 2px hsl(var(--md-shadow) / 0.3); }
 
   /* Icon Container */
   .m3-icon-container {
@@ -698,8 +482,8 @@
     letter-spacing: 0.045em;
   }
 
-  /* Emphasized type modifiers, paired with a base scale class above
-     (same pattern as .m3-chip-active). Official emphasized styles keep the
+  /* Emphasized type modifiers, paired with a base scale class above.
+     Official emphasized styles keep the
      baseline size, line height and tracking and raise weight by 100
      (400 to 500, 500 to 600); here the bump applies on top of each site
      baseline weight. The official ROND axis is not in the site's Roboto
@@ -728,6 +512,13 @@
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
+  }
+
+  /* Skins without gradients keep text solid (attribute set by applySkinTheme). */
+  [data-skin-gradient="false"] .m3-gradient-text {
+    background: none;
+    color: hsl(var(--md-primary));
+    -webkit-text-fill-color: currentColor;
   }
 
   /* Blob / morphing shape */
@@ -771,30 +562,6 @@
     border-radius: var(--md-shape-full);
     transition: left var(--md-duration-medium2) var(--md-easing-emphasized),
                 width var(--md-duration-medium2) var(--md-easing-emphasized);
-  }
-
-  /* Phone mockup frame - Refined Android Aesthetic */
-  .m3-phone-frame {
-    border-radius: var(--md-shape-2xl);
-    background: #0b0b0b;
-    border: 1.5px solid rgba(255, 255, 255, 0.1);
-    box-shadow:
-      0 32px 80px -16px rgba(0, 0, 0, 0.8),
-      0 16px 32px -8px rgba(0, 0, 0, 0.6);
-    position: relative;
-    overflow: hidden;
-    padding: 10px;
-    transition: transform var(--md-duration-medium4) var(--md-easing-emphasized);
-  }
-
-  .m3-phone-screen {
-    position: relative;
-    overflow: hidden;
-    background: #000;
-    border-radius: 30px;
-    aspect-ratio: 9/19.5;
-    z-index: 10;
-    border: 1px solid rgba(255, 255, 255, 0.05);
   }
 
   /* Mask fade for scroll columns */

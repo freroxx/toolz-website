@@ -243,7 +243,7 @@ const News = () => {
                 <article
                   key={item.id}
                   id={`news-${item.id}`}
-                  className="scroll-mt-[84px] p-5 sm:p-8"
+                  className="scroll-mt-24 p-5 sm:p-8"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
@@ -252,12 +252,14 @@ const News = () => {
                     >
                       {item.priority}
                     </span>
-                    <time
-                      dateTime={item.createdAt}
-                      className="shrink-0 text-xs tabular-nums text-on-surface-variant"
-                    >
-                      {formatNewsDate(item.createdAt)}
-                    </time>
+                    {formatNewsDate(item.createdAt) ? (
+                      <time
+                        dateTime={item.createdAt}
+                        className="shrink-0 text-xs tabular-nums text-on-surface-variant"
+                      >
+                        {formatNewsDate(item.createdAt)}
+                      </time>
+                    ) : null}
                   </div>
 
                   <h2 className="mt-3.5 text-balance font-display text-xl font-bold leading-snug text-on-surface sm:text-2xl">

@@ -864,9 +864,17 @@ export function buildThemeVars(skin: SiteSkin, mode: ResolvedMode): Record<strin
     "--md-error": error,
     "--md-on-error": onError,
     "--md-error-container": errorContainer,
-    "--md-inverse-surface": dark ? onSurface : containerHigh,
+    // Inverse tokens pair with each other (snackbar/tooltip surfaces), so
+    // the surface must invert against the mode: dark in light mode, light
+    // in dark mode (that is `onSurface` in both). Light mode's
+    // inversePrimary is a pale tint so it reads on the dark inverse surface.
+    "--md-inverse-surface": onSurface,
     "--md-inverse-on-surface": dark ? container : surface,
-    "--md-inverse-primary": dark ? primaryContainer : primary,
+    "--md-inverse-primary": dark
+      ? primaryContainer
+      : isMonochrome
+        ? triplet(p.h || 240, 4, 88)
+        : triplet(p.h, clamp(pSat * 0.8, 16, 82), 84),
     "--background": surface,
     "--foreground": onSurface,
     "--primary": primary,
@@ -933,6 +941,9 @@ export function applySkinTheme(skin: SiteSkin, mode: ResolvedMode): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   root.dataset.theme = mode.toLowerCase();
+  // Expose the skin's gradient flag so stylesheet rules (e.g. gradient
+  // text) can key off it instead of always painting a gradient.
+  root.dataset.skinGradient = skin.gradient ? "true" : "false";
   root.style.colorScheme = mode.toLowerCase();
 
   const vars = skin.id === SITE_DEFAULT_SKIN_ID ? null : buildThemeVars(skin, mode);

@@ -10,6 +10,7 @@ import { SkinProvider } from "./components/theme/SkinProvider";
 import Index from "./pages/Index";
 
 const Downloads = lazy(() => import("./pages/Downloads"));
+const Tools = lazy(() => import("./pages/Tools"));
 const Spec = lazy(() => import("./pages/Spec"));
 const News = lazy(() => import("./pages/News"));
 const Docs = lazy(() => import("./pages/Docs"));
@@ -111,6 +112,7 @@ const App = () => (
                 <Routes>
                   <Route path="/" element={<Index />} />
                   <Route path="/downloads" element={<Downloads />} />
+                  <Route path="/tools" element={<Tools />} />
                   <Route path="/spec" element={<Spec />} />
                   <Route path="/specs" element={<Spec />} />
                   <Route path="/news" element={<News />} />

@@ -36,7 +36,7 @@ const Index = () => {
     >
       <ControlRailNav />
 
-      <main id="main-content">
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
         <HeroSection onOpenDownload={() => setDownloadOpen(true)} />
         <StartHereSection onOpenDownload={() => setDownloadOpen(true)} />
         <ToolDrawerCatalog />

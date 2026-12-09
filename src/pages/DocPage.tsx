@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
@@ -20,10 +20,12 @@ function TocList({
   headings,
   idPrefix,
   activeId,
+  onNavigate,
 }: {
   headings: DocHeading[];
   idPrefix: string;
   activeId?: string;
+  onNavigate?: () => void;
 }) {
   return (
     <ul className="grid gap-0.5">
@@ -33,6 +35,7 @@ function TocList({
           <li key={`${idPrefix}-${heading.id}-${idx}`}>
             <a
               href={`#${heading.id}`}
+              onClick={onNavigate}
               aria-current={active ? "true" : undefined}
               className={`flex min-h-[44px] items-center rounded-[10px] px-2.5 py-1.5 text-sm leading-snug no-underline transition-colors duration-150 active:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none [@media(hover:hover)]:hover:bg-surface-container ${
                 active
@@ -62,6 +65,7 @@ export function DocPage() {
   // repeats the page title already rendered above the article.
   const tocHeadings = useMemo(() => (doc ? docTocHeadings(doc) : []), [doc]);
   const [activeId, setActiveId] = useState<string | undefined>(undefined);
+  const mobileTocRef = useRef<HTMLDetailsElement>(null);
 
   // Scrollspy: highlight the last TOC entry whose heading has scrolled
   // above the sticky nav offset (headings carry scroll-mt-24).
@@ -77,6 +81,14 @@ export function DocPage() {
       for (const heading of tocHeadings) {
         const el = document.getElementById(heading.id);
         if (el && el.getBoundingClientRect().top <= 120) current = heading.id;
+      }
+      // A short final section may never cross the threshold line because the
+      // page cannot scroll far enough; pin the last heading once the bottom
+      // is reached (guarded so a page shorter than the viewport is exempt).
+      const scroller = document.documentElement;
+      const maxScroll = scroller.scrollHeight - window.innerHeight;
+      if (maxScroll > 4 && window.scrollY >= maxScroll - 4) {
+        current = tocHeadings[tocHeadings.length - 1].id;
       }
       setActiveId(current);
     };
@@ -185,7 +197,7 @@ export function DocPage() {
         </div>
 
         {tocHeadings.length > 0 && (
-          <details className="group mt-6 rounded-[20px] border border-outline-variant/50 bg-surface-container-low px-4 lg:hidden">
+          <details ref={mobileTocRef} className="group mt-6 rounded-[20px] border border-outline-variant/50 bg-surface-container-low px-4 lg:hidden">
             <summary
               className={`flex min-h-[44px] cursor-pointer list-none items-center justify-between rounded-sm text-sm font-semibold text-on-surface [&::-webkit-details-marker]:hidden ${FOCUS}`}
             >
@@ -197,7 +209,14 @@ export function DocPage() {
               />
             </summary>
             <nav aria-label="Table of contents" className="pb-3 pt-1">
-              <TocList headings={tocHeadings} idPrefix="mobile" activeId={activeId} />
+              <TocList
+                headings={tocHeadings}
+                idPrefix="mobile"
+                activeId={activeId}
+                onNavigate={() => {
+                  if (mobileTocRef.current) mobileTocRef.current.open = false;
+                }}
+              />
             </nav>
           </details>
         )}

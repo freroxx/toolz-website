@@ -401,11 +401,13 @@ export default function AdminNews() {
               transition={ENTRANCE_SPRING}
               className="overflow-hidden"
             >
-              <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[hsl(var(--md-outline-variant)/0.5)] pt-2.5 text-sm">
-                <span className="font-bold tabular-nums">{shownSelected === selected.size ? `${selected.size} selected` : `${shownSelected} of ${selected.size} selected shown`}</span>
-                <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-10" onClick={() => setSelected(new Set(filtered.map((n) => n.id)))}>Select shown</Button>
-                <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-10" onClick={() => setSelected(new Set())}>Clear</Button>
-                <span className="flex flex-wrap gap-2 max-sm:w-full sm:ml-auto">
+              {/* One row on phones: the actions scroll sideways instead of
+                  wrapping into a second full-width row inside the sticky bar. */}
+              <div className="mt-2.5 flex items-center gap-2 overflow-x-auto border-t border-[hsl(var(--md-outline-variant)/0.5)] px-1 pb-1 pt-2.5 text-sm scrollbar-none max-sm:-mx-1 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
+                <span className="shrink-0 whitespace-nowrap font-bold tabular-nums">{shownSelected === selected.size ? `${selected.size} selected` : `${shownSelected} of ${selected.size} selected shown`}</span>
+                <Button size="sm" variant="ghost" className="min-h-11 shrink-0 rounded-xl font-semibold sm:min-h-10" onClick={() => setSelected(new Set(filtered.map((n) => n.id)))}>Select shown</Button>
+                <Button size="sm" variant="ghost" className="min-h-11 shrink-0 rounded-xl font-semibold sm:min-h-10" onClick={() => setSelected(new Set())}>Clear</Button>
+                <span className="flex shrink-0 gap-2 sm:ml-auto sm:flex-wrap">
                   {(['publish', 'unpublish', 'archive', 'delete'] as const).map((a) => (
                     <Button key={a} size="sm" variant={a === 'publish' ? 'default' : a === 'delete' ? 'destructive' : 'outline'} className="min-h-11 rounded-xl font-semibold capitalize sm:min-h-10" disabled={bulkBusy || shownSelected === 0} onClick={() => runBulk(a)}>
                       {bulkBusy ? 'Working…' : a}

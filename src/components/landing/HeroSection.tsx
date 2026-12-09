@@ -45,7 +45,7 @@ export function HeroSection({ onOpenDownload }: HeroSectionProps) {
                 onClick={onOpenDownload}
                 whileTap={{ scale: 0.96 }}
                 transition={PRESS_SPRING}
-                className="shape-morph-fast inline-flex min-h-[52px] items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold active:rounded-[8px] active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
+                className="shape-morph-fast inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold active:rounded-[8px] active:brightness-95 max-sm:flex-1 [@media(hover:hover)]:hover:brightness-[1.06]"
                 style={{
                   background: "hsl(var(--md-primary))",
                   color: "hsl(var(--md-on-primary))",
@@ -59,7 +59,7 @@ export function HeroSection({ onOpenDownload }: HeroSectionProps) {
                 href="#catalog"
                 whileTap={{ scale: 0.97 }}
                 transition={PRESS_SPRING}
-                className="shape-morph-fast inline-flex min-h-[52px] items-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold no-underline active:rounded-[8px] active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.05]"
+                className="shape-morph-fast inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold no-underline active:rounded-[8px] active:brightness-95 max-sm:flex-1 [@media(hover:hover)]:hover:brightness-[1.05]"
                 style={{
                   background: "hsl(var(--md-surface-container-high))",
                   color: "hsl(var(--md-on-surface))",

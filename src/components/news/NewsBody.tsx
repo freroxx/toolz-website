@@ -90,7 +90,7 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
       }
       i++;
       blocks.push(
-        <pre key={`b${k++}`} className="overflow-x-auto rounded-[16px] border border-outline-variant/50 bg-surface-container-highest p-4 font-mono text-[13px] leading-relaxed text-on-surface">
+        <pre key={`b${k++}`} className="max-w-full min-w-0 overflow-x-auto rounded-[16px] border border-outline-variant/50 bg-surface-container-highest p-4 font-mono text-[13px] leading-relaxed text-on-surface">
           <code>{code.join("\n")}</code>
         </pre>,
       );
@@ -106,7 +106,7 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
     const h = /^(#{1,3})\s+(.*)/.exec(t);
     if (h) {
       const level = h[1].length;
-      const cls = level === 1 ? "font-display text-balance m3-headline-small font-bold leading-snug text-on-surface" : level === 2 ? "font-display m3-title-large font-bold leading-snug text-on-surface" : "font-display m3-title-medium font-bold leading-snug text-on-surface";
+      const cls = level === 1 ? "font-display text-balance m3-headline-small font-bold leading-snug text-on-surface" : level === 2 ? "font-display text-balance m3-title-large font-bold leading-snug text-on-surface" : "font-display text-balance m3-title-medium font-bold leading-snug text-on-surface";
       blocks.push(<div key={`b${k++}`} className={cls}><Inline text={h[2]} /></div>);
       i++;
       continue;

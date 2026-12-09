@@ -9,6 +9,8 @@ export interface SkinContextValue {
   community: SiteSkin[];
   activeSkin: SiteSkin;
   activeId: string;
+  /** Active skin's gradient flag, for surfaces that paint gradient text. */
+  gradient: boolean;
   modePreference: ThemeModeChoice;
   resolvedMode: ResolvedMode;
   setModePreference: (mode: ThemeModeChoice) => void;

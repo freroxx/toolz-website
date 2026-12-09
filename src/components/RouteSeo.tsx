@@ -12,6 +12,10 @@ const ROUTES: Record<string, RouteMeta> = {
     title: "Toolz: One home, all your tools.",
     description: `Toolz is a free, open-source Android utility suite: ${appManifest.toolCount} tools on the dashboard in one APK. Local-first, encrypted vaults, no ads, no tracking.`,
   },
+  "/tools": {
+    title: "All 51 Toolz tools: full catalog | Toolz",
+    description: `Browse every Toolz tool across ${appManifest.categories.length} categories, synced from the app. See what each one does and whether it ever touches the network.`,
+  },
   "/downloads": {
     title: "Download Toolz for Android: releases and builds",
     description: `Download the latest Toolz APK for ${androidVersionLabel(appManifest.app.minSdk)}. Browse every release, architecture-specific builds, and release notes. Free, open source, no tracking.`,

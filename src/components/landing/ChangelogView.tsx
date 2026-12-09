@@ -77,6 +77,7 @@ const renderUrlsOnly = (text: string, keyPrefix: string): React.ReactNode => {
       <a
         key={`${keyPrefix}-url-${i}`}
         href={part}
+        title={part}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex max-w-full items-center gap-1 break-all rounded-sm text-primary-ink underline decoration-primary/30 underline-offset-2 transition-[color,text-decoration-color] [@media(hover:hover)]:hover:decoration-2 [@media(hover:hover)]:hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -111,6 +112,7 @@ const renderTokens = (tokens: InlineNode[], keyPrefix: string): React.ReactNode 
           <a
             key={key}
             href={token.content}
+            title={token.content}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex max-w-full items-center gap-1 break-all rounded-sm font-bold text-primary-ink underline decoration-primary/30 underline-offset-2 transition-[color,text-decoration-color] [@media(hover:hover)]:hover:decoration-2 [@media(hover:hover)]:hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"

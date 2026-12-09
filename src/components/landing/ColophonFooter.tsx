@@ -7,7 +7,7 @@ export function ColophonFooter() {
   const { activeSkin } = useSkin();
   return (
     <footer
-      className="mt-8 border-t"
+      className="border-t"
       style={{
         background: "hsl(var(--md-surface-container-lowest))",
         borderColor: "hsl(var(--md-outline-variant) / 0.35)",
@@ -22,7 +22,7 @@ export function ColophonFooter() {
           </div>
         </div>
 
-        <nav aria-label="Footer links" className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-xs font-medium text-on-surface-variant">
+        <nav aria-label="Footer links" className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2 text-xs font-medium text-on-surface-variant">
           <Link to="/downloads" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Downloads</Link>
           <Link to="/spec" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Phone specs</Link>
           <Link to="/news" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">News</Link>
