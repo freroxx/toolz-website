@@ -30,6 +30,12 @@ const ROUTES: Record<string, RouteMeta> = {
       isPartOf: { "@id": `${SITE_URL}/#website` },
     },
   },
+  // "/specs" is the alias the nav and old links use; same catalog, same meta.
+  "/specs": {
+    title: "Phone specs catalog: search and compare devices | Toolz",
+    description:
+      "Search a live catalog of phone specifications. Filter by brand, open full spec sheets, and compare up to three devices side by side.",
+  },
   "/news": {
     title: "Toolz news and changelog: releases and updates",
     description:

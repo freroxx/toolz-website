@@ -764,6 +764,17 @@ const DISCLAIMER_TEXT =
 const API_KEY_SUGGESTION =
   'Using your own API key gives you the best availability and the most predictable experience.';
 
+/** The exact payload `GET /api/models` serves (app consumes this shape). */
+export function buildCatalog() {
+  return {
+    version: CATALOG_VERSION,
+    updatedAt: UPDATED_AT,
+    providers: PROVIDERS,
+    disclaimerText: DISCLAIMER_TEXT,
+    apiKeySuggestion: API_KEY_SUGGESTION,
+  };
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -774,11 +785,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method Not Allowed' });
 
-  return res.status(200).json({
-    version: CATALOG_VERSION,
-    updatedAt: UPDATED_AT,
-    providers: PROVIDERS,
-    disclaimerText: DISCLAIMER_TEXT,
-    apiKeySuggestion: API_KEY_SUGGESTION,
-  });
+  return res.status(200).json(buildCatalog());
 }

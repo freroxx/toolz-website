@@ -889,3 +889,16 @@
     transparent 100%
   );
 }
+
+/* Endless loops stop for reduced-motion users (framer-motion already
+   honours this via MotionConfig; CSS animations need the explicit guard). */
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .animate-spin-slow,
+  .animate-shimmer,
+  .animate-pulse-ring,
+  .m3-blob,
+  .m3-blob-2 {
+    animation: none;
+  }
+}

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { usePublicNews } from "@/hooks/usePublicNews";
 import { Symbol } from "@/components/ui/Symbol";
+import { stripMarkdown } from "@/lib/stripMarkdown";
 
 export function NewsTeaserSection() {
   const { items: rawItems, loading: isLoading, unavailable: isError, refresh: refetch } = usePublicNews();
@@ -84,7 +85,7 @@ export function NewsTeaserSection() {
                   </h3>
                 </div>
                 <p className="mt-1 line-clamp-1 text-sm text-on-surface-variant">
-                  {item.body}
+                  {stripMarkdown(item.body).replace(/\n/g, " ")}
                 </p>
               </div>
               <time

@@ -60,7 +60,7 @@ export function ToolDrawerCatalog() {
             id="catalog-heading"
             className="text-3xl font-extrabold tracking-tight text-on-surface sm:text-4xl"
           >
-            Six families, {totalTools} focused tools.
+            {categories.length} families, {totalTools} focused tools.
           </h2>
           <p className="mt-2 max-w-2xl text-base text-on-surface-variant">
             Explore by category or open the full directory. Offline tools make zero network

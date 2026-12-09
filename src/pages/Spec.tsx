@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
 import { m as motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -334,7 +333,7 @@ const SpecDetailsDialog = ({
             {sections.length > 2 && (
               <nav
                 aria-label="Spec sections"
-                className="sticky top-0 z-10 flex gap-2 overflow-x-auto bg-surface-container-low px-4 py-3 pr-14 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden"
+                className="fade-edge-x sticky top-0 z-10 flex gap-2 overflow-x-auto bg-surface-container-low px-4 py-3 pr-14 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden"
               >
                 {sections.map(([section], i) => (
                   <button
@@ -634,7 +633,6 @@ const CompareDialog = ({
 
 /* ── Page ─────────────────────────────────────────────────────────────── */
 const SpecPage = () => {
-  const navigate = useNavigate();
   const { activeSkin } = useSkin();
   const [search, setSearch] = useState(
     () => new URLSearchParams(window.location.search).get("q") ?? ""
@@ -836,7 +834,7 @@ const SpecPage = () => {
               </div>
             </div>
 
-            <div className="mt-3 flex min-w-0 gap-2 overflow-x-auto px-0.5 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="fade-edge-x mt-3 flex min-w-0 gap-2 overflow-x-auto px-0.5 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {BRANDS.map((brand) => (
                 <FilterChip
                   key={brand}

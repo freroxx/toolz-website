@@ -66,13 +66,15 @@ export const SkinProvider = ({ children }: { children: ReactNode }) => {
   }, [resolvedMode, setModePreference]);
 
   // If a stored community skin was unpublished, fall back to the site default.
+  // Never do this on a degraded feed: a network blip would otherwise erase
+  // the saved choice from localStorage even though the skin still exists.
   useEffect(() => {
-    if (loading) return;
+    if (loading || degraded) return;
     if (!skins.some((skin) => skin.id === activeId)) {
       setActiveIdState(SITE_DEFAULT_SKIN_ID);
       storeSkinId(SITE_DEFAULT_SKIN_ID, "DARK");
     }
-  }, [loading, skins, activeId]);
+  }, [loading, degraded, skins, activeId]);
 
   useEffect(() => {
     applySkinTheme(activeSkin, resolvedMode);

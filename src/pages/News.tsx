@@ -3,6 +3,29 @@ import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { usePublicNews } from "@/hooks/usePublicNews";
 import { Symbol } from "@/components/ui/Symbol";
+import { NewsBody } from "@/components/news/NewsBody";
+
+/** Cover image with reserved space; hides itself if the host is unreachable. */
+const NewsImage = ({ src, alt }: { src: string; alt: string }) => {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <div
+      className="overflow-hidden rounded-[20px]"
+      style={{ background: "hsl(var(--md-surface-container-high))", aspectRatio: "16 / 9" }}
+    >
+      <img
+        src={src}
+        alt={alt}
+        width={1200}
+        height={675}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="h-full w-full object-cover"
+      />
+    </div>
+  );
+};
 
 const PRIORITIES = ["all", "feature", "fix", "info", "promo", "critical"] as const;
 
@@ -152,9 +175,16 @@ const News = () => {
                   </div>
 
                   <h2 className="mt-3 text-xl font-bold text-on-surface">{item.title}</h2>
-                  <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-on-surface-variant sm:text-base">
-                    {item.body}
-                  </p>
+
+                  {item.imageUrl && (
+                    <div className="mt-4">
+                      <NewsImage src={item.imageUrl} alt={item.title} />
+                    </div>
+                  )}
+
+                  <div className="mt-3 text-sm leading-relaxed text-on-surface-variant sm:text-base">
+                    <NewsBody body={item.body} />
+                  </div>
 
                   {item.actionUrl && !item.actionUrl.startsWith("toolz://") && (
                     <a

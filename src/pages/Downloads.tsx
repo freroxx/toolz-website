@@ -29,22 +29,26 @@ const Downloads = () => {
               Android 12+ (API {appManifest.app.minSdk}). Recommended ABI for this device:{" "}
               <strong className="font-semibold text-on-surface">{detectedAbi}</strong>.
             </p>
-            <div className="mt-3 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold"
+            <div
+              className="mt-5 inline-flex items-center gap-4 rounded-[28px] px-6 py-4"
               style={{
                 background: "hsl(var(--md-primary-container))",
                 color: "hsl(var(--md-on-primary-container))",
               }}
             >
-              <Symbol name="download" size={16} filled />
-              <span>
-                {isDownloadsLoading ? (
-                  "Counting total downloads..."
-                ) : (
-                  <>
-                    <DownloadCounter value={totalDownloads || 0} /> total downloads
-                  </>
-                )}
-              </span>
+              <Symbol name="download" size={34} filled />
+              <div>
+                <p className="text-4xl font-extrabold leading-none tracking-tight tabular-nums">
+                  {isDownloadsLoading ? (
+                    <span className="text-2xl font-bold opacity-70">Counting…</span>
+                  ) : (
+                    <DownloadCounter value={totalDownloads || 0} duration={2} />
+                  )}
+                </p>
+                <p className="mt-1.5 text-sm font-semibold opacity-80">
+                  Total downloads, live from GitHub
+                </p>
+              </div>
             </div>
           </div>
           <a
