@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { ArrowUpRight, ChevronDown, Loader2, Plus, RefreshCw, Search } from 'lucide-react';
 import { m as motion, AnimatePresence } from 'framer-motion';
 import { ENTRANCE_SPRING } from '@/lib/motion';
@@ -26,12 +26,14 @@ import { appManifest } from '@/lib/tools-catalog';
  */
 function AuditSection({ count, children }: { count: number; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const panelId = `news-audit-panel-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <section className="mt-6 sm:mt-8">
       <h2>
         <button
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
+          aria-controls={panelId}
           className="flex min-h-11 w-full items-center gap-3 rounded-xl py-2 pl-2 pr-3 text-left transition-colors hover:bg-[hsl(var(--md-surface-container-low))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-9"
         >
           <ChevronDown
@@ -45,7 +47,7 @@ function AuditSection({ count, children }: { count: number; children: ReactNode 
           )}
         </button>
       </h2>
-      {open ? <div className="mt-3">{children}</div> : null}
+      {open ? <div id={panelId} className="mt-3">{children}</div> : null}
     </section>
   );
 }
@@ -102,6 +104,8 @@ const EMPTY_TAB_COPY: Record<string, string> = {
 
 /** Next step per tile, shown under the empty title when no search is active. */
 const EMPTY_TAB_HINT: Record<string, string> = {
+  all: 'Create one with the button below. It opens as a draft you can publish when ready.',
+  drafts: 'Create a new announcement below, or unpublish an item from All to move it here.',
   live: 'Publish an item with an open time window, or pick another filter above.',
   published: 'Publish a draft, or create a new announcement below.',
   critical: 'Check All above to see every announcement.',
@@ -372,7 +376,7 @@ export default function AdminNews() {
             value={sort}
             onChange={(e) => setSort(e.target.value as NewsSort)}
             aria-label="Sort"
-            className="h-10 min-h-11 min-w-0 rounded-xl border border-[hsl(var(--md-outline-variant)/0.6)] bg-[hsl(var(--md-surface-container-low))] px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-10"
+            className="h-10 min-h-11 min-w-0 rounded-xl border border-[hsl(var(--md-outline-variant)/0.6)] bg-[hsl(var(--md-surface-container-low))] px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] max-sm:flex-1 sm:min-h-10"
           >
             <option value="updated">Updated</option>
             <option value="published">Publish date</option>
@@ -401,7 +405,7 @@ export default function AdminNews() {
                 <span className="font-bold tabular-nums">{shownSelected === selected.size ? `${selected.size} selected` : `${shownSelected} of ${selected.size} selected shown`}</span>
                 <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-10" onClick={() => setSelected(new Set(filtered.map((n) => n.id)))}>Select shown</Button>
                 <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-10" onClick={() => setSelected(new Set())}>Clear</Button>
-                <span className="grid grid-cols-2 gap-2 max-sm:w-full sm:flex sm:flex-wrap sm:ml-auto">
+                <span className="flex flex-wrap gap-2 max-sm:w-full sm:ml-auto">
                   {(['publish', 'unpublish', 'archive', 'delete'] as const).map((a) => (
                     <Button key={a} size="sm" variant={a === 'publish' ? 'default' : a === 'delete' ? 'destructive' : 'outline'} className="min-h-11 rounded-xl font-semibold capitalize sm:min-h-10" disabled={bulkBusy || shownSelected === 0} onClick={() => runBulk(a)}>
                       {bulkBusy ? 'Working…' : a}

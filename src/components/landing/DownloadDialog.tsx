@@ -32,6 +32,10 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
   const others = release.apks.filter((a) => a !== primary);
   const isMatch = primary && primary.abi === release.detectedAbi;
   const primarySize = primary ? formatApkSize(primary.sizeBytes) : "";
+  // While loading, versionName is still the hook's last-resort fallback,
+  // and on total error it may not describe any real release. Show it only
+  // once a source has actually answered.
+  const showVersion = !release.isLoading && !release.isError;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -57,17 +61,21 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
           >
             <div className="min-w-0">
               <DialogTitle asChild>
-                <h2 className="font-display text-2xl font-extrabold tracking-tight text-on-surface">
+                <h2 className="font-display text-2xl font-extrabold leading-[1.15] tracking-[-0.014em] text-on-surface">
                   Download Toolz
                 </h2>
               </DialogTitle>
               <DialogDescription className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-medium text-on-surface-variant">
                 <span>{androidVersionLabel(appManifest.app.minSdk)} (API {appManifest.app.minSdk})</span>
-                <span>·</span>
-                <span>v{release.versionName}</span>
-                <span>·</span>
+                {showVersion && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="whitespace-nowrap">v{release.versionName}</span>
+                  </>
+                )}
+                <span aria-hidden="true">·</span>
                 <span
-                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-bold"
+                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 font-bold"
                   style={{
                     background: "hsl(var(--md-surface-container-high))",
                     color: "hsl(var(--md-on-surface))",
@@ -75,7 +83,10 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                 >
                   <Symbol name="download" size={14} filled />
                   {isDownloadsLoading ? (
-                    <span>...</span>
+                    <>
+                      <span className="sr-only">Loading download count</span>
+                      <span aria-hidden="true">...</span>
+                    </>
                   ) : isDownloadsError ? (
                     <span>GitHub downloads</span>
                   ) : (
@@ -92,7 +103,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
               transition={PRESS_SPRING}
               onClick={() => onOpenChange(false)}
               aria-label="Close download sheet"
-              className="shape-morph-fast grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-container text-on-surface-variant active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high"
+              className="shape-morph-fast grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-container text-on-surface-variant active:rounded-[8px] active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high"
             >
               <Symbol name="close" size={20} />
             </m.button>
@@ -126,7 +137,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                     <span className="text-xs font-semibold opacity-80">Signed APK</span>
                   </div>
 
-                  <p className="font-display mt-3 text-xl font-extrabold">{primary.label}</p>
+                  <p className="font-display mt-3 text-xl font-extrabold leading-snug tracking-[-0.01em]">{primary.label}</p>
                   <p className="mt-1 text-sm opacity-85">
                     {release.abiHint(primary.abi)}
                     {primarySize ? ` · ${primarySize}` : ""}
@@ -136,7 +147,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                     href={primary.downloadUrl}
                     whileTap={{ scale: 0.97 }}
                     transition={PRESS_SPRING}
-                    className="mt-5 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[20px] px-5 py-3.5 text-sm font-bold no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
+                    className="shape-morph-fast mt-5 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[20px] px-5 py-3.5 text-sm font-bold no-underline active:rounded-[8px] active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
                     style={{
                       background: "hsl(var(--md-primary))",
                       color: "hsl(var(--md-on-primary))",
@@ -220,7 +231,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                       href={release.releasesPageUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1 px-2 text-xs font-semibold no-underline transition-[filter] duration-150 active:brightness-90 [@media(hover:hover)]:hover:brightness-110"
+                      className="inline-flex min-h-[44px] min-w-11 shrink-0 items-center justify-center gap-1 px-2 text-xs font-semibold no-underline transition-[filter] duration-150 active:brightness-90 [@media(hover:hover)]:hover:brightness-110"
                       style={{ color: "hsl(var(--md-primary))" }}
                     >
                       <span>GitHub</span>

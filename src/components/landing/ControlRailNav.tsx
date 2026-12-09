@@ -27,7 +27,16 @@ export function ControlRailNav() {
   const navigate = useNavigate();
   const { activeSkin, resolvedMode, toggleMode } = useSkin();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+
+  // M3 app bar: container deepens to surface-container once content scrolls under it.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -86,9 +95,11 @@ export function ControlRailNav() {
       </a>
 
       <header
-        className="sticky top-0 z-40 border-b"
+        className="sticky top-0 z-40 border-b transition-[background-color] duration-200"
         style={{
-          background: "hsl(var(--md-surface) / 0.97)",
+          background: scrolled
+            ? "hsl(var(--md-surface-container))"
+            : "hsl(var(--md-surface) / 0.97)",
           borderColor: "hsl(var(--md-outline-variant) / 0.35)",
         }}
       >

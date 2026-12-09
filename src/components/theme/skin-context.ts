@@ -4,6 +4,8 @@ import type { ResolvedMode, SiteSkin, ThemeModeChoice } from "@/lib/skins";
 export interface SkinContextValue {
   skins: SiteSkin[];
   included: SiteSkin[];
+  featured: SiteSkin[];
+  presets: SiteSkin[];
   community: SiteSkin[];
   activeSkin: SiteSkin;
   activeId: string;

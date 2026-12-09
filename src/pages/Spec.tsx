@@ -94,7 +94,7 @@ const BTN_TEXT = cn(BTN, "text-on-surface-variant [@media(hover:hover)]:hover:bg
 // built-in close button restyled to a 44px tonal circle (it is the only direct
 // <button> child DialogContent renders).
 const DIALOG_CHROME =
-  "duration-300 ease-[cubic-bezier(0.2,0,0,1)] data-[state=open]:slide-in-from-top-[49%] data-[state=closed]:slide-out-to-top-[49%] data-[state=open]:motion-reduce:animate-none data-[state=closed]:motion-reduce:animate-none sm:rounded-[28px] [&>button]:right-3 [&>button]:top-3 [&>button]:z-20 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-full [&>button]:bg-surface-container-high [&>button]:text-on-surface-variant [&>button]:opacity-100 [&>button]:shadow-sm [&>button]:transition-[background-color,color,transform] [&>button]:duration-200 [&>button]:ease-out [&>button]:hover:bg-surface-container-highest [&>button]:hover:text-on-surface [&>button]:active:scale-95 [&>button]:motion-reduce:active:scale-100 [&>button]:focus-visible:outline-none [&>button]:focus-visible:ring-2 [&>button]:focus-visible:ring-primary [&>button>svg]:h-5 [&>button>svg]:w-5";
+  "duration-300 ease-[cubic-bezier(0.2,0,0,1)] data-[state=open]:slide-in-from-top-[49%] data-[state=closed]:slide-out-to-top-[49%] data-[state=open]:motion-reduce:animate-none data-[state=closed]:motion-reduce:animate-none sm:rounded-[28px] [&>button]:right-3 [&>button]:top-3 [&>button]:z-20 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-full [&>button]:bg-surface-container-high [&>button]:text-on-surface-variant [&>button]:opacity-100 [&>button]:shadow-sm [&>button]:transition-[background-color,color,transform] [&>button]:duration-200 [&>button]:ease-out [@media(hover:hover)]:[&>button]:hover:bg-surface-container-highest [@media(hover:hover)]:[&>button]:hover:text-on-surface [&>button]:active:scale-95 [&>button]:motion-reduce:active:scale-100 [&>button]:focus-visible:outline-none [&>button]:focus-visible:ring-2 [&>button]:focus-visible:ring-primary [&>button>svg]:h-5 [&>button>svg]:w-5";
 
 function getBrand(deviceName: string): string {
   const m = deviceName.trim().match(BRAND_PATTERN);
@@ -320,7 +320,7 @@ const SpecDetailsDialog = ({
       <div ref={scrollRef} className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div className="grid lg:grid-cols-[340px_minmax(0,1fr)]">
           {/* Summary */}
-          <aside className="bg-surface-container p-6 lg:sticky lg:top-0 lg:self-start lg:border-r lg:border-outline-variant/40">
+          <aside className="custom-scrollbar bg-surface-container p-6 lg:sticky lg:top-0 lg:max-h-[92dvh] lg:self-start lg:overflow-y-auto lg:border-r lg:border-outline-variant/40">
             <p className="pr-14 text-[14px] text-on-surface-variant">
               {getBrand(device.matched_device)}
             </p>
@@ -749,8 +749,13 @@ const SpecPage = () => {
         target?.tagName === "TEXTAREA" ||
         target?.tagName === "SELECT" ||
         target?.isContentEditable === true;
-      if (typing) return;
-      if ((event.key === "k" && (event.metaKey || event.ctrlKey)) || event.key === "/") {
+      if (typing || event.isComposing) return;
+      // Plain "/" only: Cmd/Ctrl/Alt combos (e.g. browser quick-find) keep
+      // their native meaning instead of being hijacked into search focus.
+      const isSearchShortcut =
+        (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) ||
+        (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey);
+      if (isSearchShortcut) {
         event.preventDefault();
         searchRef.current?.focus();
         searchRef.current?.select();
@@ -806,21 +811,24 @@ const SpecPage = () => {
   );
   const hasMore = visibleCount < filteredDevices.length;
 
-  // Auto-load the next page when the sentinel scrolls into view.
+  // Auto-load the next page when the sentinel scrolls into view. The observer
+  // is recreated after each page so a sentinel that stays within the margin
+  // (very tall viewport) keeps loading instead of waiting for a re-crossing
+  // that never comes; the button below remains the manual fallback.
   useEffect(() => {
     const el = loadMoreRef.current;
     if (!el || !hasMore) return;
     const io = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          setVisibleCount((c) => Math.min(c + PAGE_SIZE, filteredDevices.length));
+          setVisibleCount(Math.min(visibleCount + PAGE_SIZE, filteredDevices.length));
         }
       },
       { rootMargin: "800px 0px" }
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [hasMore, filteredDevices.length]);
+  }, [hasMore, filteredDevices.length, visibleCount]);
 
   const compareIds = useMemo(() => compareList.map((d) => d.matched_device), [compareList]);
   const compareFull = compareList.length >= MAX_COMPARE;
@@ -914,7 +922,7 @@ const SpecPage = () => {
               </div>
             </div>
 
-            <div className="fade-edge-x mt-3 flex min-w-0 gap-2 overflow-x-auto px-0.5 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="fade-edge-x mt-3 flex min-w-0 gap-2 overflow-x-auto px-1.5 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {BRANDS.map((brand) => (
                 <FilterChip
                   key={brand}

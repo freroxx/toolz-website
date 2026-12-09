@@ -147,6 +147,11 @@ export function NewsEditorDialog({
   const [uploading, setUploading] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // This controlled dialog has no Radix trigger, so Radix cannot return
+  // focus on close (the title autoFocus also leaves nothing outside to
+  // restore to). Remember the last control used outside the dialog and
+  // refocus it from onCloseAutoFocus below.
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   // Snapshot of the form exactly as opened. The dirty flag alone fires when
   // an already-active segmented control is tapped again (same value set),
   // so the discard prompt compares values against this snapshot instead.
@@ -165,6 +170,29 @@ export function NewsEditorDialog({
       setForm(opening);
     }
   }, [open, initial]);
+
+  // Track the last outside control while closed. Pointerdown on the opening
+  // button is captured too: some browsers never focus a clicked button, and
+  // menu items are ignored so the menu trigger (not the item) is remembered.
+  useEffect(() => {
+    if (open) return;
+    const onFocusIn = (e: FocusEvent) => {
+      const t = e.target;
+      if (t instanceof HTMLElement && t !== document.body && !t.closest('[role="dialog"],[role="menu"]')) returnFocusRef.current = t;
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const t = e.target;
+      if (!(t instanceof Element) || t.closest('[role="dialog"],[role="menu"]')) return;
+      const btn = t.closest('button');
+      if (btn instanceof HTMLElement) returnFocusRef.current = btn;
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+    };
+  }, [open]);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => {
     setDirty(true);
@@ -291,22 +319,27 @@ export function NewsEditorDialog({
 
   const isNew = !initial || !initial.id;
 
-  // Live preview: truth about visibility + what the app and /news will render.
-  // One shared block so the desktop rail and the mobile stack cannot drift.
+  // Visibility verdict pinned above the scroll body (its own grid row), so
+  // it stays readable at 390px and on desktop without scrolling for it.
+  const verdictBanner = (
+    <div
+      role="status"
+      className={`break-words rounded-xl px-4 py-3 text-[13px] font-bold leading-snug ${
+        verdict.live
+          ? 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]'
+          : 'bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]'
+      }`}
+    >
+      {verdict.live
+        ? `Live now: appears on /news within about 1 min${form.publishAt ? ` (since ${describeWhen(form.publishAt)})` : ''}.`
+        : `Not live: ${verdict.reason}. Check the status and time window, then save again.`}
+    </div>
+  );
+
+  // Live preview: what the app and /news will render. One shared block so
+  // the desktop rail and the mobile stack cannot drift.
   const preview = (
     <>
-      <div
-        role="status"
-        className={`break-words rounded-xl px-4 py-3 text-[13px] font-bold leading-snug ${
-          verdict.live
-            ? 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]'
-            : 'bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]'
-        }`}
-      >
-        {verdict.live
-          ? `Live now: appears on /news within about 1 min${form.publishAt ? ` (since ${describeWhen(form.publishAt)})` : ''}.`
-          : `Not live: ${verdict.reason}. Check the status and time window, then save again.`}
-      </div>
       <div>
         <Label className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Popup (what the app shows)</Label>
         <NewsPreviewCard item={form} />
@@ -323,12 +356,22 @@ export function NewsEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) tryClose(); }}>
-      {/* Fixed-height rows: header / status strip / scrollable body / pinned
-          actions. The form scrolls between them, so save errors and discard
-          confirmation stay visible no matter how deep the user has scrolled. */}
+      {/* Fixed-height rows: header / status strip / verdict / scrollable
+          body / pinned actions. The form scrolls between them, so the
+          verdict, save errors and discard confirmation stay visible no
+          matter how deep the user has scrolled. */}
       {/* Close button: the shared dialog already ships a centered 44px
           target, so no local override is needed here. */}
-      <DialogContent className="grid-rows-[auto_auto_minmax(0,1fr)_auto] max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-5xl sm:rounded-3xl">
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          const el = returnFocusRef.current;
+          if (el && el.isConnected) {
+            event.preventDefault();
+            el.focus({ preventScroll: true });
+          }
+        }}
+        className="grid-rows-[auto_auto_auto_minmax(0,1fr)_auto] max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-5xl sm:rounded-3xl"
+      >
         <DialogHeader className="px-4 pb-3 pt-5 text-left sm:px-6 sm:pt-6">
           <DialogTitle className="pr-10 text-lg font-extrabold sm:text-xl">{isNew ? 'New announcement' : 'Edit announcement'}</DialogTitle>
         </DialogHeader>
@@ -337,8 +380,8 @@ export function NewsEditorDialog({
             up front without a full column each. Status is a joined segmented
             control, priority chips reuse the /news container colors. */}
         <div className="flex flex-wrap items-start gap-x-8 gap-y-3 px-4 pb-1 sm:px-6">
-          <div className="min-w-0 max-w-full">
-            <Label className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Status</Label>
+          <div className="min-w-0 max-w-full" role="group" aria-labelledby="news-editor-status-label">
+            <Label id="news-editor-status-label" className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Status</Label>
             <div className="flex max-w-full overflow-hidden rounded-xl border border-[hsl(var(--md-outline-variant))]">
               {(['draft', 'published', 'archived'] as const).map((s) => (
                 <button
@@ -358,8 +401,8 @@ export function NewsEditorDialog({
             </div>
             <p className="mt-1 text-xs text-[hsl(var(--md-on-surface-variant))]">{statusCaption}</p>
           </div>
-          <div className="min-w-0">
-            <Label className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Priority</Label>
+          <div className="min-w-0" role="group" aria-labelledby="news-editor-priority-label">
+            <Label id="news-editor-priority-label" className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Priority</Label>
             <div className="flex flex-wrap gap-1.5">
               {(['info', 'feature', 'fix', 'promo', 'critical'] as const).map((p) => (
                 <button
@@ -368,7 +411,7 @@ export function NewsEditorDialog({
                   aria-pressed={form.priority === p}
                   onClick={() => setPriority(p)}
                   style={form.priority === p ? newsPriorityChipStyle(p) : undefined}
-                  className={`inline-flex min-h-11 items-center justify-center rounded-xl border px-3.5 py-2 text-sm font-bold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--md-surface))] sm:min-h-10 ${
+                  className={`inline-flex min-h-11 items-center justify-center rounded-xl border px-3 py-2 text-[13px] font-bold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--md-surface))] sm:min-h-10 sm:px-3.5 sm:text-sm ${
                     form.priority === p
                       ? 'border-transparent'
                       : 'border-[hsl(var(--md-outline-variant))] text-[hsl(var(--md-on-surface-variant))] hover:bg-[hsl(var(--md-surface-container-low))]'
@@ -384,21 +427,23 @@ export function NewsEditorDialog({
           </div>
         </div>
 
+        <div className="px-4 pb-3 pt-2 sm:px-6">{verdictBanner}</div>
+
         {/* Scrollable body: the form on the left, the live preview pinned on
             the right on large screens: write and see the result without
             switching to a preview tab. On phones the preview stacks below. */}
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-3 pt-4 [scrollbar-gutter:stable] sm:px-6">
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-3 pt-1 [scrollbar-gutter:stable] sm:px-6">
           <div className="min-w-0 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-7">
             <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)}>
               <TabsList className="sticky top-0 z-10 h-11 w-full rounded-xl bg-[hsl(var(--md-surface-container-high))] shadow-sm sm:h-10">
-                <TabsTrigger value="content" className="min-h-9 min-w-0 flex-1 rounded-xl sm:min-h-8">Content{tabErrors.content ? ` (${tabErrors.content})` : ''}</TabsTrigger>
-                <TabsTrigger value="targeting" className="min-h-9 min-w-0 flex-1 rounded-xl sm:min-h-8">Targeting{tabErrors.targeting ? ` (${tabErrors.targeting})` : ''}</TabsTrigger>
-                <TabsTrigger value="behavior" className="min-h-9 min-w-0 flex-1 rounded-xl sm:min-h-8">Behavior{tabErrors.behavior ? ` (${tabErrors.behavior})` : ''}</TabsTrigger>
+                <TabsTrigger value="content" className="min-h-9 min-w-0 flex-1 rounded-xl px-1.5 text-[13px] sm:min-h-8 sm:px-3 sm:text-sm">Content{tabErrors.content ? ` (${tabErrors.content})` : ''}</TabsTrigger>
+                <TabsTrigger value="targeting" className="min-h-9 min-w-0 flex-1 rounded-xl px-1.5 text-[13px] sm:min-h-8 sm:px-3 sm:text-sm">Targeting{tabErrors.targeting ? ` (${tabErrors.targeting})` : ''}</TabsTrigger>
+                <TabsTrigger value="behavior" className="min-h-9 min-w-0 flex-1 rounded-xl px-1.5 text-[13px] sm:min-h-8 sm:px-3 sm:text-sm">Behavior{tabErrors.behavior ? ` (${tabErrors.behavior})` : ''}</TabsTrigger>
               </TabsList>
 
               <TabsContent value="content" className="grid gap-4 pt-4">
-                <div>
-                  <Label className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Template</Label>
+                <div role="group" aria-labelledby="news-editor-template-label">
+                  <Label id="news-editor-template-label" className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Template</Label>
                   <div className="flex flex-wrap gap-2">
                     {TEMPLATES.map((t) => (
                       <Button key={t.name} variant="outline" size="sm" className="min-h-11 rounded-xl sm:min-h-9" onClick={() => applyTemplate(t)}>
@@ -416,16 +461,16 @@ export function NewsEditorDialog({
                   <Label htmlFor="news-editor-body">Body ({form.body.length}/2000, markdown, no HTML)</Label>
                   <div className="flex flex-wrap gap-1.5">
                     {[
-                      { l: 'B', fn: () => insertAtCursor('**', '**') },
-                      { l: 'I', fn: () => insertAtCursor('*', '*') },
-                      { l: '</>', fn: () => insertAtCursor('`', '`') },
-                      { l: 'Link', fn: () => insertAtCursor('[', '](https://)') },
-                      { l: '• List', fn: () => insertAtCursor('', '', '- ') },
-                      { l: '1. List', fn: () => insertAtCursor('', '', '1. ') },
-                      { l: 'Quote', fn: () => insertAtCursor('', '', '> ') },
-                      { l: 'Code', fn: () => insertAtCursor('```\n', '\n```') },
+                      { l: 'B', aria: 'Bold', fn: () => insertAtCursor('**', '**') },
+                      { l: 'I', aria: 'Italic', fn: () => insertAtCursor('*', '*') },
+                      { l: '</>', aria: 'Inline code', fn: () => insertAtCursor('`', '`') },
+                      { l: 'Link', aria: 'Insert link', fn: () => insertAtCursor('[', '](https://)') },
+                      { l: '• List', aria: 'Bulleted list', fn: () => insertAtCursor('', '', '- ') },
+                      { l: '1. List', aria: 'Numbered list', fn: () => insertAtCursor('', '', '1. ') },
+                      { l: 'Quote', aria: 'Quote', fn: () => insertAtCursor('', '', '> ') },
+                      { l: 'Code', aria: 'Code block', fn: () => insertAtCursor('```\n', '\n```') },
                     ].map((b) => (
-                      <Button key={b.l} variant="ghost" size="sm" className={`min-h-11 rounded-xl px-3 font-mono sm:min-h-9 ${b.l === 'B' ? 'font-bold' : b.l === 'I' ? 'italic' : ''}`} onClick={b.fn}>
+                      <Button key={b.l} variant="ghost" size="sm" aria-label={b.aria} className={`min-h-11 rounded-xl px-3 font-mono sm:min-h-9 ${b.l === 'B' ? 'font-bold' : b.l === 'I' ? 'italic' : ''}`} onClick={b.fn}>
                         {b.l}
                       </Button>
                     ))}
@@ -480,7 +525,7 @@ export function NewsEditorDialog({
                   </div>
                   <div className="grid min-w-0 gap-2">
                     <Label htmlFor="news-editor-action-url">Action URL</Label>
-                    <Input id="news-editor-action-url" value={form.actionUrl ?? ''} onChange={(e) => set('actionUrl', e.target.value || null)} placeholder="https://… (discord, vercel, etc.), toolz://… or discord://…" className="min-w-0 rounded-xl" />
+                    <Input id="news-editor-action-url" value={form.actionUrl ?? ''} onChange={(e) => set('actionUrl', e.target.value || null)} placeholder="https://… or toolz://…" className="min-w-0 rounded-xl" />
                   </div>
                   {(form.actionLabel ?? '').trim() && !(form.actionUrl ?? '').trim() ? (
                     <p className="break-words rounded-xl bg-[hsl(var(--md-tertiary-container))] px-3 py-2 text-xs font-semibold leading-snug text-[hsl(var(--md-on-tertiary-container))] sm:col-span-2">
@@ -534,8 +579,8 @@ export function NewsEditorDialog({
               </TabsContent>
 
               <TabsContent value="behavior" className="grid gap-4 pt-4">
-                <div>
-                  <Label className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Recurrence preset</Label>
+                <div role="group" aria-labelledby="news-editor-recurrence-label">
+                  <Label id="news-editor-recurrence-label" className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Recurrence preset</Label>
                   <div className="flex flex-wrap gap-2">
                     {FREQUENCY_PRESETS.map((p) => {
                       const active = form.frequency === p.frequency && (p.frequency !== 'interval' || form.intervalHours === p.intervalHours);
@@ -569,8 +614,8 @@ export function NewsEditorDialog({
                   <Label htmlFor="news-editor-max-impressions">Max impressions per device (empty = unlimited)</Label>
                   <Input id="news-editor-max-impressions" type="number" min={1} max={100} value={form.maxImpressions ?? ''} onChange={(e) => set('maxImpressions', e.target.value ? Number(e.target.value) : null)} className="min-w-0 rounded-xl" />
                 </div>
-                <div>
-                  <Label className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Disappear after (auto-delete from devices)</Label>
+                <div role="group" aria-labelledby="news-editor-disappear-label">
+                  <Label id="news-editor-disappear-label" className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Disappear after (auto-delete from devices)</Label>
                   <div className="flex flex-wrap gap-2">
                     {[
                       { l: 'Never', hours: null as number | null },
@@ -684,12 +729,12 @@ export function NewsEditorDialog({
             any sticky-scroll tricks. */}
         <div className="border-t border-[hsl(var(--md-outline-variant)/0.6)] px-4 pt-3 sm:px-6">
           {err && (
-            <div role="alert" className="max-h-28 overflow-y-auto overscroll-contain break-words rounded-xl bg-[hsl(var(--md-error-container))] px-4 py-3 text-[13px] font-semibold leading-snug text-[hsl(var(--md-on-error-container))] [scrollbar-gutter:stable]">
+            <div role="alert" tabIndex={0} className="max-h-28 overflow-y-auto overscroll-contain break-words rounded-xl bg-[hsl(var(--md-error-container))] px-4 py-3 text-[13px] font-semibold leading-snug text-[hsl(var(--md-on-error-container))] [scrollbar-gutter:stable]">
               {err}
             </div>
           )}
           {confirmDiscard ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[hsl(var(--md-tertiary-container))] px-4 py-3 text-[13px] font-semibold leading-snug text-[hsl(var(--md-on-tertiary-container))]">
+            <div role="alert" className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[hsl(var(--md-tertiary-container))] px-4 py-3 text-[13px] font-semibold leading-snug text-[hsl(var(--md-on-tertiary-container))]">
               Discard unsaved changes? Your edits will be lost.
               <span className="ml-auto flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" className="min-h-11 rounded-xl sm:min-h-9" onClick={() => setConfirmDiscard(false)}>Keep editing</Button>

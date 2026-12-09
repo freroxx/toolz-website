@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
@@ -6,7 +6,7 @@ import { MarkdownArticle } from "@/components/docs/MarkdownArticle";
 import { Symbol } from "@/components/ui/Symbol";
 import {
   GROUP_LABELS,
-  docHeadings,
+  docTocHeadings,
   getDoc,
   stripMarkdownInline,
   type DocHeading,
@@ -16,24 +16,40 @@ import { appManifest } from "@/lib/tools-catalog";
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
 
-function TocList({ headings, idPrefix }: { headings: DocHeading[]; idPrefix: string }) {
+function TocList({
+  headings,
+  idPrefix,
+  activeId,
+}: {
+  headings: DocHeading[];
+  idPrefix: string;
+  activeId?: string;
+}) {
   return (
     <ul className="grid gap-0.5">
-      {headings.map((heading, idx) => (
-        <li key={`${idPrefix}-${heading.id}-${idx}`}>
-          <a
-            href={`#${heading.id}`}
-            className={`flex min-h-[44px] items-center rounded-[10px] px-2.5 py-1.5 text-sm leading-snug no-underline transition-colors duration-150 hover:bg-surface-container hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none ${
-              heading.depth === 1
-                ? "font-medium text-on-surface"
-                : "text-on-surface-variant"
-            }`}
-            style={{ paddingLeft: `${10 + Math.max(0, heading.depth - 1) * 14}px` }}
-          >
-            {stripMarkdownInline(heading.text) || heading.id}
-          </a>
-        </li>
-      ))}
+      {headings.map((heading, idx) => {
+        const active = activeId === heading.id;
+        return (
+          <li key={`${idPrefix}-${heading.id}-${idx}`}>
+            <a
+              href={`#${heading.id}`}
+              aria-current={active ? "true" : undefined}
+              className={`flex min-h-[44px] items-center rounded-[10px] px-2.5 py-1.5 text-sm leading-snug no-underline transition-colors duration-150 active:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none [@media(hover:hover)]:hover:bg-surface-container ${
+                active
+                  ? "bg-surface-container font-semibold text-on-surface"
+                  : heading.depth === 1
+                    ? "font-medium text-on-surface"
+                    : "text-on-surface-variant"
+              } [@media(hover:hover)]:hover:text-on-surface`}
+              style={{ paddingLeft: `${10 + Math.max(0, heading.depth - 1) * 14}px` }}
+            >
+              <span className="line-clamp-2 min-w-0">
+                {stripMarkdownInline(heading.text) || heading.id}
+              </span>
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -42,20 +58,40 @@ export function DocPage() {
   const { slug = "" } = useParams();
   const { hash } = useLocation();
   const doc = useMemo(() => getDoc(slug), [slug]);
-  const tocHeadings = useMemo(() => {
-    if (!doc) return [];
-    const list = docHeadings(doc).filter((h) => h.depth >= 1 && h.depth <= 3);
-    // The synced h1 repeats the page title, which is already the heading
-    // above the article, so it does not belong in the in-page list.
-    const titlePlain = stripMarkdownInline(doc.title).toLowerCase();
-    if (
-      list[0]?.depth === 1 &&
-      stripMarkdownInline(list[0].text).toLowerCase() === titlePlain
-    ) {
-      list.shift();
+  // Depth 1-3 from the synced headings, minus a leading h1 that merely
+  // repeats the page title already rendered above the article.
+  const tocHeadings = useMemo(() => (doc ? docTocHeadings(doc) : []), [doc]);
+  const [activeId, setActiveId] = useState<string | undefined>(undefined);
+
+  // Scrollspy: highlight the last TOC entry whose heading has scrolled
+  // above the sticky nav offset (headings carry scroll-mt-24).
+  useEffect(() => {
+    if (tocHeadings.length === 0) {
+      setActiveId(undefined);
+      return;
     }
-    return list;
-  }, [doc]);
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      let current: string | undefined;
+      for (const heading of tocHeadings) {
+        const el = document.getElementById(heading.id);
+        if (el && el.getBoundingClientRect().top <= 120) current = heading.id;
+      }
+      setActiveId(current);
+    };
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, [tocHeadings]);
 
   // Same-route navigation (/docs/a to /docs/b) keeps the old scroll
   // position; reset to the top unless the URL carries a heading anchor.
@@ -95,14 +131,14 @@ export function DocPage() {
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link
                 to="/docs"
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary no-underline transition-[background-color,transform] duration-200 ease-out hover:bg-primary/90 active:scale-[0.97] motion-reduce:active:scale-100 ${FOCUS}`}
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary no-underline transition-[background-color,transform] duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-primary/90 ${FOCUS}`}
               >
                 <Symbol name="menu_book" size={18} />
                 <span>Browse all docs</span>
               </Link>
               <Link
                 to="/"
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out hover:bg-surface-container-highest active:scale-[0.97] motion-reduce:active:scale-100 ${FOCUS}`}
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-surface-container-highest ${FOCUS}`}
               >
                 <Symbol name="home" size={18} />
                 <span>Return home</span>
@@ -124,7 +160,7 @@ export function DocPage() {
       <main id="main-content" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
         <Link
           to="/docs"
-          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-sm font-medium text-on-surface-variant no-underline transition-colors hover:text-on-surface ${FOCUS}`}
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-sm font-medium text-on-surface-variant no-underline transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface ${FOCUS}`}
         >
           <Symbol name="arrow_back" size={18} />
           <span>All docs</span>
@@ -133,13 +169,18 @@ export function DocPage() {
         <p className="mt-3 text-sm font-medium text-on-surface-variant">
           {GROUP_LABELS[doc.group]}
         </p>
-        <h1 className="mt-1.5 max-w-[24ch] text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl">
+        <h1 className="mt-1.5 max-w-3xl text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl">
           {title}
         </h1>
 
-        <div className="mt-4 inline-flex max-w-full flex-wrap items-baseline gap-x-1.5 rounded-full border border-outline-variant/50 bg-surface-container px-4 py-2 text-xs leading-relaxed text-on-surface-variant">
+        <div className="mt-3 flex max-w-full flex-wrap items-baseline gap-x-1.5 text-sm leading-relaxed text-on-surface-variant">
           <span>Synced from</span>
-          <code className="font-mono text-[12px] font-medium text-on-surface">{doc.source}</code>
+          <code
+            title={doc.source}
+            className="min-w-0 font-mono text-[12px] font-medium text-on-surface [overflow-wrap:anywhere]"
+          >
+            {doc.source}
+          </code>
           <span>(v{appManifest.app.versionName})</span>
         </div>
 
@@ -156,12 +197,16 @@ export function DocPage() {
               />
             </summary>
             <nav aria-label="Table of contents" className="pb-3 pt-1">
-              <TocList headings={tocHeadings} idPrefix="mobile" />
+              <TocList headings={tocHeadings} idPrefix="mobile" activeId={activeId} />
             </nav>
           </details>
         )}
 
-        <div className="mt-6 grid gap-10 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_250px]">
+        <div
+          className={`mt-6 grid gap-10 sm:mt-8 ${
+            tocHeadings.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_250px]" : ""
+          }`}
+        >
           <article className="min-w-0">
             <MarkdownArticle markdown={doc.markdown} title={title} headings={doc.headings} />
             {!doc.markdown.trim() && (
@@ -172,7 +217,7 @@ export function DocPage() {
             <div className="mt-10 border-t border-outline-variant/50 pt-6">
               <Link
                 to="/docs"
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-sm font-medium text-on-surface-variant no-underline transition-colors hover:text-on-surface ${FOCUS}`}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-sm font-medium text-on-surface-variant no-underline transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface ${FOCUS}`}
               >
                 <Symbol name="arrow_back" size={18} />
                 <span>Back to all docs</span>
@@ -185,7 +230,7 @@ export function DocPage() {
               <nav className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto border-l border-outline-variant/40 pb-4 pl-3 pr-1">
                 <h2 className="px-2.5 text-sm font-semibold text-on-surface">On this page</h2>
                 <div className="mt-2">
-                  <TocList headings={tocHeadings} idPrefix="desktop" />
+                  <TocList headings={tocHeadings} idPrefix="desktop" activeId={activeId} />
                 </div>
               </nav>
             </aside>

@@ -79,7 +79,8 @@
     /* Shape scale: official M3 ten-step corner radius scale
        (none 0, xs 4, sm 8, md 12, lg 16, lg-inc 20, xl 28, xl-inc 32,
        xxl 48, full). The increased steps are added tokens;
-       --md-shape-2xl is kept for existing consumers. */
+       --md-shape-2xl (40px) is a legacy off-scale alias kept for
+       existing consumers. Prefer the ten-step tokens above. */
     --md-shape-none: 0px;
     --md-shape-xs: 4px;
     --md-shape-sm: 8px;
@@ -327,7 +328,7 @@
     border-radius: var(--md-shape-full);
     background: hsl(var(--md-primary));
     color: hsl(var(--md-on-primary));
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 14px;
     font-weight: 500;
     letter-spacing: 0.1px;
@@ -375,7 +376,7 @@
     border-radius: var(--md-shape-full);
     background: hsl(var(--md-secondary-container));
     color: hsl(var(--md-on-secondary-container));
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 14px;
     font-weight: 500;
     letter-spacing: 0.1px;
@@ -426,7 +427,7 @@
     border-radius: var(--md-shape-full);
     background: transparent;
     color: hsl(var(--md-primary-ink));
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 14px;
     font-weight: 500;
     letter-spacing: 0.1px;
@@ -468,7 +469,7 @@
     border-radius: var(--md-shape-lg);
     background: hsl(var(--md-primary-container));
     color: hsl(var(--md-on-primary-container));
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 14px;
     font-weight: 500;
     letter-spacing: 0.1px;
@@ -548,7 +549,7 @@
     border: 1px solid hsl(var(--md-outline-variant));
     background: hsl(var(--md-surface-container-low));
     color: hsl(var(--md-on-surface-variant));
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 13px;
     font-weight: 500;
     letter-spacing: 0.1px;
@@ -774,7 +775,7 @@
 
   /* Phone mockup frame - Refined Android Aesthetic */
   .m3-phone-frame {
-    border-radius: 40px;
+    border-radius: var(--md-shape-2xl);
     background: #0b0b0b;
     border: 1.5px solid rgba(255, 255, 255, 0.1);
     box-shadow:
@@ -821,7 +822,7 @@
   }
   ::-webkit-scrollbar-thumb {
     background: hsl(var(--md-outline-variant) / 0.35);
-    border-radius: 20px;
+    border-radius: var(--md-shape-full);
     border: 2px solid transparent;
     background-clip: content-box;
   }

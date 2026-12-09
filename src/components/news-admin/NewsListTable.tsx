@@ -141,7 +141,7 @@ export function NewsListTable({
           >
             <CardContent className="flex flex-col gap-3 p-3.5 sm:p-4 md:flex-row md:items-center">
               {onToggleSelect && (
-                <label className="flex min-h-11 items-center gap-2 self-start md:min-h-0 md:self-center">
+                <label className="flex min-h-11 min-w-11 items-center gap-2 self-start md:justify-center md:self-center">
                   <input
                     type="checkbox"
                     checked={checked}
@@ -160,8 +160,8 @@ export function NewsListTable({
                   {n.notify === false ? <Badge variant="outline" className="rounded-full">Silent</Badge> : null}
                   {n.disappearing ? <Badge variant="outline" className="rounded-full">Disappearing</Badge> : null}
                   {n.actionUrl ? (
-                    <Badge variant="outline" className="max-w-[180px] truncate rounded-full" title={`Action: ${n.actionUrl}`}>
-                      ↗ {n.actionLabel || 'Action'}
+                    <Badge variant="outline" className="max-w-[180px] rounded-full" title={`Action: ${n.actionUrl}`}>
+                      <span className="min-w-0 truncate">↗ {n.actionLabel || 'Action'}</span>
                     </Badge>
                   ) : null}
                   {verdict.live ? (
@@ -195,7 +195,7 @@ export function NewsListTable({
                       <MoreVertical className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="rounded-xl">
+                  <DropdownMenuContent align="end" collisionPadding={8} sideOffset={6} className="rounded-xl">
                     <CopyLinkMenuItem id={n.id} />
                     <DropdownMenuItem className="min-h-11 gap-2 sm:min-h-9" onClick={() => onClone(n)}>Clone</DropdownMenuItem>
                     {n.status !== 'archived' ? (

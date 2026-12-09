@@ -63,9 +63,11 @@ export function ExpressiveLoadingIndicator({
       className={cn("relative shrink-0", className)}
       style={{ width: clampedSize, height: clampedSize }}
       role={label ? "status" : undefined}
-      aria-label={label || undefined}
       aria-hidden={label ? undefined : true}
     >
+      {/* Live-region text, not aria-label: naming a role=status region
+          with aria-label is announced inconsistently. */}
+      {label ? <span className="sr-only">{label}</span> : null}
       <div
         aria-hidden="true"
         className="absolute rounded-full"

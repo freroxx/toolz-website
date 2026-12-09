@@ -1,5 +1,22 @@
 import { useEffect, useState } from "react";
-import { builtInSkins, normaliseSkin, type SiteSkin } from "@/lib/skins";
+import { appManifest } from "@/lib/tools-catalog";
+import {
+  builtInSkins,
+  buildOfficialSkins,
+  normaliseSkin,
+  registerIconPresets,
+  type SiteSkin,
+} from "@/lib/skins";
+
+// Upgrade the preset lookup with the manifest's tuned theme colours and
+// tags (including presets newer than the seeded flat colours), then build
+// the featured row and official preset skins from the same manifest every
+// other catalog surface reads. Synchronous: a stored preset or featured
+// selection resolves on first render, before the community feed lands.
+registerIconPresets(appManifest.iconPresets);
+const official = buildOfficialSkins(appManifest.skins, appManifest.iconPresets);
+const baseSkins: SiteSkin[] =
+  official.featured.length > 0 ? [...official.featured, ...official.presets] : builtInSkins;
 
 interface SkinFeed {
   skins?: unknown;
@@ -80,9 +97,9 @@ export function useSkins() {
     setReloadTick((t) => t + 1);
   };
 
-  // Drop built-in ids, and de-duplicate within the feed itself: a repeated
+  // Drop base ids, and de-duplicate within the feed itself: a repeated
   // id would render two tiles with the same React key for one skin.
-  const seen = new Set(builtInSkins.map((skin) => skin.id));
+  const seen = new Set(baseSkins.map((skin) => skin.id));
   const community: SiteSkin[] = [];
   for (const skin of state.community) {
     if (seen.has(skin.id)) continue;
@@ -91,9 +108,11 @@ export function useSkins() {
   }
 
   return {
-    skins: [...builtInSkins, ...community],
+    skins: [...baseSkins, ...community],
+    featured: official.featured,
+    presets: official.presets,
     community,
-    included: builtInSkins.filter((skin) => skin.source === "included"),
+    included: baseSkins,
     loading: state.loading,
     degraded: state.degraded,
     refresh,

@@ -34,14 +34,14 @@ import {
 } from "@/lib/docs";
 
 const LINK_CLASS =
-  "break-words rounded-sm font-medium text-primary-ink underline decoration-primary/40 underline-offset-[3px] transition-[color,text-decoration-color] duration-150 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+  "break-words rounded-sm font-medium text-primary-ink underline decoration-primary/40 underline-offset-[3px] transition-[color,text-decoration-color] duration-150 [@media(hover:hover)]:hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none";
 const CODE_CLASS =
   "rounded-md border border-outline-variant/30 bg-surface-container-highest px-1.5 py-0.5 font-mono text-[0.85em] [overflow-wrap:anywhere]";
 const INERT_LINK_CLASS =
   "break-words text-on-surface-variant underline decoration-outline-variant underline-offset-[3px]";
 const BADGE_CHIP_CLASS =
   "inline-flex max-w-full items-center rounded-full border border-outline-variant/60 bg-surface-container-high px-2.5 py-1 align-middle text-[12px] font-medium leading-snug text-on-surface";
-const BADGE_CHIP_LINK_CLASS = `${BADGE_CHIP_CLASS} no-underline transition-colors duration-150 hover:border-outline hover:bg-surface-container-highest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none`;
+const BADGE_CHIP_LINK_CLASS = `${BADGE_CHIP_CLASS} no-underline transition-colors duration-150 [@media(hover:hover)]:hover:border-outline [@media(hover:hover)]:hover:bg-surface-container-highest active:bg-surface-container-highest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none`;
 
 /** Hosts the site CSP allows images from (plus same-origin/relative). */
 const ALLOWED_IMAGE_HOSTS = new Set(["i.ibb.co", "fdn2.gsmarena.com"]);
@@ -235,7 +235,7 @@ function DocImage({
       onError={() => setFailed(true)}
       className={
         block
-          ? "mx-auto h-auto max-w-full align-middle"
+          ? "mx-auto block h-auto max-w-full align-middle"
           : "h-auto max-w-full rounded-[8px] border border-outline-variant/40 bg-surface-container align-middle"
       }
     />
@@ -244,7 +244,7 @@ function DocImage({
 
   if (!block) return <>{linked}</>;
   return (
-    <figure className="min-w-0 overflow-hidden rounded-[16px] border border-outline-variant/50 bg-surface-container">
+    <figure className="mx-auto w-fit max-w-full min-w-0 overflow-hidden rounded-[16px] border border-outline-variant/50 bg-surface-container">
       {linked}
     </figure>
   );
@@ -709,10 +709,10 @@ const HEADING_CLASSES: Record<number, string> = {
 /** Space before a heading, on top of the article grid gap. The first
  * visible heading sits at the article top and takes none. */
 const HEADING_MARGINS: Record<number, string> = {
-  1: "mt-3",
-  2: "mt-6 sm:mt-8",
-  3: "mt-5 sm:mt-6",
-  4: "mt-4",
+  1: "mt-4",
+  2: "mt-8 sm:mt-10",
+  3: "mt-6 sm:mt-8",
+  4: "mt-5",
 };
 
 function renderHeading(ctx: RenderCtx, depth: number, rawText: string, key: string): ReactNode {
@@ -911,7 +911,7 @@ function renderListItems(items: Array<{ text: string; checked?: boolean }>, keyP
 
 function renderList(list: { items: ListItemData[]; ordered: boolean }, key: string): ReactNode {
   return (
-    <div key={key} className="min-w-0">
+    <div key={key} className="max-w-[72ch] min-w-0">
       {renderListItems(list.items, `${key}-t`, list.ordered)}
       {list.items.map((item, idx) =>
         item.children.length > 0 ? (
@@ -1084,7 +1084,7 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
       blocks.push(
         <pre
           key={nextKey("f")}
-          className="max-w-full min-w-0 overflow-x-auto rounded-[16px] border border-outline-variant/50 bg-surface-container-highest p-4 font-mono text-[13px] leading-relaxed text-on-surface [tab-size:2]"
+          className="max-w-full min-w-0 overflow-x-auto rounded-[16px] border border-outline-variant/50 bg-surface-container-highest p-4 font-mono text-[13px] leading-[1.65] text-on-surface [tab-size:2] sm:p-5"
         >
           <code className="block">{code.join("\n")}</code>
         </pre>,
@@ -1125,7 +1125,7 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
           {...(openAttr ? { open: true } : {})}
           className="group min-w-0 rounded-[16px] border border-outline-variant/50 bg-surface-container/60 px-4 py-1"
         >
-          <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-3 rounded-sm font-semibold leading-relaxed text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+          <summary className="-mx-2 flex min-h-[44px] cursor-pointer list-none items-center gap-3 rounded-[12px] px-2 font-semibold leading-relaxed text-on-surface transition-colors duration-150 [@media(hover:hover)]:hover:bg-surface-container-high/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none [&::-webkit-details-marker]:hidden">
             <span className="min-w-0 flex-1">{renderInline(summaryRaw.trim(), `${key}-s`)}</span>
             <Symbol
               name="expand_more"
@@ -1133,7 +1133,7 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
               className="shrink-0 text-on-surface-variant transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
             />
           </summary>
-          <div className="grid min-w-0 gap-3 pb-3 pt-1">{renderBlocks(bodyText.split("\n"), ctx, `${key}-b`)}</div>
+          <div className="grid min-w-0 gap-4 pb-3 pt-1">{renderBlocks(bodyText.split("\n"), ctx, `${key}-b`)}</div>
         </details>,
       );
       continue;
@@ -1151,7 +1151,7 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
     // Horizontal rule.
     if (/^([-*_])(\s*\1){2,}$/.test(t)) {
       ctx.renderedBlocks += 1;
-      blocks.push(<hr key={nextKey("r")} className="border-outline-variant/50" />);
+      blocks.push(<hr key={nextKey("r")} className="my-2 border-outline-variant/50 sm:my-3" />);
       i += 1;
       continue;
     }
@@ -1173,7 +1173,7 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
         <div
           key={key}
           className={`min-w-0 overflow-x-auto rounded-[16px] border border-outline-variant/50 [scrollbar-width:thin] ${
-            longTable ? "max-h-[70dvh] overflow-y-auto" : ""
+            longTable ? "sm:max-h-[70dvh] sm:overflow-y-auto" : ""
           }`}
         >
           <table className="w-full border-collapse text-left text-[13px] leading-relaxed text-on-surface-variant [font-variant-numeric:tabular-nums] sm:text-sm">
@@ -1183,9 +1183,9 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
                   <th
                     key={ci}
                     scope="col"
-                    className={`sticky top-0 z-10 bg-surface-container-highest px-3.5 py-2.5 align-top font-semibold text-on-surface ${
-                      ci > 0 ? "border-l border-outline-variant/30" : ""
-                    }`}
+                    className={`bg-surface-container-highest px-3.5 py-2.5 align-top font-semibold text-on-surface ${
+                      longTable ? "sm:sticky sm:top-0 sm:z-10" : ""
+                    } ${ci > 0 ? "border-l border-outline-variant/30" : ""}`}
                   >
                     {renderInline(cell, `${key}-h${ci}`)}
                   </th>
@@ -1194,11 +1194,14 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
             </thead>
             <tbody>
               {rows.map((row, ri) => (
-                <tr key={ri} className="border-t border-outline-variant/30">
+                <tr
+                  key={ri}
+                  className={`border-t border-outline-variant/30 ${longTable && ri % 2 === 1 ? "bg-surface-container/40" : ""}`}
+                >
                   {Array.from({ length: cols }).map((_, ci) => (
                     <td
                       key={ci}
-                      className={`px-3.5 py-2.5 align-top ${ci > 0 ? "border-l border-outline-variant/30" : ""}`}
+                      className={`break-words px-3.5 py-2.5 align-top ${ci > 0 ? "border-l border-outline-variant/30" : ""}`}
                     >
                       {row[ci] ? renderInline(row[ci], `${key}-r${ri}-${ci}`) : null}
                     </td>
@@ -1234,7 +1237,7 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
       blocks.push(
         <blockquote
           key={key}
-          className="min-w-0 rounded-r-[16px] border-l-[3px] border-primary/50 bg-surface-container-low px-4 py-3 text-on-surface-variant"
+          className="max-w-[72ch] min-w-0 rounded-r-[16px] border-l-[3px] border-primary/50 bg-surface-container-low px-4 py-3 text-on-surface-variant"
         >
           <div className="grid min-w-0 gap-3">{renderBlocks(inner, ctx, `${key}-q`)}</div>
         </blockquote>,
@@ -1302,7 +1305,7 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
     ctx.renderedBlocks += 1;
     const key = nextKey("p");
     blocks.push(
-      <p key={key} className="max-w-[68ch] break-words leading-[1.7] text-on-surface-variant">
+      <p key={key} className="max-w-[68ch] break-words text-pretty leading-[1.7] text-on-surface-variant">
         {renderInline(text, key)}
       </p>,
     );

@@ -16,6 +16,7 @@ const FEED_VERSION = 1;
 const MAX_ITEMS = 100;
 
 const BUILT_IN_ICONS = new Set([
+  'liquid-glass',
   'midnight', 'mono-grey', 'grape-haze', 'grape-deep', 'lagoon',
   'legacy-citrus', 'legacy-ocean', 'legacy-night',
   'paper-light', 'paper-dark', 'citrus-pop', 'ocean-pop', 'royal', 'rose',

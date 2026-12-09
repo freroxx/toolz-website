@@ -74,7 +74,15 @@ const News = () => {
     const id = hash.replace(/^#/, "");
     if (!id || scrolledToHash.current === id) return;
     const target = rawItems.find((i) => `news-${i.id}` === id);
-    if (!target || (next !== "all" && target.priority !== next)) {
+    if (!target) {
+      // The rail is clickable while the initial load is still pending and
+      // rawItems is empty then: abandoning now would lose the deep link
+      // permanently. Once loaded, the scroll effect and later filter clicks
+      // handle the target without this abandon.
+      if (!isLoading) hashAbandonedFor.current = id;
+      return;
+    }
+    if (next !== "all" && target.priority !== next) {
       hashAbandonedFor.current = id;
       return;
     }
@@ -119,7 +127,7 @@ const News = () => {
         <div
           role="group"
           aria-label="Filter news by type"
-          className="fade-edge-x -mx-4 mt-6 flex gap-1.5 overflow-x-auto px-4 pb-2 pt-0.5 [scrollbar-width:none] sm:-mx-6 sm:px-6 [&::-webkit-scrollbar]:hidden"
+          className="fade-edge-x -mx-4 mt-6 flex gap-1.5 overflow-x-auto px-4 pb-2 pt-1.5 [scrollbar-width:none] sm:-mx-6 sm:px-6 [&::-webkit-scrollbar]:hidden"
         >
           {PRIORITIES.map((p) => {
             const active = filter === p;
@@ -198,7 +206,11 @@ const News = () => {
                 disabled={refreshing}
                 className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-60 sm:self-center ${FOCUS} ${PRESS}`}
               >
-                <Symbol name="refresh" size={18} />
+                <Symbol
+                  name="refresh"
+                  size={18}
+                  className={refreshing ? "animate-spin motion-reduce:animate-none" : undefined}
+                />
                 <span>{refreshing ? "Retrying…" : "Retry"}</span>
               </button>
             </div>
@@ -218,7 +230,7 @@ const News = () => {
               {filter !== "all" && (
                 <button
                   type="button"
-                  onClick={() => setFilter("all")}
+                  onClick={() => handleFilter("all")}
                   className={`mt-5 inline-flex min-h-[44px] items-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary ${FOCUS} ${PRESS}`}
                 >
                   Show all announcements

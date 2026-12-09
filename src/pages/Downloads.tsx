@@ -1,7 +1,7 @@
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { useGithubDownloads, useGithubReleases } from "@/hooks/use-github-downloads";
-import { ABI_HINT, abiFromAssetName, androidVersionLabel, detectAbi, formatApkSize, mapAssetsToApks } from "@/lib/release";
+import { ABI_HINT, abiFromAssetName, androidVersionLabel, detectAbi, formatApkSize, mapAssetsToApks, pickLatestRelease } from "@/lib/release";
 import { appManifest } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
 import DownloadCounter from "@/components/landing/DownloadCounter";
@@ -19,6 +19,10 @@ const Downloads = () => {
   const safeReleases = Array.isArray(releases)
     ? releases.filter((r) => !r.draft)
     : [];
+  // "Latest" follows the shared definition used by the in-app update dialog:
+  // newest stable when one exists, so a newer pre-release never wears both
+  // the Latest and Pre-release badges at once.
+  const latestTag = pickLatestRelease(safeReleases)?.tag_name;
 
   return (
     <div className="min-h-screen w-full bg-surface font-sans text-on-surface">
@@ -119,7 +123,11 @@ const Downloads = () => {
                 disabled={isFetching}
                 className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-60 sm:self-center ${FOCUS} ${PRESS}`}
               >
-                <Symbol name="refresh" size={18} />
+                <Symbol
+                  name="refresh"
+                  size={18}
+                  className={isFetching ? "animate-spin motion-reduce:animate-none" : undefined}
+                />
                 <span>{isFetching ? "Retrying…" : "Retry"}</span>
               </button>
             </div>
@@ -136,7 +144,7 @@ const Downloads = () => {
               </p>
             </div>
           ) : (
-            safeReleases.map((rel, idx) => {
+            safeReleases.map((rel) => {
               // One row per ABI, ordered by ABI_ORDER, via the shared helper
               // (duplicate-ABI assets collapse to the highest-download entry
               // instead of rendering indistinguishable duplicate rows).
@@ -158,7 +166,7 @@ const Downloads = () => {
                 <article
                   key={rel.tag_name}
                   className={`rounded-[28px] border bg-surface-container-low p-5 sm:p-8 ${
-                    idx === 0 ? "border-primary/40" : "border-outline-variant/55"
+                    rel.tag_name === latestTag ? "border-primary/40" : "border-outline-variant/55"
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -166,7 +174,7 @@ const Downloads = () => {
                       <h2 className="min-w-0 font-display text-2xl font-bold leading-tight text-on-surface [overflow-wrap:anywhere]">
                         {rel.tag_name}
                       </h2>
-                      {idx === 0 && (
+                      {rel.tag_name === latestTag && (
                         <span className="inline-flex h-6 items-center rounded-full bg-primary-container px-2.5 text-xs font-semibold text-on-primary-container">
                           Latest
                         </span>

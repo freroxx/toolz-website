@@ -26,9 +26,12 @@ const RouteFallback = () => (
     className="min-h-screen flex items-center justify-center"
     style={{ background: "hsl(var(--md-surface))" }}
     role="status"
-    aria-label="Loading page"
   >
-    {/* Empty label: the wrapper above already provides the status role. */}
+    {/* Text inside the live region announces reliably across screen
+        readers; an aria-label on role=status does not. The indicator
+        gets an empty label so it stays aria-hidden and never double
+        announces. */}
+    <span className="sr-only">Loading page</span>
     <ExpressiveLoadingIndicator label="" />
   </div>
 );

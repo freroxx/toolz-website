@@ -5,7 +5,7 @@ export const skinStatuses = ['draft', 'published', 'archived'] as const;
 export const skinShapes = ['HEXAGON', 'OCTAGON', 'CIRCLE', 'PILL'] as const;
 
 export const BUILT_IN_ICON_IDS = [
-  'midnight', 'mono-grey', 'grape-haze', 'grape-deep', 'lagoon',
+  'liquid-glass', 'midnight', 'mono-grey', 'grape-haze', 'grape-deep', 'lagoon',
   'legacy-citrus', 'legacy-ocean', 'legacy-night',
   'paper-light', 'paper-dark', 'citrus-pop', 'ocean-pop', 'royal', 'rose',
   'mint', 'sand', 'slate', 'snow', 'carbon', 'cobalt', 'sunset', 'forest',

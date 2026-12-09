@@ -80,7 +80,7 @@ export function NewsTestLab({
         {item && local && (
           <>
             <div className="flex flex-wrap gap-2">
-              <Badge variant="outline" className="rounded-full">{describeTargeting(item)}</Badge>
+              <Badge variant="outline" className="max-w-full rounded-full [overflow-wrap:anywhere]">{describeTargeting(item)}</Badge>
               <Badge className={`rounded-full border-transparent ${local.live ? 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]' : 'bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]'}`}>
                 {local.live ? 'Would see' : 'Hidden'}
               </Badge>
@@ -105,7 +105,7 @@ export function NewsTestLab({
                   setServerResult(null);
                   try {
                     const r = await onSimulate(item, version.trim() || '0.0.0');
-                    setServerResult(r.live ? `Server: live (${r.verdict ?? 'live'}).` : `Server: hidden, ${(r.reasons ?? []).join('; ') || r.verdict}.`);
+                    setServerResult(r.live ? `Server: live (${r.verdict ?? 'live'}).` : `Server: hidden, ${(r.reasons ?? []).join('; ') || r.verdict || 'no reason given'}.`);
                   } catch (e) {
                     setServerResult(`Server check failed: ${e instanceof Error ? e.message : 'unknown error'}. Try Confirm with server again.`);
                   } finally {

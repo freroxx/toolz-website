@@ -73,7 +73,7 @@ const NotFound = () => {
             </div>
           </div>
 
-          <p aria-live="polite" className="mt-3 text-sm text-on-surface-variant">
+          <p aria-live="polite" className="mt-3 text-sm tabular-nums text-on-surface-variant">
             {query.trim()
               ? `${totalMatches} ${totalMatches === 1 ? "tool" : "tools"} match your search${totalMatches > matches.length ? `, showing first ${matches.length}` : ""}`
               : "Start with these tools, or type to search the full catalog."}

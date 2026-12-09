@@ -42,7 +42,7 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
         >
           <h2
             id="start-here-heading"
-            className="font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface"
+            className="font-display text-3xl font-extrabold leading-[1.12] tracking-[-0.016em] text-on-surface sm:text-4xl sm:leading-[1.08]"
           >
             New to Toolz? Install in a minute.
           </h2>
@@ -50,11 +50,11 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
             Three steps, done once. After that, Toolz updates itself in-app.
           </p>
 
-          <ol className="mt-6">
-            <li style={{ borderColor: hairline }} className="flex min-w-0 gap-4 border-b py-6 sm:gap-5">
+          <ol className="mt-4">
+            <li style={{ borderColor: hairline }} className="flex min-w-0 gap-4 border-b py-5 sm:gap-5">
               <span
                 aria-hidden="true"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-base font-extrabold"
+                className="font-display grid h-11 w-11 shrink-0 place-items-center rounded-full text-base font-extrabold"
                 style={{
                   background: "hsl(var(--md-primary))",
                   color: "hsl(var(--md-on-primary))",
@@ -82,10 +82,10 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
               </div>
             </li>
 
-            <li style={{ borderColor: hairline }} className="flex min-w-0 gap-4 border-b py-6 sm:gap-5">
+            <li style={{ borderColor: hairline }} className="flex min-w-0 gap-4 border-b py-5 sm:gap-5">
               <span
                 aria-hidden="true"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-base font-extrabold"
+                className="font-display grid h-11 w-11 shrink-0 place-items-center rounded-full text-base font-extrabold"
                 style={{
                   background: "hsl(var(--md-surface-container-high))",
                   color: "hsl(var(--md-on-surface))",
@@ -105,10 +105,10 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
               </div>
             </li>
 
-            <li className="flex min-w-0 gap-4 py-6 sm:gap-5">
+            <li className="flex min-w-0 gap-4 py-5 sm:gap-5">
               <span
                 aria-hidden="true"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-base font-extrabold"
+                className="font-display grid h-11 w-11 shrink-0 place-items-center rounded-full text-base font-extrabold"
                 style={{
                   background: "hsl(var(--md-surface-container-high))",
                   color: "hsl(var(--md-on-surface))",
@@ -134,7 +134,7 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
               onClick={onOpenDownload}
               whileTap={{ scale: 0.96 }}
               transition={PRESS_SPRING}
-              className="inline-flex min-h-[52px] items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
+              className="shape-morph-fast inline-flex min-h-[52px] items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold active:rounded-[8px] active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
               style={{
                 background: "hsl(var(--md-primary))",
                 color: "hsl(var(--md-on-primary))",
@@ -142,12 +142,14 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
             >
               <Symbol name="download" size={20} filled />
               <span>
-                {release.isLoading ? "Download Toolz APK" : `Download v${release.versionName} APK`}
+                {release.isLoading || release.isError
+                  ? "Download Toolz APK"
+                  : `Download v${release.versionName} APK`}
               </span>
             </m.button>
             <Link
               to="/downloads"
-              className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-surface-container-high px-6 py-3.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-highest"
+              className="shape-morph-fast inline-flex min-h-[52px] items-center gap-2 rounded-full bg-surface-container-high px-6 py-3.5 text-sm font-semibold text-on-surface no-underline active:rounded-[8px] active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-highest"
               style={{ border: "1px solid hsl(var(--md-outline-variant) / 0.55)" }}
             >
               <Symbol name="list_alt" size={19} />

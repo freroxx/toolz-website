@@ -15,7 +15,7 @@ export type SkinThemeMode = "SYSTEM" | "LIGHT" | "DARK";
 export type ThemeModeChoice = "SYSTEM" | "LIGHT" | "DARK";
 export type ResolvedMode = "LIGHT" | "DARK";
 export type IconShape = "OCTAGON" | "CIRCLE";
-export type SkinSource = "site" | "included" | "community";
+export type SkinSource = "site" | "included" | "preset" | "community";
 
 export interface SkinIconPalette {
   rim: string;
@@ -32,6 +32,14 @@ export interface SiteSkin {
   themeMode: SkinThemeMode;
   primary: string | null;
   secondary: string | null;
+  /** Mode-tuned accents from the app icon preset. When set, these win over
+   * `primary`/`secondary` in the matching mode (see `buildThemeVars`). */
+  primaryLight?: string | null;
+  primaryDark?: string | null;
+  secondaryLight?: string | null;
+  secondaryDark?: string | null;
+  /** Catalog group of the icon preset (Vivid, Dark, Light, Mono, Legacy...). */
+  presetTag?: string | null;
   gradient: boolean;
   iconPresetId: string;
   iconGradient: boolean;
@@ -56,6 +64,7 @@ const DEFAULT_SECONDARY = "#C9A5EE";
  * iconStroke) are applied in `normaliseSkin`.
  */
 const ICON_PRESETS: Record<string, SkinIconPalette> = {
+  "liquid-glass": { rim: "#DFBCFF", bodyStart: "#8534CE", bodyEnd: "#120A22", disc: "#FFFFFF" },
   "grape-haze": { rim: "#DFBCFF", bodyStart: "#8534CE", bodyEnd: "#D5B9EE", disc: "#FFFFFF" },
   "grape-deep": { rim: "#9D8AAE", bodyStart: "#370068", bodyEnd: "#130024", disc: "#BEBEBE" },
   lagoon: { rim: "#4CB3AE", bodyStart: "#00393F", bodyEnd: "#002925", disc: "#74DFD5" },
@@ -103,6 +112,79 @@ const ICON_PRESETS: Record<string, SkinIconPalette> = {
 };
 
 const FALLBACK_ICON = ICON_PRESETS["grape-haze"];
+
+/** Structural slice of a manifest icon preset (see `app-manifest.schema`). */
+export interface ManifestIconPresetLike {
+  id?: string;
+  name?: string;
+  tag?: string;
+  rim?: string;
+  bodyStart?: string;
+  bodyEnd?: string | null;
+  disc?: string;
+  themePrimaryLight?: string;
+  themeSecondaryLight?: string;
+  themePrimaryDark?: string;
+  themeSecondaryDark?: string;
+}
+
+interface PresetEntry extends SkinIconPalette {
+  id: string;
+  name: string;
+  tag: string | null;
+  themePrimaryLight: string | null;
+  themeSecondaryLight: string | null;
+  themePrimaryDark: string | null;
+  themeSecondaryDark: string | null;
+}
+
+/**
+ * Live preset lookup. Seeded from the flat colours above so this module stays
+ * usable on its own (tests, probes), then upgraded in place with the full
+ * manifest presets (tuned theme colours + tags) by `useSkins` via
+ * `registerIconPresets`. A Map keeps ids like "__proto__" inert.
+ */
+const PRESET_MAP = new Map<string, PresetEntry>();
+for (const [id, palette] of Object.entries(ICON_PRESETS)) {
+  PRESET_MAP.set(id, {
+    ...palette,
+    id,
+    name: id,
+    tag: null,
+    themePrimaryLight: null,
+    themeSecondaryLight: null,
+    themePrimaryDark: null,
+    themeSecondaryDark: null,
+  });
+}
+
+export function registerIconPresets(presets: readonly ManifestIconPresetLike[]): void {
+  for (const preset of presets ?? []) {
+    if (!preset) continue;
+    const id = String(preset.id ?? "").trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(id) || id.length > 64) continue;
+    const bodyStart = toHex(preset.bodyStart);
+    if (!bodyStart) continue;
+    PRESET_MAP.set(id, {
+      id,
+      name: String(preset.name ?? id).trim().slice(0, 32) || id,
+      tag: preset.tag ? String(preset.tag).trim().slice(0, 32) || null : null,
+      rim: toHex(preset.rim) ?? bodyStart,
+      bodyStart,
+      bodyEnd: toHex(preset.bodyEnd),
+      disc: toHex(preset.disc) ?? "#FFFFFF",
+      themePrimaryLight: toHex(preset.themePrimaryLight),
+      themeSecondaryLight: toHex(preset.themeSecondaryLight),
+      themePrimaryDark: toHex(preset.themePrimaryDark),
+      themeSecondaryDark: toHex(preset.themeSecondaryDark),
+    });
+  }
+}
+
+function presetFor(id: unknown): PresetEntry | undefined {
+  const key = String(id ?? "");
+  return PRESET_MAP.get(key) ?? PRESET_MAP.get(key.toLowerCase());
+}
 
 /* ───────────────────────── Colour maths ───────────────────────── */
 
@@ -268,10 +350,12 @@ interface RawSkin {
   author?: unknown;
   description?: unknown;
   themeMode?: unknown;
+  dynamicColor?: unknown;
   primary?: unknown;
   secondary?: unknown;
   gradient?: unknown;
   iconPresetId?: unknown;
+  iconAdaptTheme?: unknown;
   iconGradient?: unknown;
   iconShape?: unknown;
   iconBg?: unknown;
@@ -281,12 +365,12 @@ interface RawSkin {
 }
 
 function asThemeMode(value: unknown): SkinThemeMode {
-  const v = String(value ?? "SYSTEM").toUpperCase();
+  const v = String(value ?? "SYSTEM").trim().toUpperCase();
   return v === "LIGHT" || v === "DARK" ? v : "SYSTEM";
 }
 
 function asShape(value: unknown): IconShape {
-  const v = String(value ?? "OCTAGON").toUpperCase();
+  const v = String(value ?? "OCTAGON").trim().toUpperCase();
   return v === "CIRCLE" || v === "PILL" ? "CIRCLE" : "OCTAGON";
 }
 
@@ -311,12 +395,8 @@ function iconFor(raw: RawSkin): SkinIconPalette {
   const bg = toHex(raw.iconBg);
   const fg = toHex(raw.iconFg);
   const stroke = toHex(raw.iconStroke);
-  // Own-property lookup only: "__proto__"/"constructor" ids would otherwise
-  // resolve through the prototype chain to values with no palette fields.
-  const presetId = String(raw.iconPresetId ?? "");
-  const preset = Object.prototype.hasOwnProperty.call(ICON_PRESETS, presetId)
-    ? ICON_PRESETS[presetId]
-    : undefined;
+  // Map lookup only: "__proto__"/"constructor" ids stay inert.
+  const preset = presetFor(raw.iconPresetId);
   const base = preset ?? deriveIcon(toHex(raw.primary), toHex(raw.secondary));
   const bodyStart = bg ?? base.bodyStart;
   let disc = fg ?? base.disc;
@@ -343,14 +423,29 @@ export function normaliseSkin(raw: RawSkin | SkinItem | null | undefined, source
   if (!id || name.length < 3) return null;
   const primary = toHex(raw.primary);
   const secondary = toHex(raw.secondary);
+  const preset = presetFor(raw.iconPresetId);
+  // App parity (MainActivity): when a skin picks no explicit accent, the
+  // icon preset's tuned light/dark theme fills in, unless the skin opted out
+  // with iconAdaptTheme=false. Explicit colours always win. The Android app
+  // uses the wallpaper palette instead when dynamicColor is on; the web has
+  // no wallpaper source, so the tuned preset pair is the deterministic
+  // stand-in that keeps each skin visually distinct here.
+  const fillTuned = raw.iconAdaptTheme !== false && preset !== undefined;
+  const author = raw.author != null ? String(raw.author).trim().slice(0, 32) : "";
+  const description = raw.description != null ? String(raw.description).trim().slice(0, 200) : "";
   return {
     id: id.slice(0, 64),
     name: name.slice(0, 32),
-    author: raw.author ? String(raw.author).slice(0, 32) : null,
-    description: raw.description ? String(raw.description).slice(0, 200) : null,
+    author: author || null,
+    description: description || null,
     themeMode: asThemeMode(raw.themeMode),
     primary,
     secondary,
+    primaryLight: primary === null && fillTuned ? preset?.themePrimaryLight ?? null : null,
+    primaryDark: primary === null && fillTuned ? preset?.themePrimaryDark ?? null : null,
+    secondaryLight: secondary === null && fillTuned ? preset?.themeSecondaryLight ?? null : null,
+    secondaryDark: secondary === null && fillTuned ? preset?.themeSecondaryDark ?? null : null,
+    presetTag: preset?.tag ?? null,
     gradient: raw.gradient !== false,
     iconPresetId: String(raw.iconPresetId ?? "grape-haze"),
     iconGradient: raw.iconGradient !== false,
@@ -361,127 +456,222 @@ export function normaliseSkin(raw: RawSkin | SkinItem | null | undefined, source
   };
 }
 
-/* ───────────────────────── Built-in skins ─────────────────────────
- * The site default (logo palette, no overrides) plus the six looks the app
- * always ships, mirroring `LegacySkins.ALL`. They are shown when the public
- * feed is empty or unreachable, and appear above community submissions.
+/* ───────────────────────── Built-in & official skins ─────────────────────────
+ * The site default (logo palette, no overrides) is the website counterpart of
+ * the app's `legacy-default` skin (same Grape Haze icon, null accents), so the
+ * manifest mapping below skips `legacy-default` instead of showing two
+ * near-identical "Toolz Default" tiles. Every other manifest skin is mapped
+ * faithfully by `buildOfficialSkins`. `legacy-sunset` is a website-only look
+ * kept so selections stored before the manifest mapping existed keep
+ * resolving; the same colours remain available as the `preset-sunset` skin.
  */
-export const builtInSkins: SiteSkin[] = [
-  {
-    id: SITE_DEFAULT_SKIN_ID,
-    name: "Toolz Default",
-    author: "Toolz",
-    description: "The site palette sampled from the logo — violet, lavender and near-black plum.",
-    themeMode: "DARK",
-    primary: null,
-    secondary: null,
-    gradient: true,
-    iconPresetId: "grape-haze",
-    iconGradient: true,
-    shape: "OCTAGON",
-    icon: { ...FALLBACK_ICON },
-    featured: true,
-    source: "site",
-  },
-  {
-    id: "legacy-grape",
-    name: "Grape Haze",
-    author: "Toolz",
-    description: "Signature purple, light or dark.",
-    themeMode: "SYSTEM",
-    primary: "#7B2FBE",
-    secondary: "#B07FE8",
-    gradient: true,
-    iconPresetId: "grape-haze",
-    iconGradient: true,
-    shape: "OCTAGON",
-    icon: { ...FALLBACK_ICON },
-    featured: false,
-    source: "included",
-  },
-  {
-    id: "legacy-midnight",
-    name: "Midnight Mono",
-    author: "Toolz",
-    description: "Pure black icon, system theme.",
-    themeMode: "SYSTEM",
-    primary: "#F5F5F5",
-    secondary: "#BDBDBD",
-    gradient: false,
-    iconPresetId: "midnight",
-    iconGradient: false,
-    shape: "OCTAGON",
-    icon: { ...ICON_PRESETS.midnight },
-    featured: false,
-    source: "included",
-  },
-  {
-    id: "legacy-lagoon",
-    name: "Lagoon Deep",
-    author: "Toolz",
-    description: "Teal dark theme lovers.",
-    themeMode: "DARK",
-    primary: "#0C7E78",
-    secondary: "#5FBFB4",
-    gradient: true,
-    iconPresetId: "lagoon",
-    iconGradient: true,
-    shape: "OCTAGON",
-    icon: { ...ICON_PRESETS.lagoon },
-    featured: false,
-    source: "included",
-  },
-  {
-    id: "legacy-paper",
-    name: "Paper",
-    author: "Toolz",
-    description: "Clean light appearance.",
-    themeMode: "LIGHT",
-    primary: "#CC5A17",
-    secondary: "#0C7E78",
-    gradient: true,
-    iconPresetId: "paper-light",
-    iconGradient: true,
-    shape: "OCTAGON",
-    icon: { ...ICON_PRESETS["paper-light"] },
-    featured: false,
-    source: "included",
-  },
-  {
-    id: "legacy-carbon",
-    name: "Carbon",
-    author: "Toolz",
-    description: "AMOLED dark, no gradient.",
-    themeMode: "DARK",
-    primary: "#EDEDF2",
-    secondary: "#9AA3B2",
-    gradient: false,
-    iconPresetId: "carbon",
-    iconGradient: false,
-    shape: "OCTAGON",
-    icon: { ...ICON_PRESETS.carbon },
-    featured: false,
-    source: "included",
-  },
-  {
-    id: "legacy-sunset",
-    name: "Sunset Pop",
-    author: "Toolz",
-    description: "Warm orange into pink, with the sunset icon.",
-    themeMode: "DARK",
-    primary: "#FF8A3D",
-    secondary: "#C81E5B",
-    gradient: true,
-    iconPresetId: "sunset",
-    iconGradient: true,
-    shape: "OCTAGON",
-    icon: { ...ICON_PRESETS.sunset },
-    featured: false,
-    source: "included",
-  },
-];
+export const SITE_DEFAULT_SKIN: SiteSkin = {
+  id: SITE_DEFAULT_SKIN_ID,
+  name: "Toolz Default",
+  author: "Toolz",
+  description: "The site palette sampled from the logo: violet, lavender and near-black plum.",
+  themeMode: "DARK",
+  primary: null,
+  secondary: null,
+  gradient: true,
+  iconPresetId: "grape-haze",
+  iconGradient: true,
+  shape: "OCTAGON",
+  icon: { ...FALLBACK_ICON },
+  featured: true,
+  source: "site",
+};
 
-export const DEFAULT_SKIN = builtInSkins[0];
+export const LEGACY_SUNSET_SKIN: SiteSkin = {
+  id: "legacy-sunset",
+  name: "Sunset Pop",
+  author: "Toolz",
+  description: "Warm orange into pink, with the sunset icon.",
+  themeMode: "DARK",
+  primary: "#FF8A3D",
+  secondary: "#C81E5B",
+  gradient: true,
+  iconPresetId: "sunset",
+  iconGradient: true,
+  shape: "OCTAGON",
+  icon: { ...ICON_PRESETS.sunset },
+  featured: false,
+  source: "included",
+};
+
+/** Fallback base when no manifest data is supplied (tests, probes). */
+export const builtInSkins: SiteSkin[] = [SITE_DEFAULT_SKIN, LEGACY_SUNSET_SKIN];
+
+export const DEFAULT_SKIN = SITE_DEFAULT_SKIN;
+
+/* ───────────────────── Official skins from app manifest data ─────────────────────
+ * Pure factories: `useSkins` feeds them `appManifest.skins` / `iconPresets`
+ * (validated by `tools-catalog`), so the site cannot drift from the app's
+ * catalog again. Tuned-pair fallbacks mirror `IconSpec` defaults in the app.
+ */
+
+/** Structural slice of a manifest skin (see `app-manifest.schema`). */
+export interface ManifestSkinLike {
+  id?: string;
+  name?: string;
+  author?: string | null;
+  description?: string | null;
+  themeMode?: string;
+  dynamicColor?: boolean;
+  primary?: string | null;
+  secondary?: string | null;
+  gradient?: boolean;
+  iconPresetId?: string;
+  featured?: boolean;
+}
+
+const FEATURED_PRESET_IDS = new Set(["liquid-glass", "grape-haze"]);
+
+function paletteFromPreset(preset: ManifestIconPresetLike): SkinIconPalette | null {
+  const bodyStart = toHex(preset.bodyStart);
+  if (!bodyStart) return null;
+  return {
+    rim: toHex(preset.rim) ?? bodyStart,
+    bodyStart,
+    bodyEnd: toHex(preset.bodyEnd),
+    disc: toHex(preset.disc) ?? "#FFFFFF",
+  };
+}
+
+/** One official skin per app icon preset, with its tuned light/dark accents. */
+export function presetSkin(preset: ManifestIconPresetLike): SiteSkin | null {
+  const id = String(preset?.id ?? "").trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(id) || id.length > 64) return null;
+  const palette = paletteFromPreset(preset);
+  if (!palette) return null;
+  const { bodyStart, bodyEnd } = palette;
+  const primaryLight = toHex(preset.themePrimaryLight) ?? bodyStart;
+  const primaryDark = toHex(preset.themePrimaryDark) ?? bodyEnd ?? bodyStart;
+  const secondaryLight = toHex(preset.themeSecondaryLight) ?? bodyEnd ?? bodyStart;
+  const secondaryDark = toHex(preset.themeSecondaryDark) ?? bodyEnd ?? bodyStart;
+  return {
+    id: `preset-${id}`,
+    name: String(preset.name ?? "").trim().slice(0, 32) || id,
+    author: "Toolz",
+    description: null,
+    themeMode: "SYSTEM",
+    primary: primaryLight,
+    secondary: secondaryLight,
+    primaryLight,
+    primaryDark,
+    secondaryLight,
+    secondaryDark,
+    presetTag: preset.tag ? String(preset.tag).trim().slice(0, 32) || null : null,
+    gradient: true,
+    iconPresetId: id,
+    iconGradient: true,
+    shape: "OCTAGON",
+    icon: palette,
+    featured: FEATURED_PRESET_IDS.has(id),
+    source: "preset",
+  };
+}
+
+/**
+ * Map one manifest skin (`LegacySkins.ALL` in the app) faithfully. Explicit
+ * accents stay single-pair; a null accent fills from the icon preset's tuned
+ * pair, matching the app's `themePrimary(isDark)` resolution.
+ */
+export function manifestSkinToSiteSkin(
+  skin: ManifestSkinLike,
+  preset: ManifestIconPresetLike | null | undefined
+): SiteSkin | null {
+  const id = String(skin?.id ?? "").trim();
+  const name = String(skin?.name ?? "").trim();
+  if (!id || !name) return null;
+  const primary = toHex(skin.primary);
+  const secondary = toHex(skin.secondary);
+  const palette = preset ? paletteFromPreset(preset) : null;
+  const author = skin.author != null ? String(skin.author).trim().slice(0, 32) : "";
+  const description = skin.description != null ? String(skin.description).trim().slice(0, 200) : "";
+  return {
+    id: id.slice(0, 64),
+    name: name.slice(0, 32),
+    author: author || "Toolz",
+    description: description || null,
+    themeMode: asThemeMode(skin.themeMode),
+    primary,
+    secondary,
+    primaryLight:
+      primary === null
+        ? toHex(preset?.themePrimaryLight) ?? palette?.bodyStart ?? null
+        : null,
+    primaryDark:
+      primary === null
+        ? toHex(preset?.themePrimaryDark) ?? palette?.bodyEnd ?? palette?.bodyStart ?? null
+        : null,
+    secondaryLight:
+      secondary === null
+        ? toHex(preset?.themeSecondaryLight) ?? palette?.bodyEnd ?? palette?.bodyStart ?? null
+        : null,
+    secondaryDark:
+      secondary === null
+        ? toHex(preset?.themeSecondaryDark) ?? palette?.bodyEnd ?? palette?.bodyStart ?? null
+        : null,
+    presetTag: preset?.tag ? String(preset.tag).trim().slice(0, 32) || null : null,
+    gradient: skin.gradient !== false,
+    iconPresetId: String(skin.iconPresetId ?? "grape-haze"),
+    iconGradient: true,
+    shape: "OCTAGON",
+    icon: palette ?? deriveIcon(primary, secondary),
+    featured: skin.featured === true,
+    source: "included",
+  };
+}
+
+/**
+ * Featured row (site default first, then the manifest app skins) plus one
+ * official skin per icon preset. Duplicate ids keep the first occurrence.
+ */
+export function buildOfficialSkins(
+  manifestSkins: readonly ManifestSkinLike[],
+  manifestPresets: readonly ManifestIconPresetLike[]
+): { featured: SiteSkin[]; presets: SiteSkin[] } {
+  const presetById = new Map<string, ManifestIconPresetLike>();
+  for (const preset of manifestPresets ?? []) {
+    const key = String(preset?.id ?? "").trim().toLowerCase();
+    if (key) presetById.set(key, preset);
+  }
+  const dedupe = (list: SiteSkin[]): SiteSkin[] => {
+    const seen = new Set<string>();
+    return list.filter((skin) => {
+      if (seen.has(skin.id)) return false;
+      seen.add(skin.id);
+      return true;
+    });
+  };
+
+  const sunsetPreset = presetById.get("sunset");
+  const sunsetPalette = sunsetPreset ? paletteFromPreset(sunsetPreset) : null;
+  const legacySunset: SiteSkin = sunsetPalette
+    ? { ...LEGACY_SUNSET_SKIN, icon: { ...sunsetPalette } }
+    : LEGACY_SUNSET_SKIN;
+
+  const mapped = (manifestSkins ?? [])
+    .filter((skin) => String(skin?.id ?? "").trim().toLowerCase() !== "legacy-default")
+    .map((skin) =>
+      manifestSkinToSiteSkin(
+        skin,
+        presetById.get(String(skin.iconPresetId ?? "").trim().toLowerCase()) ?? null
+      )
+    )
+    .filter((skin): skin is SiteSkin => skin !== null);
+
+  const presets = (manifestPresets ?? [])
+    .map(presetSkin)
+    .filter((skin): skin is SiteSkin => skin !== null);
+
+  return {
+    featured: dedupe([SITE_DEFAULT_SKIN, ...mapped, legacySunset]),
+    presets: dedupe(presets),
+  };
+}
+
 
 /* ───────────────────────── Theme tokens ───────────────────────── */
 
@@ -491,8 +681,18 @@ export const DEFAULT_SKIN = builtInSkins[0];
  */
 export function buildThemeVars(skin: SiteSkin, mode: ResolvedMode): Record<string, string> {
   const dark = mode === "DARK";
-  const p = rgbToHsl(hexToRgb(skin.primary ?? DEFAULT_PRIMARY));
-  const s = rgbToHsl(hexToRgb(skin.secondary ?? DEFAULT_SECONDARY));
+  // Mode-tuned accents win when present; the single pair is the fallback, so
+  // skins authored before tuned pairs existed render exactly as before.
+  const primaryHex =
+    toHex(dark ? skin.primaryDark : skin.primaryLight) ??
+    toHex(skin.primary) ??
+    DEFAULT_PRIMARY;
+  const secondaryHex =
+    toHex(dark ? skin.secondaryDark : skin.secondaryLight) ??
+    toHex(skin.secondary) ??
+    DEFAULT_SECONDARY;
+  const p = rgbToHsl(hexToRgb(primaryHex));
+  const s = rgbToHsl(hexToRgb(secondaryHex));
 
   const pSat = p.s;
   const sSat = s.s;
@@ -508,27 +708,6 @@ export function buildThemeVars(skin: SiteSkin, mode: ResolvedMode): Record<strin
 
   const isMonochrome = pSat < 18;
 
-  // A filled colour is only usable with an on-colour that passes AA against
-  // it. Pick whichever of white/dark reads better, then step the background
-  // lightness away from that on-colour until the pair clears 4.6:1 (AA 4.5
-  // plus a rounding margin). Mid-luminance colours (Carbon's near-white,
-  // yellow, teal) cannot pass with a fixed on-colour choice alone.
-  const pairFor = (c: Hsl): { bg: string; on: string } => {
-    let l = Math.round(clamp(c.l, 0, 100));
-    let on = readableOn(triplet(c.h, c.s, l), isMonochrome);
-    for (let guard = 0; guard < 100 && contrastRatio(triplet(c.h, c.s, l), on) < 4.6; guard++) {
-      if (on === "#FFFFFF") {
-        if (l <= 8) break;
-        l -= 1;
-      } else {
-        if (l >= 96) break;
-        l += 1;
-      }
-      on = readableOn(triplet(c.h, c.s, l), isMonochrome);
-    }
-    return { bg: triplet(c.h, c.s, l), on: hexToHslTriplet(on) };
-  };
-
   const surfaceHue = isMonochrome ? 240 : p.h;
   const surfaceSat = isMonochrome ? 4 : clamp(pSat * 0.45, 3, 34);
   const surface = dark
@@ -538,33 +717,48 @@ export function buildThemeVars(skin: SiteSkin, mode: ResolvedMode): Record<strin
     ? triplet(surfaceHue, surfaceSat * 0.6, 12)
     : triplet(surfaceHue, surfaceSat * 0.34, 94);
 
-  // `--md-primary` is also drawn as small text on surfaces, so besides
-  // carrying its on-colour it must clear AA against the surface container
-  // (the closer of the surface tones in both modes). Step lightness first.
-  const primaryHsl = mainHsl(p);
-  let primaryL = Math.round(primaryHsl.l);
-  for (let guard = 0; guard < 100 && contrastRatio(triplet(primaryHsl.h, primaryHsl.s, primaryL), container) < 4.6; guard++) {
-    if (dark) {
-      if (primaryL >= 96) break;
-      primaryL += 1;
-    } else {
-      if (primaryL <= 8) break;
-      primaryL -= 1;
+  // A filled colour is only usable with an on-colour that passes AA against
+  // it, and primary/secondary/tertiary are also drawn as small text on the
+  // surface container. Step lightness until BOTH pairs clear 4.6:1 (AA 4.5
+  // plus a rounding margin): away from the container when the text pair
+  // fails, away from the on-colour when the filled pair fails. Mid-luminance
+  // colours (near-white, yellow, teal) cannot pass with a fixed choice.
+  const fitPair = (c: Hsl): { bg: string; on: string } => {
+    let l = Math.round(clamp(c.l, 0, 100));
+    for (let guard = 0; guard < 240; guard++) {
+      const bg = triplet(c.h, c.s, l);
+      const onHex = readableOn(bg, isMonochrome);
+      const onOk = contrastRatio(bg, onHex) >= 4.6;
+      const textOk = contrastRatio(bg, container) >= 4.6;
+      if (onOk && textOk) break;
+      const next = !textOk
+        ? luminance(bg) >= luminance(container)
+          ? l + 1
+          : l - 1
+        : onHex === "#FFFFFF"
+          ? l - 1
+          : l + 1;
+      if (next < 0 || next > 100 || next === l) break;
+      l = next;
     }
-  }
-  const primaryPair = pairFor({ ...primaryHsl, l: primaryL });
+    const bg = triplet(c.h, c.s, l);
+    return { bg, on: hexToHslTriplet(readableOn(bg, isMonochrome)) };
+  };
+
+  const primaryPair = fitPair(mainHsl(p));
   const primary = primaryPair.bg;
   const onPrimary = primaryPair.on;
-  const secondaryPair = pairFor(mainHsl(s, 50, 52));
+  const secondaryPair = fitPair(mainHsl(s, 50, 52));
   const secondary = secondaryPair.bg;
   const onSecondary = secondaryPair.on;
-  const tertiaryPair = pairFor({ h: tHue, s: tSat, l: dark ? 80 : 40 });
+  const tertiaryPair = fitPair({ h: tHue, s: tSat, l: dark ? 80 : 40 });
   const tertiary = tertiaryPair.bg;
   const onTertiary = tertiaryPair.on;
 
   // Text-safe variant: light tint on dark surfaces, deeper tone on light
-  // ones. Stepped until it clears AA against the surface it is drawn on, so
-  // high-luminance hues (yellow, lime) stay legible as link/accent text.
+  // ones. Stepped until it clears AA against the surface container (the
+  // closer surface tone in both modes, so clearing it clears the surface
+  // too), keeping high-luminance hues (yellow, lime) legible as link text.
   const ink: Hsl = dark
     ? (isMonochrome
         ? { h: p.h || 240, s: 4, l: 98 }
@@ -573,7 +767,7 @@ export function buildThemeVars(skin: SiteSkin, mode: ResolvedMode): Record<strin
         ? { h: p.h || 240, s: 8, l: 18 }
         : { h: p.h, s: p.s, l: Math.min(p.l, 28) });
   ink.l = Math.round(ink.l);
-  for (let guard = 0; guard < 100 && contrastRatio(triplet(ink.h, ink.s, ink.l), surface) < 4.6; guard++) {
+  for (let guard = 0; guard < 100 && contrastRatio(triplet(ink.h, ink.s, ink.l), container) < 4.6; guard++) {
     if (dark) {
       if (ink.l >= 97) break;
       ink.l += 1;

@@ -99,23 +99,33 @@ export function groupedDocs(): Array<{ group: DocGroup; label: string; docs: Doc
   })).filter((g) => g.docs.length > 0);
 }
 
-/** Decode the small set of HTML entities that show up in synced markdown. */
+const NAMED_ENTITIES: Record<string, string> = {
+  nbsp: " ",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+};
+
+/**
+ * Decode the small set of HTML entities that show up in synced markdown.
+ * Single pass, so a decoded `&amp;` is never re-decoded (`&amp;#x41;` stays
+ * the literal text `&#x41;`). Numeric code points are range-guarded to
+ * 0x10FFFF; out-of-range references pass through unchanged.
+ */
 export function decodeHtmlEntities(text: string): string {
-  return text
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&apos;/gi, "'")
-    .replace(/&#x([0-9a-f]+);/gi, (_m, hex: string) => {
-      const code = parseInt(hex, 16);
-      return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : _m;
-    })
-    .replace(/&#(\d+);/g, (_m, dec: string) => {
-      const code = parseInt(dec, 10);
-      return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : _m;
-    });
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, body: string) => {
+    if (body.startsWith("#x") || body.startsWith("#X")) {
+      const code = parseInt(body.slice(2), 16);
+      return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    }
+    if (body.startsWith("#")) {
+      const code = parseInt(body.slice(1), 10);
+      return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    }
+    return NAMED_ENTITIES[body.toLowerCase()] ?? match;
+  });
 }
 
 /**
@@ -222,6 +232,22 @@ export function extractHeadings(markdown: string): DocHeading[] {
 /** Headings for a doc: synced list when present, scanned fallback otherwise. */
 export function docHeadings(doc: DocEntry): DocHeading[] {
   return doc.headings.length > 0 ? doc.headings : extractHeadings(doc.markdown);
+}
+
+/**
+ * In-page TOC entries for a doc: headings at depth 1-3, with a leading h1
+ * that merely repeats the doc title dropped (the page already renders it).
+ */
+export function docTocHeadings(doc: DocEntry): DocHeading[] {
+  const list = docHeadings(doc).filter((h) => h.depth >= 1 && h.depth <= 3);
+  const titlePlain = stripMarkdownInline(doc.title).toLowerCase();
+  if (
+    list[0]?.depth === 1 &&
+    stripMarkdownInline(list[0].text).toLowerCase() === titlePlain
+  ) {
+    return list.slice(1);
+  }
+  return list;
 }
 
 /**

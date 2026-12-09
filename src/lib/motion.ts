@@ -56,7 +56,11 @@ export const EXPRESSIVE_CURVES = {
 export const SPRING_BOUNCY = DASH_MOTION.fast;
 export const SPRING_STANDARD = DASH_MOTION.settled;
 export const SPRING_SLOW = DASH_MOTION.spatial;
-/** App bouncyClick: zeta 0.55 at StiffnessMediumLow (400), not fastSpatial. */
+/** App bouncyClick scale tap: zeta 0.55 at StiffnessMediumLow (400).
+ * Distinct from the official button shape-morph spring, which is fast
+ * spatial (md.comp.button.pressed.container.corner-size aliases
+ * md.sys.motion.spring.fast.spatial); CSS handles that morph with the
+ * 350ms fast-spatial curve in index.css. */
 export const PRESS_SPRING = { type: "spring", damping: 22, stiffness: 400, mass: 1 } as const;
 export const ENTRANCE_SPRING = DASH_MOTION.spatial;
 export const INDICATOR_SPRING = DASH_MOTION.spatial;

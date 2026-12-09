@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react';
-import { Loader2, Search } from 'lucide-react';
+import { ChevronDown, Loader2, Search } from 'lucide-react';
 import { m as motion } from 'framer-motion';
 import { ENTRANCE_SPRING } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
@@ -222,7 +222,7 @@ export default function AdminSkins() {
         <div className="flex min-w-0 basis-full items-center gap-2 sm:basis-auto">
           <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[hsl(var(--md-on-surface-variant))]" aria-hidden="true" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search skins" placeholder="Search name or author…" className="min-h-11 w-full min-w-0 rounded-xl pl-9 sm:min-h-10" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search skins" placeholder="Search name, author or id…" className="min-h-11 w-full min-w-0 rounded-xl pl-9 sm:min-h-10" />
           </div>
           <span className="shrink-0 text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]">{filtered.length}/{skins.items.length}</span>
         </div>
@@ -241,7 +241,7 @@ export default function AdminSkins() {
               <SkinIconPreview skin={s} />
               <div className="min-w-0 flex-1">
                 <div className="line-clamp-2 break-words text-[15px] font-bold leading-snug" title={s.name}>{s.name}</div>
-                <div className="truncate text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]" title={`${s.author || 'community'} · ${s.iconPresetId}`}>
+                <div className="truncate text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]" title={`${s.author || 'community'} · ${s.iconPresetId}${skinDateLabel(s) ? ` · ${skinDateLabel(s)}` : ''}`}>
                   by {s.author || 'community'} · {s.iconPresetId}{skinDateLabel(s) ? ` · ${skinDateLabel(s)}` : ''}
                 </div>
               </div>
@@ -296,7 +296,10 @@ export default function AdminSkins() {
               </span>
             </div>
             <details className="mt-2 min-w-0">
-              <summary className="-ml-2 inline-flex min-h-11 cursor-pointer items-center rounded-lg px-2 text-xs font-semibold text-[hsl(var(--md-on-surface-variant))] transition-colors hover:text-[hsl(var(--md-on-surface))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-9">Raw JSON</summary>
+              <summary className="-ml-2 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[hsl(var(--md-on-surface-variant))] transition-colors hover:text-[hsl(var(--md-on-surface))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-9 [list-style:none] [&::-webkit-details-marker]:hidden">
+                <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 transition-transform [details[open]_&]:rotate-0" aria-hidden="true" />
+                Raw JSON
+              </summary>
               <pre className="mt-1 max-h-32 min-w-0 overflow-auto overscroll-contain rounded-xl bg-[hsl(var(--md-surface-container-lowest))] p-3 text-[11px] leading-snug text-[hsl(var(--md-on-surface-variant))] [scrollbar-gutter:stable]">{JSON.stringify(s, null, 2)}</pre>
             </details>
           </motion.div>

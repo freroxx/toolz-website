@@ -45,13 +45,6 @@ export function PrivacyLedgerSection() {
       className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16"
     >
       <ExpressiveReveal>
-        <div
-          className="rounded-[28px] p-6 sm:p-10"
-          style={{
-            background: "hsl(var(--md-surface-container-low))",
-            border: "1px solid hsl(var(--md-outline-variant) / 0.4)",
-          }}
-        >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2
@@ -84,7 +77,10 @@ export function PrivacyLedgerSection() {
           </div>
         </div>
 
-        <div className="mt-8 grid gap-8 lg:grid-cols-2 lg:gap-6">
+        <div
+          className="mt-10 grid gap-8 border-t pt-8 lg:grid-cols-2 lg:gap-6"
+          style={{ borderColor: "hsl(var(--md-outline-variant) / 0.35)" }}
+        >
           <div>
             <h3
               className="flex items-center gap-2 border-b pb-3 text-base font-bold tracking-[-0.01em] text-on-surface"
@@ -140,7 +136,6 @@ export function PrivacyLedgerSection() {
               ))}
             </ul>
           </div>
-        </div>
         </div>
       </ExpressiveReveal>
     </section>

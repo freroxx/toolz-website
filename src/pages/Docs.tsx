@@ -73,7 +73,7 @@ export function Docs() {
                     setQuery("");
                     searchRef.current?.focus();
                   }}
-                  className={`-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-on-surface-variant transition-colors duration-150 hover:bg-surface-container-highest hover:text-on-surface motion-reduce:transition-none ${FOCUS}`}
+                  className={`-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-on-surface-variant transition-colors duration-150 active:bg-surface-container-highest motion-reduce:transition-none [@media(hover:hover)]:hover:bg-surface-container-highest [@media(hover:hover)]:hover:text-on-surface ${FOCUS}`}
                 >
                   <Symbol name="close" size={20} />
                 </button>
@@ -102,7 +102,7 @@ export function Docs() {
             </p>
             <Link
               to="/"
-              className={`mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary no-underline hover:bg-primary/90 ${FOCUS}`}
+              className={`mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary no-underline [@media(hover:hover)]:hover:bg-primary/90 ${FOCUS}`}
             >
               <Symbol name="home" size={18} />
               <span>Return home</span>
@@ -122,7 +122,7 @@ export function Docs() {
             <button
               type="button"
               onClick={() => setQuery("")}
-              className={`mt-5 inline-flex min-h-[44px] items-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary hover:bg-primary/90 ${FOCUS}`}
+              className={`mt-5 inline-flex min-h-[44px] items-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary [@media(hover:hover)]:hover:bg-primary/90 ${FOCUS}`}
             >
               Show all documents
             </button>
@@ -145,7 +145,7 @@ export function Docs() {
                     <Link
                       key={doc.slug}
                       to={`/docs/${doc.slug}`}
-                      className={`block px-5 py-5 no-underline transition-colors duration-150 hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-reduce:transition-none sm:px-6 sm:py-6`}
+                      className="group block px-5 py-5 no-underline transition-colors duration-150 active:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-reduce:transition-none [@media(hover:hover)]:hover:bg-surface-container sm:px-6 sm:py-6"
                     >
                       <span className="flex items-start gap-3">
                         <span className="min-w-0 flex-1">
@@ -167,7 +167,7 @@ export function Docs() {
                         <Symbol
                           name="chevron_right"
                           size={20}
-                          className="mt-1 shrink-0 text-on-surface-variant/60"
+                          className="mt-1 shrink-0 text-on-surface-variant/60 transition-colors duration-150 motion-reduce:transition-none [@media(hover:hover)]:group-hover:text-on-surface-variant"
                         />
                       </span>
                     </Link>
