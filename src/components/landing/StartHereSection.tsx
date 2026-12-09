@@ -46,12 +46,12 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
           >
             New to Toolz? Install in a minute.
           </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-on-surface-variant sm:text-base">
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-on-surface-variant sm:text-base">
             Three steps, done once. After that, Toolz updates itself in-app.
           </p>
 
-          <ol className="mt-4">
-            <li style={{ borderColor: hairline }} className="flex min-w-0 gap-4 border-b py-5 sm:gap-5">
+          <ol className="mt-6">
+            <li style={{ borderColor: hairline }} className="flex min-w-0 gap-4 border-b py-6 sm:gap-5">
               <span
                 aria-hidden="true"
                 className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-base font-extrabold"
@@ -82,7 +82,7 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
               </div>
             </li>
 
-            <li style={{ borderColor: hairline }} className="flex min-w-0 gap-4 border-b py-5 sm:gap-5">
+            <li style={{ borderColor: hairline }} className="flex min-w-0 gap-4 border-b py-6 sm:gap-5">
               <span
                 aria-hidden="true"
                 className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-base font-extrabold"
@@ -105,7 +105,7 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
               </div>
             </li>
 
-            <li className="flex min-w-0 gap-4 py-5 sm:gap-5">
+            <li className="flex min-w-0 gap-4 py-6 sm:gap-5">
               <span
                 aria-hidden="true"
                 className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-base font-extrabold"
@@ -147,7 +147,7 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
             </m.button>
             <Link
               to="/downloads"
-              className="inline-flex min-h-[52px] items-center gap-2 rounded-[24px] bg-surface-container-high px-6 py-3.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-highest"
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-surface-container-high px-6 py-3.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-highest"
               style={{ border: "1px solid hsl(var(--md-outline-variant) / 0.55)" }}
             >
               <Symbol name="list_alt" size={19} />

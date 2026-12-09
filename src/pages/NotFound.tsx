@@ -9,17 +9,18 @@ const NotFound = () => {
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const matches = useMemo(() => {
+  const { matches, totalMatches } = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return allTools.slice(0, 6);
-    return allTools
-      .filter(
-        (t) =>
-          t.name.toLowerCase().includes(q) ||
-          t.desc.toLowerCase().includes(q) ||
-          t.categoryName.toLowerCase().includes(q),
-      )
-      .slice(0, 6);
+    if (!q) return { matches: allTools.slice(0, 6), totalMatches: allTools.length };
+    const qSlug = q.replace(/-/g, " ");
+    const all = allTools.filter(
+      (t) =>
+        t.name.toLowerCase().includes(q) ||
+        t.desc.toLowerCase().includes(q) ||
+        t.categoryName.toLowerCase().includes(q) ||
+        t.slug.replace(/-/g, " ").includes(qSlug),
+    );
+    return { matches: all.slice(0, 6), totalMatches: all.length };
   }, [query]);
 
   return (
@@ -74,7 +75,7 @@ const NotFound = () => {
 
           <p aria-live="polite" className="mt-3 text-sm text-on-surface-variant">
             {query.trim()
-              ? `${matches.length} ${matches.length === 1 ? "tool" : "tools"} match your search`
+              ? `${totalMatches} ${totalMatches === 1 ? "tool" : "tools"} match your search${totalMatches > matches.length ? `, showing first ${matches.length}` : ""}`
               : "Start with these tools, or type to search the full catalog."}
           </p>
 
@@ -109,28 +110,28 @@ const NotFound = () => {
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               to="/"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-primary/90"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container-low active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-primary/90"
             >
               <Symbol name="home" size={18} />
               <span>Return home</span>
             </Link>
             <Link
               to="/downloads"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-surface-container-highest"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container-low active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-surface-container-highest"
             >
               <Symbol name="download" size={18} />
               <span>Downloads</span>
             </Link>
             <Link
               to="/spec"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-surface-container-highest"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container-low active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-surface-container-highest"
             >
               <Symbol name="smartphone" size={18} />
               <span>Phone specs</span>
             </Link>
             <Link
               to="/news"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-surface-container-highest"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container-low active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-surface-container-highest"
             >
               <Symbol name="rss_feed" size={18} />
               <span>News</span>

@@ -13,7 +13,7 @@ export function NewsPreviewCard({ item }: { item: Partial<NewsItem> }) {
       <Card className="min-w-0 rounded-[24px] border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-low))]">
         <div className="grid min-w-0 gap-3 p-4 sm:p-5">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="rounded-full border-transparent" style={newsPriorityChipStyle(item.priority ?? 'info')}>{item.priority ?? 'info'}</Badge>
+            <Badge variant="outline" className="rounded-full border-transparent capitalize" style={newsPriorityChipStyle(item.priority ?? 'info')}>{item.priority ?? 'info'}</Badge>
             {item.pinned ? <Badge variant="outline" className="rounded-full">Pinned</Badge> : null}
             <span className="ml-auto text-xs text-[hsl(var(--md-on-surface-variant))]">{item.frequency ?? 'once'}</span>
             {item.dismissible !== false ? <span aria-hidden="true" className="text-xs text-[hsl(var(--md-on-surface-variant))]">✕</span> : null}

@@ -14,9 +14,10 @@ const hasIntersectionObserver =
 /**
  * Scroll-triggered M3 Expressive entrance that degrades safely to immediate
  * visibility when IntersectionObserver is unavailable (SSR, jsdom, crawlers)
- * or when the user prefers reduced motion (no slide or scale, per M3
- * transition guidance). Spatial channels (y, scale) use the spatial spring;
- * opacity uses the effects tween so it never overshoots.
+ * or when the user prefers reduced motion (plain div, no entrance).
+ * Entrance moves along y only: M3 enter/exit guidance avoids scale and
+ * z-axis motion. y uses the spatial spring; opacity uses the effects
+ * tween so it never overshoots.
  */
 export function ExpressiveReveal({
   children,
@@ -30,12 +31,11 @@ export function ExpressiveReveal({
 
   return (
     <m.div
-      initial={{ opacity: 0, y: 24, scale: 0.98 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.12, margin: "0px 0px 8% 0px" }}
       transition={{
         y: { ...DASH_MOTION.spatial, delay },
-        scale: { ...DASH_MOTION.spatial, delay },
         opacity: { ...DASH_MOTION.effects, delay },
       }}
       className={className}

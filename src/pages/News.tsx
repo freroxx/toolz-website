@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
-import { usePublicNews } from "@/hooks/usePublicNews";
+import { usePublicNews, formatNewsDate } from "@/hooks/usePublicNews";
 import { isSafeWebHref, newsPriorityChipStyle } from "@/lib/newsStyle";
 import { Symbol } from "@/components/ui/Symbol";
 import { NewsBody } from "@/components/news/NewsBody";
@@ -34,16 +34,20 @@ const NewsImage = ({ src, alt }: { src: string; alt: string }) => {
 const PRIORITIES = ["all", "feature", "fix", "info", "promo", "critical"] as const;
 
 const News = () => {
-  const { items: rawItems, loading: isLoading, unavailable: isError, refresh: refetch } = usePublicNews();
+  const { items: rawItems, loading: isLoading, unavailable: isError, refreshing, refresh: refetch } = usePublicNews();
   const [filter, setFilter] = useState<(typeof PRIORITIES)[number]>("all");
   const { hash } = useLocation();
   const scrolledToHash = useRef<string>("");
+  // Deep-link id the user has since filtered away from. The scroll effect
+  // keys off rawItems identity, so a later poll refresh would otherwise
+  // suddenly jump the page to a target the user deliberately hid.
+  const hashAbandonedFor = useRef<string>("");
 
-  // Deep links from the home teaser (/news#<id>): scroll once the target
+  // Deep links from the home teaser (/news#news-<id>): scroll once the target
   // article exists in the rendered feed.
   useEffect(() => {
     const id = hash.replace(/^#/, "");
-    if (!id || scrolledToHash.current === id) return;
+    if (!id || scrolledToHash.current === id || hashAbandonedFor.current === id) return;
     const el = document.getElementById(id);
     if (el) {
       scrolledToHash.current = id;
@@ -61,6 +65,31 @@ const News = () => {
     for (const item of rawItems) map.set(item.priority, (map.get(item.priority) ?? 0) + 1);
     return map;
   }, [rawItems]);
+
+  // Filtering interacts with a pending deep link two ways: if the new filter
+  // hides the target, abandon the auto-scroll (a later poll must not jump);
+  // if it reveals the target, scroll once the filtered list has committed.
+  const handleFilter = (next: (typeof PRIORITIES)[number]) => {
+    setFilter(next);
+    const id = hash.replace(/^#/, "");
+    if (!id || scrolledToHash.current === id) return;
+    const target = rawItems.find((i) => `news-${i.id}` === id);
+    if (!target || (next !== "all" && target.priority !== next)) {
+      hashAbandonedFor.current = id;
+      return;
+    }
+    hashAbandonedFor.current = "";
+    requestAnimationFrame(() => {
+      if (scrolledToHash.current === id || hashAbandonedFor.current === id) return;
+      const el = document.getElementById(id);
+      if (el) {
+        scrolledToHash.current = id;
+        el.scrollIntoView({ block: "start" });
+      } else {
+        hashAbandonedFor.current = id;
+      }
+    });
+  };
 
   return (
     <div className="min-h-screen w-full bg-surface font-sans text-on-surface">
@@ -100,7 +129,7 @@ const News = () => {
                 key={p}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setFilter(p)}
+                onClick={() => handleFilter(p)}
                 className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium capitalize ${FOCUS} ${PRESS} ${
                   active
                     ? "bg-primary-container text-on-primary-container"
@@ -166,10 +195,11 @@ const News = () => {
               <button
                 type="button"
                 onClick={() => refetch()}
-                className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary sm:self-center ${FOCUS} ${PRESS}`}
+                disabled={refreshing}
+                className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-60 sm:self-center ${FOCUS} ${PRESS}`}
               >
                 <Symbol name="refresh" size={18} />
-                <span>Retry</span>
+                <span>{refreshing ? "Retrying…" : "Retry"}</span>
               </button>
             </div>
           ) : items.length === 0 ? (
@@ -214,11 +244,7 @@ const News = () => {
                       dateTime={item.createdAt}
                       className="shrink-0 text-xs tabular-nums text-on-surface-variant"
                     >
-                      {new Date(item.createdAt).toLocaleDateString("en-US", {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
-                      })}
+                      {formatNewsDate(item.createdAt)}
                     </time>
                   </div>
 
@@ -228,7 +254,7 @@ const News = () => {
 
                   {item.imageUrl && (
                     <div className="mt-4">
-                      <NewsImage src={item.imageUrl} alt={item.title} />
+                      <NewsImage key={item.imageUrl} src={item.imageUrl} alt={item.title} />
                     </div>
                   )}
 
@@ -240,7 +266,7 @@ const News = () => {
                     !item.actionUrl.startsWith("toolz://") &&
                     isSafeWebHref(item.actionUrl.trim()) && (
                     <a
-                      href={item.actionUrl}
+                      href={item.actionUrl.trim()}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={`mt-5 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary no-underline [@media(hover:hover)]:hover:bg-primary/90 ${FOCUS} ${PRESS}`}

@@ -38,7 +38,7 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
           <h2 id="download-block-heading" className="font-display scroll-mt-28 text-3xl font-extrabold leading-[1.12] tracking-tight sm:text-4xl">
             Install Toolz{release.isLoading ? "" : ` v${release.versionName}`}
           </h2>
-          <p className="mt-2.5 max-w-xl text-sm opacity-90 sm:text-base">
+          <p className="mt-3 max-w-xl text-sm opacity-90 sm:text-base">
             {primary
               ? `${isMatch ? "Recommended build for this device" : "Latest release build"}: ${primary.label}${size ? ` (${size})` : ""}. Signed release APK, ${androidVersionLabel(appManifest.app.minSdk)}.`
               : "Signed release APKs for arm64-v8a, armeabi-v7a, x86_64, and x86."}{" "}
@@ -56,7 +56,7 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
               href={primary.downloadUrl}
               whileTap={{ scale: 0.96 }}
               transition={PRESS_SPRING}
-              className="inline-flex min-h-[52px] items-center gap-2 rounded-[22px] px-6 py-3 text-sm font-bold no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-full px-6 py-3 text-sm font-bold no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
               style={{
                 background: "hsl(var(--md-primary))",
                 color: "hsl(var(--md-on-primary))",
@@ -71,7 +71,7 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
               whileTap={{ scale: 0.96 }}
               transition={PRESS_SPRING}
               onClick={onOpenDownload}
-              className="inline-flex min-h-[52px] items-center gap-2 rounded-[22px] px-6 py-3 text-sm font-bold transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-full px-6 py-3 text-sm font-bold transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
               style={{
                 background: "hsl(var(--md-primary))",
                 color: "hsl(var(--md-on-primary))",
@@ -85,7 +85,7 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
           <m.div whileTap={{ scale: 0.96 }} transition={PRESS_SPRING}>
             <Link
               to="/downloads"
-              className="inline-flex min-h-[52px] items-center gap-2 rounded-[22px] px-5 py-3 text-sm font-bold no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-full px-5 py-3 text-sm font-bold no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
               style={{
                 background: "hsl(var(--md-surface) / 0.25)",
                 color: "hsl(var(--md-on-primary-container))",

@@ -52,13 +52,6 @@ export function SkinStudioSection() {
             border: "1px solid hsl(var(--md-outline-variant) / 0.45)",
           }}
         >
-        {/* Subtle tonal glow behind the launcher icon */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-16 -top-16 h-64 w-64 rounded-full opacity-20 blur-3xl transition-[background-color] duration-500 motion-reduce:transition-none"
-          style={{ background: activeSkin.icon.bodyStart }}
-        />
-
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-5">
             <m.div
@@ -66,7 +59,8 @@ export function SkinStudioSection() {
               initial={{ scale: 0.84, rotate: -10 }}
               animate={{ scale: 1, rotate: 0 }}
               transition={DASH_MOTION.fast}
-              className="shrink-0"
+              className="shrink-0 rounded-[24px] p-2"
+              style={{ background: "hsl(var(--md-surface-container-high))" }}
             >
               <SkinIcon skin={activeSkin} size={68} />
             </m.div>
@@ -105,7 +99,7 @@ export function SkinStudioSection() {
                     transition={DASH_MOTION.fast}
                     onClick={() => setModePreference(mode)}
                     aria-pressed={active}
-                    className={`relative inline-flex min-h-[44px] items-center justify-center rounded-[28px] px-4 py-1 text-xs font-semibold ${focusRing}`}
+                    className={`relative inline-flex min-h-[44px] items-center justify-center px-4 py-1 text-xs font-semibold ${active ? "rounded-full" : "rounded-[12px]"} ${focusRing}`}
                     style={{
                       color: active
                         ? "hsl(var(--md-on-primary))"
@@ -116,7 +110,7 @@ export function SkinStudioSection() {
                       <m.span
                         layoutId="skin-mode-pill"
                         transition={DASH_MOTION.fast}
-                        className="absolute inset-0 rounded-[28px]"
+                        className="absolute inset-0 rounded-full"
                         style={{ background: "hsl(var(--md-primary))" }}
                       />
                     )}

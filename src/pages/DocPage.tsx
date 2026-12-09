@@ -23,7 +23,11 @@ function TocList({ headings, idPrefix }: { headings: DocHeading[]; idPrefix: str
         <li key={`${idPrefix}-${heading.id}-${idx}`}>
           <a
             href={`#${heading.id}`}
-            className="flex min-h-[44px] items-center rounded-[10px] px-2.5 py-1.5 text-sm leading-snug text-on-surface-variant no-underline transition-colors duration-150 hover:bg-surface-container hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+            className={`flex min-h-[44px] items-center rounded-[10px] px-2.5 py-1.5 text-sm leading-snug no-underline transition-colors duration-150 hover:bg-surface-container hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none ${
+              heading.depth === 1
+                ? "font-medium text-on-surface"
+                : "text-on-surface-variant"
+            }`}
             style={{ paddingLeft: `${10 + Math.max(0, heading.depth - 1) * 14}px` }}
           >
             {stripMarkdownInline(heading.text) || heading.id}
@@ -38,10 +42,20 @@ export function DocPage() {
   const { slug = "" } = useParams();
   const { hash } = useLocation();
   const doc = useMemo(() => getDoc(slug), [slug]);
-  const tocHeadings = useMemo(
-    () => (doc ? docHeadings(doc).filter((h) => h.depth >= 1 && h.depth <= 3) : []),
-    [doc],
-  );
+  const tocHeadings = useMemo(() => {
+    if (!doc) return [];
+    const list = docHeadings(doc).filter((h) => h.depth >= 1 && h.depth <= 3);
+    // The synced h1 repeats the page title, which is already the heading
+    // above the article, so it does not belong in the in-page list.
+    const titlePlain = stripMarkdownInline(doc.title).toLowerCase();
+    if (
+      list[0]?.depth === 1 &&
+      stripMarkdownInline(list[0].text).toLowerCase() === titlePlain
+    ) {
+      list.shift();
+    }
+    return list;
+  }, [doc]);
 
   // Same-route navigation (/docs/a to /docs/b) keeps the old scroll
   // position; reset to the top unless the URL carries a heading anchor.
@@ -116,7 +130,7 @@ export function DocPage() {
           <span>All docs</span>
         </Link>
 
-        <p className="mt-3 text-xs font-semibold uppercase tracking-[0.14em] text-on-surface-variant">
+        <p className="mt-3 text-sm font-medium text-on-surface-variant">
           {GROUP_LABELS[doc.group]}
         </p>
         <h1 className="mt-1.5 max-w-[24ch] text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl">
@@ -130,12 +144,16 @@ export function DocPage() {
         </div>
 
         {tocHeadings.length > 0 && (
-          <details className="mt-6 rounded-[20px] border border-outline-variant/50 bg-surface-container-low px-4 lg:hidden">
+          <details className="group mt-6 rounded-[20px] border border-outline-variant/50 bg-surface-container-low px-4 lg:hidden">
             <summary
               className={`flex min-h-[44px] cursor-pointer list-none items-center justify-between rounded-sm text-sm font-semibold text-on-surface [&::-webkit-details-marker]:hidden ${FOCUS}`}
             >
               <span>On this page</span>
-              <Symbol name="expand_more" size={20} className="text-on-surface-variant" />
+              <Symbol
+                name="expand_more"
+                size={20}
+                className="text-on-surface-variant transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+              />
             </summary>
             <nav aria-label="Table of contents" className="pb-3 pt-1">
               <TocList headings={tocHeadings} idPrefix="mobile" />
@@ -164,7 +182,7 @@ export function DocPage() {
 
           {tocHeadings.length > 0 && (
             <aside className="hidden min-w-0 lg:block" aria-label="On this page">
-              <nav className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pb-4 pr-1">
+              <nav className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto border-l border-outline-variant/40 pb-4 pl-3 pr-1">
                 <h2 className="px-2.5 text-sm font-semibold text-on-surface">On this page</h2>
                 <div className="mt-2">
                   <TocList headings={tocHeadings} idPrefix="desktop" />

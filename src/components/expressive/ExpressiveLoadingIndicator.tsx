@@ -54,12 +54,14 @@ export function ExpressiveLoadingIndicator({
 }: ExpressiveLoadingIndicatorProps) {
   const reduceMotion = useReducedMotion();
   const contained = variant === "contained";
-  const containerSize = Math.round(size * (38 / 48));
+  // Official size range is 24dp to 240dp; clamp so callers stay in spec.
+  const clampedSize = Math.min(240, Math.max(24, size));
+  const containerSize = Math.round(clampedSize * (38 / 48));
 
   return (
     <div
       className={cn("relative shrink-0", className)}
-      style={{ width: size, height: size }}
+      style={{ width: clampedSize, height: clampedSize }}
       role={label ? "status" : undefined}
       aria-label={label || undefined}
       aria-hidden={label ? undefined : true}

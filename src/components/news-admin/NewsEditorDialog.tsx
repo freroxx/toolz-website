@@ -147,6 +147,10 @@ export function NewsEditorDialog({
   const [uploading, setUploading] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Snapshot of the form exactly as opened. The dirty flag alone fires when
+  // an already-active segmented control is tapped again (same value set),
+  // so the discard prompt compares values against this snapshot instead.
+  const openFormRef = useRef<Form>({ ...newsDefaults });
   const { versionName: latestVersion } = useUpdateManifest();
 
   useEffect(() => {
@@ -156,7 +160,9 @@ export function NewsEditorDialog({
       setDirty(false);
       setConfirmDiscard(false);
       setTab('content');
-      setForm(initial ? { ...newsDefaults, ...initial } : { ...newsDefaults });
+      const opening: Form = initial ? { ...newsDefaults, ...initial } : { ...newsDefaults };
+      openFormRef.current = opening;
+      setForm(opening);
     }
   }, [open, initial]);
 
@@ -260,8 +266,16 @@ export function NewsEditorDialog({
     }
   };
 
+  // Real unsaved changes: values differ from the form as opened. Reverting
+  // every edit back to the opening values closes without a prompt.
+  const hasUnsavedChanges = JSON.stringify(form) !== JSON.stringify(openFormRef.current);
+
   const tryClose = () => {
-    if (dirty && !confirmDiscard) {
+    // Any close attempt (X, Esc, overlay, Cancel) with unsaved changes only
+    // reveals the prompt; it never discards by itself. The old
+    // `dirty && !confirmDiscard` check let a second Esc/X press slip past
+    // the prompt and throw the edits away without clicking Discard.
+    if (dirty && hasUnsavedChanges) {
       setConfirmDiscard(true);
       return;
     }
@@ -689,7 +703,7 @@ export function NewsEditorDialog({
               <Button
                 variant="secondary"
                 className="min-h-11 rounded-xl font-bold sm:min-h-10"
-                disabled={saving}
+                disabled={saving || uploading}
                 onClick={() => saveWith({ status: 'draft' })}
               >
                 {saving ? 'Saving…' : 'Save draft'}
@@ -699,7 +713,7 @@ export function NewsEditorDialog({
               <Button
                 variant="secondary"
                 className="min-h-11 rounded-xl font-bold sm:min-h-10"
-                disabled={saving}
+                disabled={saving || uploading}
                 onClick={() => saveWith({ status: 'draft' })}
               >
                 {saving ? 'Saving…' : 'Unpublish'}
@@ -707,7 +721,7 @@ export function NewsEditorDialog({
             )}
             <Button
               className="min-h-11 rounded-xl font-bold sm:min-h-10"
-              disabled={saving}
+              disabled={saving || uploading}
               onClick={() => saveWith(isNew ? { status: 'published', publishAt: null } : {})}
             >
               {saving ? 'Saving…' : isNew ? 'Publish now' : 'Update'}

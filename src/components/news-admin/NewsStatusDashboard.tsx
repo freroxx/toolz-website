@@ -132,7 +132,7 @@ export function NewsStatusDashboard({
             </div>
           ))}
           </div>
-          {history.length === 0 && !loading && <p className="text-xs leading-snug text-[hsl(var(--md-on-surface-variant))]">No feed changes recorded yet. Publish, edit or delete an item and the change appears here, or choose Refresh history to reload.</p>}
+          {history.length === 0 && !loading && <p className="text-xs leading-snug text-[hsl(var(--md-on-surface-variant))]">No feed changes recorded yet. Publish, edit or delete an item and the change appears here, or choose Load history above to reload.</p>}
       </CardContent>
     </Card>
   );

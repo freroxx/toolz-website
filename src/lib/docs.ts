@@ -126,8 +126,12 @@ export function decodeHtmlEntities(text: string): string {
 export function stripMarkdownInline(text: string): string {
   return decodeHtmlEntities(text)
     .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<br\b[^>]*>/gi, " ")
+    .replace(/<\/(p|div|li|tr|td|th|h[1-6]|blockquote|details|summary|section|article)\s*>/gi, " ")
+    .replace(/<(p|div|li|tr|td|th|h[1-6]|blockquote|details|summary|section|article)\b[^>]*>/gi, " ")
     .replace(/<img\b[^>]*\balt\s*=\s*"([^"]*)"[^>]*>/gi, "$1")
     .replace(/<img\b[^>]*\balt\s*=\s*'([^']*)'[^>]*>/gi, "$1")
+    .replace(/<img\b[^>]*\balt\s*=\s*([^\s"'`>]+)[^>]*>/gi, "$1")
     .replace(/<img\b[^>]*>/gi, "")
     .replace(/<((?:https?:|mailto:)[^>\s]+)>/gi, "$1")
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
@@ -190,14 +194,15 @@ export function slugFromDocPath(path: string): string {
 export function extractHeadings(markdown: string): DocHeading[] {
   const headings: DocHeading[] = [];
   const used = new Set<string>();
-  let inFence = false;
+  let fenceMarker: string | null = null;
   for (const rawLine of markdown.replace(/\r\n/g, "\n").split("\n")) {
     const line = rawLine.trim();
-    if (line.startsWith("```")) {
-      inFence = !inFence;
+    const fence = /^(```|~~~)/.exec(line)?.[1];
+    if (fence) {
+      fenceMarker = fenceMarker === fence ? null : fence;
       continue;
     }
-    if (inFence) continue;
+    if (fenceMarker) continue;
     const m = /^(#{1,4})\s+(.*?)\s*#*\s*$/.exec(line);
     if (!m) continue;
     const text = stripMarkdownInline(m[2]);
@@ -227,29 +232,47 @@ export function docHeadings(doc: DocEntry): DocHeading[] {
 export function docExcerpt(doc: DocEntry, maxLength = 220): string {
   const paragraphs: string[] = [];
   let current: string[] = [];
-  let inFence = false;
+  let fenceMarker: string | null = null;
   const flush = () => {
     if (current.length > 0) {
-      const plain = stripMarkdownInline(current.join(" "));
-      if (plain) paragraphs.push(plain);
+      const raw = current.join(" ");
+      // Skip image-only preludes (logos, badge rows): after removing every
+      // image construct, no real words should remain.
+      const withoutImages = raw
+        .replace(/\[!\[([^\]]*)\]\([^)]*\)\]\([^)]*\)/g, " ")
+        .replace(/!\[([^\]]*)\]\([^)]*\)/g, " ")
+        .replace(/<a\b[^>]*>\s*<img\b[^>]*>\s*<\/a\s*>/gi, " ")
+        .replace(/<img\b[^>]*>/gi, " ");
+      const residual = stripMarkdownInline(withoutImages).replace(/[^\p{L}\p{N}]+/gu, "");
+      if (residual) {
+        const plain = stripMarkdownInline(raw);
+        if (plain) paragraphs.push(plain);
+      }
       current = [];
     }
   };
   for (const rawLine of doc.markdown.replace(/\r\n/g, "\n").split("\n")) {
     const line = rawLine.trim();
-    if (line.startsWith("```")) {
+    const fence = /^(```|~~~)/.exec(line)?.[1];
+    if (fence) {
       flush();
-      inFence = !inFence;
+      fenceMarker = fenceMarker === fence ? null : fence;
       continue;
     }
-    if (inFence) continue;
+    if (fenceMarker) continue;
     if (!line) {
       flush();
       // Large docs (130KB+) must not scan to EOF on the index page.
       if (paragraphs.some((p) => p.length >= 60)) break;
       continue;
     }
-    if (/^#{1,6}\s/.test(line) || /^\|/.test(line) || /^[-*_]{3,}$/.test(line)) {
+    if (
+      /^#{1,6}\s/.test(line) ||
+      /^<h[1-6]\b/i.test(line) ||
+      /^<\/?(details|summary)\b/i.test(line) ||
+      /^\|/.test(line) ||
+      /^[-*_]{3,}$/.test(line)
+    ) {
       flush();
       continue;
     }

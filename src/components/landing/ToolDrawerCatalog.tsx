@@ -26,6 +26,7 @@ export function ToolDrawerCatalog() {
   const [query, setQuery] = useState<string>("");
   const [selectedSlug, setSelectedSlug] = useState<string | null>(() => allTools[0]?.slug ?? null);
   const inspectorRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const reduceMotion = useReducedMotion();
 
   const filtered = useMemo(() => {
@@ -66,8 +67,14 @@ export function ToolDrawerCatalog() {
     // On small screens the inspector sits below the list; align it to the
     // top (scroll-mt clears the header) so the tap lands intentionally.
     if (window.matchMedia("(max-width: 1023px)").matches) {
+      const inspector = inspectorRef.current;
+      if (!inspector) return;
+      // Already fully visible after a tap near the end of the list: scrolling
+      // it to the top would move the page for no benefit.
+      const rect = inspector.getBoundingClientRect();
+      if (rect.top >= 0 && rect.bottom <= window.innerHeight) return;
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      inspectorRef.current?.scrollIntoView({
+      inspector.scrollIntoView({
         behavior: reduceMotion ? "auto" : "smooth",
         block: "start",
       });
@@ -168,6 +175,7 @@ export function ToolDrawerCatalog() {
                 className="text-on-surface-variant transition-colors group-focus-within:text-on-surface"
               />
               <input
+                ref={searchRef}
                 id="tool-catalog-search"
                 type="search"
                 enterKeyHint="search"
@@ -175,12 +183,17 @@ export function ToolDrawerCatalog() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={`Search ${totalTools} tools…`}
-                className="min-w-0 w-full bg-transparent text-base text-on-surface placeholder:text-on-surface-variant focus:outline-none sm:text-sm"
+                className="min-w-0 w-full bg-transparent text-base text-on-surface placeholder:text-on-surface-variant focus:outline-none sm:text-sm [&::-webkit-search-cancel-button]:hidden"
               />
               {query && (
                 <button
                   type="button"
-                  onClick={() => setQuery("")}
+                  onClick={(event) => {
+                    setQuery("");
+                    // The button unmounts once the query is empty; a keyboard
+                    // user would lose focus to the body without this.
+                    if (event.detail === 0) searchRef.current?.focus();
+                  }}
                   aria-label="Clear search"
                   className="-mr-3 grid h-11 w-11 shrink-0 place-items-center rounded-full text-on-surface-variant transition-[background-color,color,transform] duration-150 hover:bg-surface-container-highest hover:text-on-surface active:scale-90"
                 >
@@ -222,9 +235,12 @@ export function ToolDrawerCatalog() {
               </p>
               <button
                 type="button"
-                onClick={() => {
+                onClick={(event) => {
                   setQuery("");
                   chooseCategory("all", "");
+                  // Same focus loss as Clear search: this button unmounts
+                  // when results return.
+                  if (event.detail === 0) searchRef.current?.focus();
                 }}
                 className="mt-4 min-h-[44px] rounded-full px-4 py-2 text-[13px] font-semibold leading-5 transition-transform duration-150 active:scale-[0.97] focus-visible:outline-offset-[-3px]"
                 style={{
@@ -292,7 +308,9 @@ export function ToolDrawerCatalog() {
           )}
         </div>
 
-        {/* Tool inspector */}
+        {/* Tool inspector. Not a live region: it re-renders on every search
+            keystroke that changes the first result, and the result count
+            above already announces filter changes. */}
         <div
           ref={inspectorRef}
           className="scroll-mt-24 rounded-[20px] p-5 lg:sticky lg:top-24 lg:self-start"
@@ -300,7 +318,6 @@ export function ToolDrawerCatalog() {
             background: "hsl(var(--md-surface-container))",
             border: "1px solid hsl(var(--md-outline-variant) / 0.4)",
           }}
-          aria-live="polite"
         >
           {inspectorTool ? (
             <m.div

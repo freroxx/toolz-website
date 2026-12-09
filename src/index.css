@@ -294,10 +294,11 @@
     }
   }
 
+  /* No border-radius here: the outline follows each element shape, so a
+     fixed radius would morph pill buttons and cards on focus. */
   :focus-visible {
     outline: 3px solid hsl(var(--md-secondary));
     outline-offset: 2px;
-    border-radius: var(--md-shape-sm);
   }
 
   ::selection {
@@ -478,6 +479,7 @@
     box-shadow: 0 3px 5px hsl(var(--md-shadow) / 0.15), 0 1px 18px hsl(var(--md-shadow) / 0.12);
     transition: box-shadow var(--md-duration-short4) var(--md-easing-standard),
                 transform var(--md-duration-short3) var(--md-easing-spring),
+                border-radius 350ms var(--md-motion-express-fast-spatial),
                 background var(--md-duration-short4) var(--md-easing-standard);
     position: relative;
     overflow: hidden;
@@ -487,7 +489,8 @@
     box-shadow: 0 6px 10px hsl(var(--md-shadow) / 0.15), 0 1px 18px hsl(var(--md-shadow) / 0.12);
     background: hsl(var(--md-primary-container) / 0.9);
   }
-  .m3-fab-extended:active { transform: scale(0.94); transition: transform 350ms var(--md-motion-express-fast-spatial); box-shadow: 0 1px 2px hsl(var(--md-shadow) / 0.3); }
+  /* Pressed corner 12dp (medium) per M3 button pressed-state table. */
+  .m3-fab-extended:active { transform: scale(0.94); border-radius: var(--md-shape-md); transition: transform 350ms var(--md-motion-express-fast-spatial), border-radius 350ms var(--md-motion-express-fast-spatial); box-shadow: 0 1px 2px hsl(var(--md-shadow) / 0.3); }
 
   /* M3 Card – Filled */
   .m3-card-filled {
@@ -824,7 +827,8 @@
   }
   ::-webkit-scrollbar-thumb:hover {
     background: hsl(var(--md-primary) / 0.55);
-    border: 1px solid transparent;
+    /* Border stays 2px so thumb geometry never shifts on hover. */
+    border: 2px solid transparent;
     background-clip: content-box;
   }
 
@@ -1011,6 +1015,7 @@
   .animate-spin-slow,
   .animate-shimmer,
   .animate-pulse-ring,
+  .animate-slide-in-up,
   .m3-blob,
   .m3-blob-2 {
     animation: none;

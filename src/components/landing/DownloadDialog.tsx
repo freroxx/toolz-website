@@ -37,11 +37,10 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="inset-x-0 bottom-0 top-auto flex h-[92dvh] w-full max-w-xl translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-[28px] border-0 bg-transparent p-0 shadow-none focus:outline-none data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom sm:inset-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[86vh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] [&>button]:hidden">
         <m.div
-          initial={{ opacity: 0, y: 24, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
           transition={{
             y: DASH_MOTION.spatial,
-            scale: DASH_MOTION.spatial,
             opacity: DASH_MOTION.effects,
           }}
           className="flex h-full w-full flex-col overflow-hidden"
@@ -100,8 +99,8 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
           </div>
 
           {/* Scrollable Body with fading edges */}
-          <div className="fade-edge-y flex-1 overflow-y-auto px-6 py-5">
-            <div className="space-y-7">
+          <div className="fade-edge-y flex-1 overflow-y-auto px-6 py-6">
+            <div className="space-y-8">
               {/* Primary build */}
               {release.isLoading ? (
                 <div
@@ -116,7 +115,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                     color: "hsl(var(--md-on-primary-container))",
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                     <span
                       className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold"
                       style={{ background: "hsl(var(--md-on-primary-container) / 0.10)" }}
@@ -229,7 +228,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                     </a>
                   </div>
                   <div
-                    className="mt-3 rounded-[22px] p-4 text-sm text-on-surface-variant"
+                    className="mt-3 rounded-[22px] p-5 text-sm text-on-surface-variant"
                     style={{ background: "hsl(var(--md-surface-container))" }}
                   >
                     <ChangelogView markdown={release.changelog} />

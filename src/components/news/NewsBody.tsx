@@ -38,7 +38,7 @@ export function Inline({ text }: { text: string }) {
       );
     }
     return (
-      <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="break-all rounded-sm font-medium text-primary-ink underline decoration-primary/40 underline-offset-[3px] transition-[color,text-decoration-color] duration-150 hover:decoration-2 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+      <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="break-all rounded-sm font-medium text-primary-ink underline decoration-primary/40 underline-offset-[3px] transition-[color,text-decoration-color] duration-150 [@media(hover:hover)]:hover:decoration-2 [@media(hover:hover)]:hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         {label}
       </a>
     );
@@ -111,14 +111,18 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
       i++;
       continue;
     }
-    // Blockquote
+    // Blockquote: consecutive ">" lines form one quote, not a stack of cards.
     if (t.startsWith(">")) {
+      const quote: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith(">")) {
+        quote.push(lines[i].trim().replace(/^>\s?/, ""));
+        i++;
+      }
       blocks.push(
         <blockquote key={`b${k++}`} className="rounded-r-[16px] border-l-[3px] border-primary bg-surface-container px-4 py-3 leading-relaxed text-on-surface-variant">
-          <Inline text={t.replace(/^>\s?/, "")} />
+          <Inline text={quote.join(" ")} />
         </blockquote>,
       );
-      i++;
       continue;
     }
     // Bullet list (consecutive)
@@ -142,6 +146,8 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
     }
     // Ordered list (consecutive)
     if (/^\d+[.)]\s+/.test(t)) {
+      const startMatch = /^(\d+)[.)]\s+/.exec(t);
+      const start = startMatch ? Number(startMatch[1]) : 1;
       const items: string[] = [];
       while (i < lines.length && /^\d+[.)]\s+/.test(lines[i].trim())) {
         items.push(lines[i].trim().replace(/^\d+[.)]\s+/, ""));
@@ -151,7 +157,7 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
         <ol key={`b${k++}`} className="grid gap-1.5 pl-0.5" style={{ listStyle: "none" }}>
           {items.map((it, j) => (
             <li key={j} className="flex gap-2.5 leading-relaxed">
-              <span className="min-w-[1.5em] shrink-0 text-right font-semibold tabular-nums text-on-surface-variant">{j + 1}.</span>
+              <span className="min-w-[1.5em] shrink-0 text-right font-semibold tabular-nums text-on-surface-variant">{start + j}.</span>
               <span className="min-w-0"><Inline text={it} /></span>
             </li>
           ))}

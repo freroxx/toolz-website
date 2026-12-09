@@ -12,38 +12,38 @@ export function LegalDocPage({ kind }: LegalDocPageProps) {
   const doc = getDoc(kind);
   const source =
     doc?.source ?? `freroxx/toolz/${kind === "security" ? "SECURITY.md" : "PRIVACY.md"}`;
-  const title = doc ? stripMarkdownInline(doc.title) || doc.title : "";
+  const fallbackTitle = kind === "security" ? "Security Policy" : "Privacy Policy";
+  const title = doc ? stripMarkdownInline(doc.title) || doc.title : fallbackTitle;
 
   return (
     <div className="min-h-screen w-full bg-surface font-sans text-on-surface">
       <ControlRailNav />
 
       <main id="main-content" className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:py-16">
-        <div className="mb-6 inline-flex max-w-full flex-wrap items-baseline gap-x-1.5 rounded-full border border-outline-variant/50 bg-surface-container px-4 py-2 text-xs leading-relaxed text-on-surface-variant sm:mb-8">
-          <span>Synced from</span>
-          <code className="font-mono text-[12px] font-medium text-on-surface">{source}</code>
-          <span>(v{appManifest.app.versionName})</span>
-        </div>
-
         <article className="rounded-[24px] border border-outline-variant/50 bg-surface-container-low px-5 py-8 sm:rounded-[28px] sm:p-10">
+          <h1 className="text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl">
+            {title}
+          </h1>
+
+          <div className="mt-4 inline-flex max-w-full flex-wrap items-baseline gap-x-1.5 rounded-full border border-outline-variant/50 bg-surface-container px-4 py-2 text-xs leading-relaxed text-on-surface-variant">
+            <span>Synced from</span>
+            <code className="font-mono text-[12px] font-medium text-on-surface">{source}</code>
+            <span>(v{appManifest.app.versionName})</span>
+          </div>
+
           {!doc ? (
-            <p className="text-sm leading-7 text-on-surface-variant sm:text-[15px]">
+            <p className="mt-6 text-sm leading-7 text-on-surface-variant sm:text-[15px]">
               This document has not been published yet.
             </p>
           ) : (
-            <>
-              <h1 className="text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl">
-                {title}
-              </h1>
-              <div className="mt-6 min-w-0">
-                <MarkdownArticle markdown={doc.markdown} title={title} headings={doc.headings} />
-                {!doc.markdown.trim() && (
-                  <p className="text-sm leading-7 text-on-surface-variant sm:text-[15px]">
-                    This document has not been published yet.
-                  </p>
-                )}
-              </div>
-            </>
+            <div className="mt-6 min-w-0 sm:mt-8">
+              <MarkdownArticle markdown={doc.markdown} title={title} headings={doc.headings} />
+              {!doc.markdown.trim() && (
+                <p className="text-sm leading-7 text-on-surface-variant sm:text-[15px]">
+                  This document has not been published yet.
+                </p>
+              )}
+            </div>
           )}
         </article>
       </main>

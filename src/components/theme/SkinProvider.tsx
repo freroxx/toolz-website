@@ -12,6 +12,7 @@ import {
   SITE_DEFAULT_SKIN_ID,
   applySkinTheme,
   readStoredSkinId,
+  readStoredSkinMode,
   readStoredModePref,
   resolveModeWithPreference,
   storeSkinId,
@@ -27,6 +28,7 @@ function systemPrefersDark(): boolean {
 export const SkinProvider = ({ children }: { children: ReactNode }) => {
   const { skins, included, community, loading, degraded, refresh } = useSkins();
   const [activeId, setActiveIdState] = useState<string>(() => readStoredSkinId() ?? SITE_DEFAULT_SKIN_ID);
+  const [storedSkinMode, setStoredSkinMode] = useState(() => readStoredSkinMode());
   const [modePreference, setModePreferenceState] = useState<ThemeModeChoice>(() => readStoredModePref());
   const [systemDark, setSystemDark] = useState<boolean>(systemPrefersDark);
 
@@ -43,15 +45,25 @@ export const SkinProvider = ({ children }: { children: ReactNode }) => {
     [skins, activeId]
   );
 
+  // While a stored community skin is still loading, `activeSkin` is the
+  // site-default fallback. Resolve the mode from the mode stored beside the
+  // skin id instead, matching the boot script in index.html, so first paint
+  // is not flipped to the default skin's mode and back when the feed lands.
   const resolvedMode = useMemo(
-    () => resolveModeWithPreference(modePreference, activeSkin.themeMode, systemDark),
-    [modePreference, activeSkin.themeMode, systemDark]
+    () =>
+      resolveModeWithPreference(
+        modePreference,
+        activeSkin.id === activeId ? activeSkin.themeMode : storedSkinMode ?? activeSkin.themeMode,
+        systemDark
+      ),
+    [modePreference, activeSkin, activeId, storedSkinMode, systemDark]
   );
 
   const selectSkin = useCallback((id: string) => {
     const next = skins.find((skin) => skin.id === id);
     if (!next) return;
     setActiveIdState(next.id);
+    setStoredSkinMode(next.themeMode);
     storeSkinId(next.id, next.themeMode);
   }, [skins]);
 
@@ -77,11 +89,16 @@ export const SkinProvider = ({ children }: { children: ReactNode }) => {
   }, [loading, degraded, skins, activeId]);
 
   useEffect(() => {
+    // Do not paint the fallback default skin (or its favicon) over a stored
+    // community skin that has not resolved yet; the boot theme stands until
+    // the feed decides. A degraded feed resolves with loading=false and does
+    // paint the default, while the stored id survives in localStorage.
+    if (loading && activeSkin.id !== activeId) return;
     applySkinTheme(activeSkin, resolvedMode);
     document
       .querySelectorAll('meta[name="color-scheme"]')
       .forEach((meta) => meta.setAttribute("content", resolvedMode.toLowerCase()));
-  }, [activeSkin, resolvedMode]);
+  }, [activeSkin, resolvedMode, loading, activeId]);
 
   const value = useMemo<SkinContextValue>(
     () => ({

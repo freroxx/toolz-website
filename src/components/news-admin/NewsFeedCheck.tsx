@@ -36,6 +36,9 @@ export function NewsFeedCheck({
   const runCheck = async () => {
     setChecking(true);
     setErr(null);
+    // A fresh check supersedes the last repair note; keeping it would claim
+    // removals long after the counts next to it have moved on.
+    setRepaired(null);
     try {
       setData(await onCheck());
     } catch (e) {

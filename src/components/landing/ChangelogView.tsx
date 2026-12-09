@@ -79,7 +79,7 @@ const renderUrlsOnly = (text: string, keyPrefix: string): React.ReactNode => {
         href={part}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex max-w-full items-center gap-1 break-all rounded-sm text-primary-ink underline decoration-primary/30 underline-offset-2 transition-[color,text-decoration-color] hover:decoration-2 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="inline-flex max-w-full items-center gap-1 break-all rounded-sm text-primary-ink underline decoration-primary/30 underline-offset-2 transition-[color,text-decoration-color] [@media(hover:hover)]:hover:decoration-2 [@media(hover:hover)]:hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         {part.replace(/^https?:\/\/(www\.)?/, "").split("/").slice(0, 2).join("/")}
         <ExternalLink size={11} className="opacity-70 shrink-0" />
@@ -113,7 +113,7 @@ const renderTokens = (tokens: InlineNode[], keyPrefix: string): React.ReactNode 
             href={token.content}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex max-w-full items-center gap-1 break-all rounded-sm font-bold text-primary-ink underline decoration-primary/30 underline-offset-2 transition-[color,text-decoration-color] hover:decoration-2 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="inline-flex max-w-full items-center gap-1 break-all rounded-sm font-bold text-primary-ink underline decoration-primary/30 underline-offset-2 transition-[color,text-decoration-color] [@media(hover:hover)]:hover:decoration-2 [@media(hover:hover)]:hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {token.content.replace(/^https?:\/\/(www\.)?/, "").split("/").slice(0, 2).join("/")}
             <ExternalLink size={12} className="opacity-70 shrink-0" />
@@ -233,7 +233,7 @@ const ChangelogView = ({
                 aria-hidden="true"
                 className="mt-[6px] h-2 w-2 shrink-0 rounded-[3px] bg-primary"
               />
-              <span className="min-w-0">{block.label}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{block.label}</span>
             </h4>
           )}
 
@@ -244,7 +244,7 @@ const ChangelogView = ({
                   key={ii}
                   className="rounded-[20px] border border-outline-variant/40 bg-surface-container p-4 sm:p-5"
                 >
-                  <div className="mb-2 text-sm font-semibold leading-snug text-on-surface">
+                  <div className="mb-2 text-sm font-semibold leading-snug text-on-surface [overflow-wrap:anywhere]">
                     {item.label}
                   </div>
                   <ul className="space-y-1.5 sm:space-y-2">
@@ -257,7 +257,7 @@ const ChangelogView = ({
                           aria-hidden="true"
                           className="mt-[8px] block h-1.5 w-1.5 shrink-0 rounded-full bg-on-surface-variant/60"
                         />
-                        <span className="min-w-0 text-pretty">{renderInline(part, `${bi}-${ii}-${pi}`)}</span>
+                        <span className="min-w-0 text-pretty [overflow-wrap:anywhere]">{renderInline(part, `${bi}-${ii}-${pi}`)}</span>
                       </li>
                     ))}
                   </ul>

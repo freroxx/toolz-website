@@ -100,6 +100,16 @@ const EMPTY_TAB_COPY: Record<string, string> = {
   expired: 'No expired items.',
 };
 
+/** Next step per tile, shown under the empty title when no search is active. */
+const EMPTY_TAB_HINT: Record<string, string> = {
+  live: 'Publish an item with an open time window, or pick another filter above.',
+  published: 'Publish a draft, or create a new announcement below.',
+  critical: 'Check All above to see every announcement.',
+  scheduled: 'Schedule one by setting a future publish time when you create it.',
+  expired: 'Expired items still show under All. Extend the expiry from Edit to bring one back.',
+  archived: 'Archive an item from its menu and it lands here.',
+};
+
 export default function AdminNews() {
   const { authed, restoring, loading, items, audit, login, logout, refresh, refreshAudit, restore, feedHealth, bulk, restoreItem, feedHistory, simulate, exportBackup, importBackup, uploadImage, verifySaved, mutate } = useNewsAdmin();
   const [tab, setTab] = useState('all');
@@ -114,6 +124,10 @@ export default function AdminNews() {
   const [err, setErr] = useState<string | null>(null);
   const [saveNote, setSaveNote] = useState<{ live: boolean; text: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // True only after the first list fetch for this session settles. The hook's
+  // own `loading` covers the login POST and clears before that first fetch
+  // returns, which flashed the empty state right after unlocking.
+  const [listReady, setListReady] = useState(false);
 
   // Headline numbers: what is on /news right now, and how the list splits.
   const counts = useMemo(() => {
@@ -128,17 +142,32 @@ export default function AdminNews() {
   }, []);
 
   useEffect(() => {
-    if (authed) {
-      refresh().catch((e) => setErr(e instanceof Error ? e.message : 'Load failed'));
-      refreshAudit().catch(() => {});
+    if (!authed) {
+      setListReady(false);
+      return;
     }
+    refresh()
+      .catch((e) => setErr(e instanceof Error ? e.message : 'Load failed'))
+      .finally(() => setListReady(true));
+    refreshAudit().catch(() => {});
   }, [authed, refresh, refreshAudit]);
 
   // 'live' is a client-side view over the same time-window rules the feed uses.
+  // It must still honour the search box: the old branch skipped `q`, so typing
+  // on the Live tile looked broken while the count stayed at the full live set.
   const filtered = useMemo(() => {
-    const base = tab === 'live' ? items.filter((n) => getVisibilityVerdict(n).live) : filterAdminItems(items, tab, q);
+    const query = q.trim().toLowerCase();
+    const base =
+      tab === 'live'
+        ? items.filter((n) => getVisibilityVerdict(n).live && (!query || `${n.title} ${n.body}`.toLowerCase().includes(query)))
+        : filterAdminItems(items, tab, q);
     return sortAdminItems(base, sort);
   }, [items, tab, q, sort]);
+
+  // Bulk actions act on the intersection with the shown list (see runBulk),
+  // so the counters must speak about that same intersection, not every id
+  // selected under other filters.
+  const shownSelected = useMemo(() => filtered.reduce((n, item) => n + (selected.has(item.id) ? 1 : 0), 0), [filtered, selected]);
 
   const dupes = useMemo(() => duplicateTitles(items), [items]);
 
@@ -246,7 +275,7 @@ export default function AdminNews() {
           </Button>
           <Button
             size="sm"
-            className="min-h-11 rounded-xl font-bold sm:min-h-9"
+            className="min-h-11 rounded-xl font-bold max-sm:basis-full sm:min-h-9"
             onClick={() => {
               setEditing(null);
               setEditorOpen(true);
@@ -355,7 +384,7 @@ export default function AdminNews() {
           </Button>
           <span className="tabular-nums text-xs text-[hsl(var(--md-on-surface-variant))]">
             {filtered.length}/{items.length}
-            {selected.size > 0 ? ` · ${selected.size} selected` : ''}
+            {selected.size > 0 ? (shownSelected === selected.size ? ` · ${selected.size} selected` : ` · ${shownSelected} of ${selected.size} selected shown`) : ''}
           </span>
         </div>
 
@@ -369,12 +398,12 @@ export default function AdminNews() {
               className="overflow-hidden"
             >
               <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[hsl(var(--md-outline-variant)/0.5)] pt-2.5 text-sm">
-                <span className="font-bold tabular-nums">{selected.size} selected</span>
+                <span className="font-bold tabular-nums">{shownSelected === selected.size ? `${selected.size} selected` : `${shownSelected} of ${selected.size} selected shown`}</span>
                 <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-10" onClick={() => setSelected(new Set(filtered.map((n) => n.id)))}>Select shown</Button>
                 <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-10" onClick={() => setSelected(new Set())}>Clear</Button>
                 <span className="grid grid-cols-2 gap-2 max-sm:w-full sm:flex sm:flex-wrap sm:ml-auto">
                   {(['publish', 'unpublish', 'archive', 'delete'] as const).map((a) => (
-                    <Button key={a} size="sm" variant={a === 'publish' ? 'default' : a === 'delete' ? 'destructive' : 'outline'} className="min-h-11 rounded-xl font-semibold capitalize sm:min-h-10" disabled={bulkBusy} onClick={() => runBulk(a)}>
+                    <Button key={a} size="sm" variant={a === 'publish' ? 'default' : a === 'delete' ? 'destructive' : 'outline'} className="min-h-11 rounded-xl font-semibold capitalize sm:min-h-10" disabled={bulkBusy || shownSelected === 0} onClick={() => runBulk(a)}>
                       {bulkBusy ? 'Working…' : a}
                     </Button>
                   ))}
@@ -390,11 +419,12 @@ export default function AdminNews() {
         <div className="min-w-0">
           <NewsListTable
             items={filtered}
-            loading={loading}
+            loading={!listReady}
             selected={selected}
             onToggleSelect={toggleSelect}
             emptyTitle={q.trim() ? `No matches for “${q.trim().slice(0, 60)}”` : (EMPTY_TAB_COPY[tab] ?? 'No announcements here')}
-            emptyHint={q.trim() ? 'Try another filter or clear the search.' : undefined}
+            emptyHint={q.trim() ? 'Try another filter or clear the search.' : EMPTY_TAB_HINT[tab]}
+            onClearSearch={q.trim() ? () => setQ('') : undefined}
             onCreate={() => {
               setEditing(null);
               setEditorOpen(true);

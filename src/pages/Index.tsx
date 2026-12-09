@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import ControlRailNav from "@/components/landing/ControlRailNav";
-import HeroDashboardTour from "@/components/landing/HeroDashboardTour";
+import HeroSection from "@/components/landing/HeroSection";
 import StartHereSection from "@/components/landing/StartHereSection";
 import ToolDrawerCatalog from "@/components/landing/ToolDrawerCatalog";
 import ScreenshotsSection from "@/components/landing/ScreenshotsSection";
@@ -37,7 +37,7 @@ const Index = () => {
       <ControlRailNav />
 
       <main id="main-content">
-        <HeroDashboardTour onOpenDownload={() => setDownloadOpen(true)} />
+        <HeroSection onOpenDownload={() => setDownloadOpen(true)} />
         <StartHereSection onOpenDownload={() => setDownloadOpen(true)} />
         <ToolDrawerCatalog />
         <ScreenshotsSection />

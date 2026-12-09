@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -24,6 +24,15 @@ export function NewsTestLab({
   const [version, setVersion] = useState(appManifest.app.versionName);
   const [serverResult, setServerResult] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+
+  // If the selected item is deleted (or a refresh drops it), reset the
+  // select instead of leaving its value pointing at a missing option.
+  useEffect(() => {
+    if (itemId && !items.some((n) => n.id === itemId)) {
+      setItemId('');
+      setServerResult(null);
+    }
+  }, [items, itemId]);
 
   const item = useMemo(() => items.find((n) => n.id === itemId) ?? null, [items, itemId]);
   const local = useMemo(() => {

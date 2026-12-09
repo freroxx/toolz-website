@@ -16,7 +16,7 @@ const ON_DEVICE_FACTS = [
   {
     title: "Whisper E2EE keys",
     detail:
-      "P-256 identity and X25519 ratchet keys are wrapped by AndroidKeyStore AES-256-GCM. Local caches hold ciphertext only. Custom E2EE, not independently audited; v3 ratchet messages have forward secrecy.",
+      "P-256 identity and X25519 ratchet keys are wrapped by AndroidKeyStore AES-256-GCM. Local caches hold ciphertext only, while message traffic connects to the Whisper backend. Custom E2EE, not independently audited; only v3 ratchet messages have forward secrecy.",
   },
 ];
 
@@ -34,7 +34,7 @@ const ON_TAP_FACTS = [
   {
     title: "Updates & News feed",
     detail:
-      "Toolz News syncs on a schedule (toggle it off in Settings). Update checks verify an Ed25519-signed manifest and fail closed.",
+      "Toolz News syncs on a schedule and is on by default (toggle it off in Settings). Update checks run only if enabled in Settings, verify an Ed25519-signed manifest, and fail closed.",
   },
 ];
 
@@ -122,7 +122,7 @@ export function PrivacyLedgerSection() {
               }}
             >
               <Symbol name="wifi" size={20} className="text-primary-ink" />
-              <span>Connects only on tap</span>
+              <span>Connects on tap, or when scheduled</span>
             </h3>
             <ul className="mt-4 space-y-3">
               {ON_TAP_FACTS.map((item) => (

@@ -90,6 +90,7 @@ export function NewsListTable({
   emptyTitle = 'No announcements here',
   emptyHint,
   onCreate,
+  onClearSearch,
 }: {
   items: NewsItem[];
   selected?: Set<string>;
@@ -102,6 +103,9 @@ export function NewsListTable({
   emptyTitle?: string;
   emptyHint?: string;
   onCreate?: () => void;
+  /** When set (a search is active), this replaces the create button: the
+      next action for a no-match search is clearing it, not creating. */
+  onClearSearch?: () => void;
 }) {
   if (loading && items.length === 0) return <LoadingRows />;
 
@@ -111,7 +115,11 @@ export function NewsListTable({
         <CardContent className="grid place-items-center gap-2 p-6 text-center sm:p-10">
           <p className="text-[15px] font-bold">{emptyTitle}</p>
           {emptyHint ? <p className="max-w-md text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">{emptyHint}</p> : <p className="max-w-md text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">Nothing matches this view right now. Switch filter above, or create a new announcement to get started.</p>}
-          {onCreate ? (
+          {onClearSearch ? (
+            <Button className="mt-2 min-h-11 rounded-xl font-bold sm:min-h-10" onClick={onClearSearch}>
+              Clear search
+            </Button>
+          ) : onCreate ? (
             <Button className="mt-2 min-h-11 rounded-xl font-bold sm:min-h-10" onClick={onCreate}>
               + New announcement
             </Button>

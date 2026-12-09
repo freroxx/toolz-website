@@ -1,7 +1,7 @@
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { useGithubDownloads, useGithubReleases } from "@/hooks/use-github-downloads";
-import { ABI_HINT, abiFromAssetName, androidVersionLabel, detectAbi, formatApkSize } from "@/lib/release";
+import { ABI_HINT, abiFromAssetName, androidVersionLabel, detectAbi, formatApkSize, mapAssetsToApks } from "@/lib/release";
 import { appManifest } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
 import DownloadCounter from "@/components/landing/DownloadCounter";
@@ -13,7 +13,7 @@ const PRESS =
   "transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100";
 
 const Downloads = () => {
-  const { data: releases, isLoading, isError, refetch } = useGithubReleases();
+  const { data: releases, isLoading, isError, isFetching, refetch } = useGithubReleases();
   const { totalDownloads, isLoading: isDownloadsLoading, isError: isDownloadsError } = useGithubDownloads();
   const detectedAbi = detectAbi();
   const safeReleases = Array.isArray(releases)
@@ -116,10 +116,11 @@ const Downloads = () => {
               <button
                 type="button"
                 onClick={() => refetch()}
-                className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary sm:self-center ${FOCUS} ${PRESS}`}
+                disabled={isFetching}
+                className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-60 sm:self-center ${FOCUS} ${PRESS}`}
               >
                 <Symbol name="refresh" size={18} />
-                <span>Retry</span>
+                <span>{isFetching ? "Retrying…" : "Retry"}</span>
               </button>
             </div>
           ) : safeReleases.length === 0 ? (
@@ -136,8 +137,14 @@ const Downloads = () => {
             </div>
           ) : (
             safeReleases.map((rel, idx) => {
-              const apks = (rel.assets ?? []).filter((a) => abiFromAssetName(a.name));
-              const totalHits = apks.reduce((sum, a) => sum + (Number(a.download_count) || 0), 0);
+              // One row per ABI, ordered by ABI_ORDER, via the shared helper
+              // (duplicate-ABI assets collapse to the highest-download entry
+              // instead of rendering indistinguishable duplicate rows).
+              // totalHits still counts every APK asset, matching the counter.
+              const apks = mapAssetsToApks(rel.assets ?? []);
+              const totalHits = (rel.assets ?? [])
+                .filter((a) => abiFromAssetName(a.name))
+                .reduce((sum, a) => sum + (Number(a.download_count) || 0), 0);
               const published = rel.published_at ? new Date(rel.published_at) : null;
               const publishedLabel =
                 published && !Number.isNaN(published.getTime())
@@ -180,23 +187,22 @@ const Downloads = () => {
                   {apks.length > 0 ? (
                     <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
                       {apks.map((asset) => {
-                        const abi = abiFromAssetName(asset.name);
+                        const { abi } = asset;
                         const recommended = abi === detectedAbi;
-                        const size = formatApkSize(asset.size);
                         const meta = [
-                          size,
-                          abi ? ABI_HINT[abi] : "",
-                          asset.download_count > 0
-                            ? `${asset.download_count.toLocaleString()} downloads`
+                          formatApkSize(asset.sizeBytes),
+                          ABI_HINT[abi],
+                          asset.downloadCount > 0
+                            ? `${asset.downloadCount.toLocaleString()} downloads`
                             : "",
                         ]
                           .filter(Boolean)
                           .join(" · ");
                         return (
                           <a
-                            key={asset.name}
-                            href={asset.browser_download_url}
-                            aria-label={`Download ${abi ?? asset.name}${
+                            key={asset.abi}
+                            href={asset.downloadUrl}
+                            aria-label={`Download ${abi}${
                               recommended ? ", recommended for this device" : ""
                             }${meta ? `, ${meta}` : ""}`}
                             className={`flex min-h-[56px] items-center justify-between gap-3 rounded-[16px] px-4 py-3 no-underline ${PRESS} ${FOCUS} ${
@@ -207,7 +213,7 @@ const Downloads = () => {
                           >
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-on-surface">
-                                <span className="truncate">{abi ?? asset.name}</span>
+                                <span className="truncate">{asset.label}</span>
                                 {recommended && (
                                   <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold leading-none text-on-primary">
                                     <Symbol name="check" size={12} />

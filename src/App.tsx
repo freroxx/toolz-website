@@ -70,7 +70,7 @@ class AppErrorBoundary extends Component<
               style={{
                 background: "hsl(var(--md-primary))",
                 color: "hsl(var(--md-on-primary))",
-                borderRadius: "var(--md-shape-lg)",
+                borderRadius: "var(--md-shape-full)",
               }}
             >
               Reload page
@@ -83,7 +83,7 @@ class AppErrorBoundary extends Component<
               style={{
                 background: "hsl(var(--md-surface-container-high))",
                 color: "hsl(var(--md-on-surface))",
-                borderRadius: "var(--md-shape-lg)",
+                borderRadius: "var(--md-shape-full)",
               }}
             >
               GitHub Releases

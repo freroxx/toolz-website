@@ -80,8 +80,15 @@ export function useSkins() {
     setReloadTick((t) => t + 1);
   };
 
+  // Drop built-in ids, and de-duplicate within the feed itself: a repeated
+  // id would render two tiles with the same React key for one skin.
   const seen = new Set(builtInSkins.map((skin) => skin.id));
-  const community = state.community.filter((skin) => !seen.has(skin.id));
+  const community: SiteSkin[] = [];
+  for (const skin of state.community) {
+    if (seen.has(skin.id)) continue;
+    seen.add(skin.id);
+    community.push(skin);
+  }
 
   return {
     skins: [...builtInSkins, ...community],

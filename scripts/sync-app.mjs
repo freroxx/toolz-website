@@ -30,13 +30,17 @@ const LOGO_DEST = resolve(PUBLIC_APP_DIR, "toolz-logo.png");
 // source file in the app repo's fastlane screenshots. The app's manifest declares
 // no screenshots, so this table is the website's own pick list.
 const FASTLANE_SHOTS_REL = "fastlane/metadata/android/en-US/images/phoneScreenshots";
+// Dest names match the actual screen in each capture (verified by viewing
+// every file): 10 = Stopwatch recording, 16 = Music lyrics, 17 = Music
+// library, 18 = File Converter. Earlier names (vault/focus-flow/whisper)
+// were wrong and have been corrected.
 const CURATED_SCREENSHOTS = [
   { source: "5.jpg", dest: "notepad.jpg" },
   { source: "7.jpg", dest: "browser.jpg" },
-  { source: "10.jpg", dest: "vault.jpg" },
-  { source: "16.jpg", dest: "focus-flow.jpg" },
-  { source: "17.jpg", dest: "stopwatch.jpg" },
-  { source: "18.jpg", dest: "whisper.jpg" },
+  { source: "10.jpg", dest: "stopwatch.jpg" },
+  { source: "16.jpg", dest: "lyrics.jpg" },
+  { source: "17.jpg", dest: "music.jpg" },
+  { source: "18.jpg", dest: "converter.jpg" },
 ];
 const SHOTS_OUT_DIR = resolve(PUBLIC_APP_DIR, "shots");
 // Matches the previously hand-resized copies: 540px wide JPEG, quality 80.

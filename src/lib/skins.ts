@@ -187,21 +187,77 @@ export function toHex(value: unknown): string | null {
   return `#${(n & 0xffffff).toString(16).padStart(6, "0")}`;
 }
 
-function luminance(hex: string): number {
-  const { r, g, b } = hexToRgb(hex);
+function hslToRgb(h: number, s: number, l: number): Rgb {
+  const hn = (((h % 360) + 360) % 360) / 360;
+  const sn = clamp(s, 0, 100) / 100;
+  const ln = clamp(l, 0, 100) / 100;
+  if (sn === 0) {
+    const v = Math.round(ln * 255);
+    return { r: v, g: v, b: v };
+  }
+  const q = ln < 0.5 ? ln * (1 + sn) : ln + sn - ln * sn;
+  const p = 2 * ln - q;
+  const hueChannel = (t: number) => {
+    let tn = t;
+    if (tn < 0) tn += 1;
+    if (tn > 1) tn -= 1;
+    if (tn < 1 / 6) return p + (q - p) * 6 * tn;
+    if (tn < 1 / 2) return q;
+    if (tn < 2 / 3) return p + (q - p) * (2 / 3 - tn) * 6;
+    return p;
+  };
+  return {
+    r: Math.round(hueChannel(hn + 1 / 3) * 255),
+    g: Math.round(hueChannel(hn) * 255),
+    b: Math.round(hueChannel(hn - 1 / 3) * 255),
+  };
+}
+
+/**
+ * WCAG relative luminance of a hex colour, an `hsl(...)` string, or a bare
+ * HSL triplet (`270 68% 79%`). Accepting HSL matters: callers in
+ * `buildThemeVars` pass `hsl(...)` values, and feeding those to the hex
+ * parser silently read as black, so every on-colour came out white.
+ */
+function luminance(colour: string): number {
+  const trimmed = colour.trim();
+  const hslInner = trimmed.startsWith("#")
+    ? null
+    : trimmed.replace(/^hsl\(/i, "").replace(/\)$/, "");
+  let rgb: Rgb;
+  if (hslInner !== null) {
+    const parts = hslInner.trim().split(/[\s,]+/).map((part) => parseFloat(part));
+    rgb = parts.length === 3 && parts.every((n) => Number.isFinite(n))
+      ? hslToRgb(parts[0], parts[1], parts[2])
+      : { r: 0, g: 0, b: 0 };
+  } else {
+    rgb = hexToRgb(trimmed);
+  }
   const channel = (c: number) => {
     const v = c / 255;
     return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   };
-  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  return 0.2126 * channel(rgb.r) + 0.7152 * channel(rgb.g) + 0.0722 * channel(rgb.b);
 }
 
-/** Readable on-colour for text/icons drawn over `hex`. */
+/** WCAG contrast ratio between two colours in any form `luminance` accepts. */
+function contrastRatio(a: string, b: string): number {
+  const x = luminance(a);
+  const y = luminance(b);
+  const hi = Math.max(x, y);
+  const lo = Math.min(x, y);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * Readable on-colour for text/icons drawn over `hex`: whichever of white or
+ * the dark ink contrasts more. A fixed luminance threshold fails mid-tone
+ * colours (teal, orange, lavender), where white can be near 2:1 while the
+ * dark ink is above 6:1.
+ */
 export function readableOn(hex: string, isMono = false): string {
-  if (luminance(hex) > 0.55) {
-    return isMono ? "#101014" : "#160B24";
-  }
-  return "#FFFFFF";
+  const dark = isMono ? "#101014" : "#160B24";
+  return contrastRatio(hex, "#FFFFFF") >= contrastRatio(hex, dark) ? "#FFFFFF" : dark;
 }
 
 /* ───────────────────────── Normalisation ───────────────────────── */
@@ -255,14 +311,28 @@ function iconFor(raw: RawSkin): SkinIconPalette {
   const bg = toHex(raw.iconBg);
   const fg = toHex(raw.iconFg);
   const stroke = toHex(raw.iconStroke);
-  const preset = ICON_PRESETS[String(raw.iconPresetId ?? "")];
+  // Own-property lookup only: "__proto__"/"constructor" ids would otherwise
+  // resolve through the prototype chain to values with no palette fields.
+  const presetId = String(raw.iconPresetId ?? "");
+  const preset = Object.prototype.hasOwnProperty.call(ICON_PRESETS, presetId)
+    ? ICON_PRESETS[presetId]
+    : undefined;
   const base = preset ?? deriveIcon(toHex(raw.primary), toHex(raw.secondary));
   const bodyStart = bg ?? base.bodyStart;
+  let disc = fg ?? base.disc;
+  if (!fg && bg) {
+    // The disc is painted under the body-coloured carve, so it must contrast
+    // with the (possibly overridden) body. iconBg equal to the preset disc
+    // would make the carve invisible.
+    if (!preset || contrastRatio(bodyStart, base.disc) < 2) {
+      disc = readableOn(bodyStart);
+    }
+  }
   return {
     rim: stroke ?? base.rim,
     bodyStart,
     bodyEnd: base.bodyEnd,
-    disc: fg ?? (bg && !preset ? readableOn(bodyStart) : base.disc),
+    disc,
   };
 }
 
@@ -431,33 +501,88 @@ export function buildThemeVars(skin: SiteSkin, mode: ResolvedMode): Record<strin
 
   // Keep the source colour when it can carry a button in this mode; otherwise
   // pull it toward M3's tone-40 (light) / tone-80 (dark) range.
-  const main = (c: Hsl, minDark = 52, maxLight = 55): string => {
-    if (dark) return c.l >= minDark ? triplet(c.h, c.s, c.l) : triplet(c.h, c.s, minDark + 6);
-    return c.l <= maxLight ? triplet(c.h, c.s, c.l) : triplet(c.h, c.s, 42);
+  const mainHsl = (c: Hsl, minDark = 52, maxLight = 55): Hsl => {
+    if (dark) return c.l >= minDark ? c : { ...c, l: minDark + 6 };
+    return c.l <= maxLight ? c : { ...c, l: 42 };
   };
 
-  const primary = main(p);
-  const primaryHex = `hsl(${primary})`;
-
-  // Text-safe variant: light tint on dark surfaces, deeper tone on light ones.
-  // For monochrome / near-white primaries in dark mode (e.g. Carbon), ensure
-  // crisp luminance and high contrast against dark surfaces so accents pop!
   const isMonochrome = pSat < 18;
 
-  const primaryInk = dark
-    ? (isMonochrome
-        ? triplet(p.h || 240, 4, 98)
-        : triplet(p.h, clamp(pSat, 20, 85), Math.max(82, Math.min(p.l, 92))))
-    : (isMonochrome
-        ? triplet(p.h || 240, 8, 18)
-        : triplet(p.h, p.s, Math.min(p.l, 28)));
-  const secondary = main(s, 50, 52);
-  const secondaryHex = `hsl(${secondary})`;
-  const tertiary = dark ? triplet(tHue, tSat, 80) : triplet(tHue, tSat, 40);
+  // A filled colour is only usable with an on-colour that passes AA against
+  // it. Pick whichever of white/dark reads better, then step the background
+  // lightness away from that on-colour until the pair clears 4.6:1 (AA 4.5
+  // plus a rounding margin). Mid-luminance colours (Carbon's near-white,
+  // yellow, teal) cannot pass with a fixed on-colour choice alone.
+  const pairFor = (c: Hsl): { bg: string; on: string } => {
+    let l = Math.round(clamp(c.l, 0, 100));
+    let on = readableOn(triplet(c.h, c.s, l), isMonochrome);
+    for (let guard = 0; guard < 100 && contrastRatio(triplet(c.h, c.s, l), on) < 4.6; guard++) {
+      if (on === "#FFFFFF") {
+        if (l <= 8) break;
+        l -= 1;
+      } else {
+        if (l >= 96) break;
+        l += 1;
+      }
+      on = readableOn(triplet(c.h, c.s, l), isMonochrome);
+    }
+    return { bg: triplet(c.h, c.s, l), on: hexToHslTriplet(on) };
+  };
 
-  const onPrimary = hexToHslTriplet(readableOn(primaryHex, isMonochrome));
-  const onSecondary = hexToHslTriplet(readableOn(secondaryHex, isMonochrome));
-  const onTertiary = hexToHslTriplet(readableOn(`hsl(${tertiary})`, isMonochrome));
+  const surfaceHue = isMonochrome ? 240 : p.h;
+  const surfaceSat = isMonochrome ? 4 : clamp(pSat * 0.45, 3, 34);
+  const surface = dark
+    ? triplet(surfaceHue, surfaceSat * 0.75, 6)
+    : triplet(surfaceHue, surfaceSat * 0.18, 98);
+  const container = dark
+    ? triplet(surfaceHue, surfaceSat * 0.6, 12)
+    : triplet(surfaceHue, surfaceSat * 0.34, 94);
+
+  // `--md-primary` is also drawn as small text on surfaces, so besides
+  // carrying its on-colour it must clear AA against the surface container
+  // (the closer of the surface tones in both modes). Step lightness first.
+  const primaryHsl = mainHsl(p);
+  let primaryL = Math.round(primaryHsl.l);
+  for (let guard = 0; guard < 100 && contrastRatio(triplet(primaryHsl.h, primaryHsl.s, primaryL), container) < 4.6; guard++) {
+    if (dark) {
+      if (primaryL >= 96) break;
+      primaryL += 1;
+    } else {
+      if (primaryL <= 8) break;
+      primaryL -= 1;
+    }
+  }
+  const primaryPair = pairFor({ ...primaryHsl, l: primaryL });
+  const primary = primaryPair.bg;
+  const onPrimary = primaryPair.on;
+  const secondaryPair = pairFor(mainHsl(s, 50, 52));
+  const secondary = secondaryPair.bg;
+  const onSecondary = secondaryPair.on;
+  const tertiaryPair = pairFor({ h: tHue, s: tSat, l: dark ? 80 : 40 });
+  const tertiary = tertiaryPair.bg;
+  const onTertiary = tertiaryPair.on;
+
+  // Text-safe variant: light tint on dark surfaces, deeper tone on light
+  // ones. Stepped until it clears AA against the surface it is drawn on, so
+  // high-luminance hues (yellow, lime) stay legible as link/accent text.
+  const ink: Hsl = dark
+    ? (isMonochrome
+        ? { h: p.h || 240, s: 4, l: 98 }
+        : { h: p.h, s: clamp(pSat, 20, 85), l: Math.max(82, Math.min(p.l, 92)) })
+    : (isMonochrome
+        ? { h: p.h || 240, s: 8, l: 18 }
+        : { h: p.h, s: p.s, l: Math.min(p.l, 28) });
+  ink.l = Math.round(ink.l);
+  for (let guard = 0; guard < 100 && contrastRatio(triplet(ink.h, ink.s, ink.l), surface) < 4.6; guard++) {
+    if (dark) {
+      if (ink.l >= 97) break;
+      ink.l += 1;
+    } else {
+      if (ink.l <= 8) break;
+      ink.l -= 1;
+    }
+  }
+  const primaryInk = triplet(ink.h, ink.s, ink.l);
 
   const primaryContainer = dark
     ? (isMonochrome ? triplet(p.h || 240, 4, 20) : triplet(p.h, clamp(pSat * 0.55, 8, 46), 24))
@@ -480,12 +605,6 @@ export function buildThemeVars(skin: SiteSkin, mode: ResolvedMode): Record<strin
     ? triplet(tHue, clamp(tSat * 0.75, 12, 76), 93)
     : triplet(tHue, clamp(tSat * 0.75, 12, 76), 16);
 
-  const surfaceHue = isMonochrome ? 240 : p.h;
-  const surfaceSat = isMonochrome ? 4 : clamp(pSat * 0.45, 3, 34);
-
-  const surface = dark
-    ? triplet(surfaceHue, surfaceSat * 0.75, 6)
-    : triplet(surfaceHue, surfaceSat * 0.18, 98);
   const surfaceDim = dark
     ? triplet(surfaceHue, surfaceSat * 0.8, 4)
     : triplet(surfaceHue, surfaceSat * 0.3, 88);
@@ -498,9 +617,6 @@ export function buildThemeVars(skin: SiteSkin, mode: ResolvedMode): Record<strin
   const containerLow = dark
     ? triplet(surfaceHue, surfaceSat * 0.7, 9)
     : triplet(surfaceHue, surfaceSat * 0.3, 96);
-  const container = dark
-    ? triplet(surfaceHue, surfaceSat * 0.6, 12)
-    : triplet(surfaceHue, surfaceSat * 0.34, 94);
   const containerHigh = dark
     ? triplet(surfaceHue, surfaceSat * 0.5, 16)
     : triplet(surfaceHue, surfaceSat * 0.4, 92);
@@ -625,20 +741,22 @@ export function applySkinTheme(skin: SiteSkin, mode: ResolvedMode): void {
   root.dataset.theme = mode.toLowerCase();
   root.style.colorScheme = mode.toLowerCase();
 
-  if (skin.id === SITE_DEFAULT_SKIN_ID) {
-    appliedKeys.forEach((key) => root.style.removeProperty(key));
-    appliedKeys.clear();
-  } else {
-    const vars = buildThemeVars(skin, mode);
+  const vars = skin.id === SITE_DEFAULT_SKIN_ID ? null : buildThemeVars(skin, mode);
+  if (vars) {
     Object.entries(vars).forEach(([key, value]) => {
       root.style.setProperty(key, value);
       appliedKeys.add(key);
     });
+  } else {
+    appliedKeys.forEach((key) => root.style.removeProperty(key));
+    appliedKeys.clear();
   }
 
-  const themeColor = skin.id === SITE_DEFAULT_SKIN_ID
-    ? mode === "DARK" ? "#120922" : "#FAF6FE"
-    : `hsl(${buildThemeVars(skin, mode)["--md-surface"]})`;
+  // Match the boot script in index.html so the browser chrome colour does
+  // not flicker between first paint and hydration.
+  const themeColor = vars
+    ? `hsl(${vars["--md-surface"]})`
+    : mode === "DARK" ? "#0B0714" : "#FCF9F6";
   document
     .querySelectorAll('meta[name="theme-color"]')
     .forEach((meta) => meta.setAttribute("content", themeColor));
@@ -667,6 +785,17 @@ export function readStoredSkinId(): string | null {
   if (typeof window === "undefined") return null;
   try {
     return window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** The mode stored beside the last selected skin (boot-script parity). */
+export function readStoredSkinMode(): SkinThemeMode | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const val = window.localStorage.getItem(MODE_STORAGE_KEY);
+    return val === "LIGHT" || val === "DARK" || val === "SYSTEM" ? val : null;
   } catch {
     return null;
   }

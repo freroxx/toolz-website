@@ -8,10 +8,10 @@ import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
 const SHOTS = [
   { src: "/app/shots/notepad.jpg", alt: "Toolz Notepad welcome note reading Welcome to Toolz", caption: "Notepad with a welcome note" },
   { src: "/app/shots/browser.jpg", alt: "Toolz private browser start page with quick access bookmarks", caption: "Private browser, no trackers" },
-  { src: "/app/shots/vault.jpg", alt: "Password Vault unlock screen asking for fingerprint or your PIN", caption: "Password Vault, biometric unlock" },
-  { src: "/app/shots/focus-flow.jpg", alt: "Focus Flow statistics with a weekly productivity chart", caption: "Focus Flow, on-device stats" },
-  { src: "/app/shots/stopwatch.jpg", alt: "Stopwatch at zero with lap, start, and reset controls", caption: "Stopwatch with lap timing" },
-  { src: "/app/shots/whisper.jpg", alt: "Whisper private messaging with encrypted chats", caption: "Whisper private messaging (beta)" },
+  { src: "/app/shots/stopwatch.jpg", alt: "Toolz Stopwatch recording at ten seconds with lap and best-time cards", caption: "Stopwatch with lap timing" },
+  { src: "/app/shots/lyrics.jpg", alt: "Toolz Music Player synced lyrics screen with the current line highlighted", caption: "Music Player synced lyrics" },
+  { src: "/app/shots/music.jpg", alt: "Toolz Music Player library with favorites, recent, and top played", caption: "Music Player library" },
+  { src: "/app/shots/converter.jpg", alt: "Toolz File Converter screen for converting media files", caption: "File Converter for 50+ formats" },
 ] as const;
 
 export function ScreenshotsSection() {
@@ -36,7 +36,7 @@ export function ScreenshotsSection() {
 
       <ExpressiveReveal delay={0.06}>
         <p className="mt-4 text-[13px] leading-5 text-on-surface-variant sm:hidden">
-          Swipe sideways to see all six captures.
+          Swipe sideways, or use the arrow keys, to see all six captures.
         </p>
         <div
           tabIndex={0}

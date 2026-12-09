@@ -23,6 +23,7 @@
 
 import React, { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { Symbol } from "@/components/ui/Symbol";
 import { isSafeWebHref } from "@/lib/newsStyle";
 import {
   decodeHtmlEntities,
@@ -38,6 +39,9 @@ const CODE_CLASS =
   "rounded-md border border-outline-variant/30 bg-surface-container-highest px-1.5 py-0.5 font-mono text-[0.85em] [overflow-wrap:anywhere]";
 const INERT_LINK_CLASS =
   "break-words text-on-surface-variant underline decoration-outline-variant underline-offset-[3px]";
+const BADGE_CHIP_CLASS =
+  "inline-flex max-w-full items-center rounded-full border border-outline-variant/60 bg-surface-container-high px-2.5 py-1 align-middle text-[12px] font-medium leading-snug text-on-surface";
+const BADGE_CHIP_LINK_CLASS = `${BADGE_CHIP_CLASS} no-underline transition-colors duration-150 hover:border-outline hover:bg-surface-container-highest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none`;
 
 /** Hosts the site CSP allows images from (plus same-origin/relative). */
 const ALLOWED_IMAGE_HOSTS = new Set(["i.ibb.co", "fdn2.gsmarena.com"]);
@@ -104,12 +108,13 @@ function wrapWithLink(
   children: ReactNode,
   key: string,
   inertLabelOnInert = true,
+  linkClass = LINK_CLASS,
 ): ReactNode {
   switch (resolved.kind) {
     case "doc":
     case "site":
       return (
-        <Link key={key} to={resolved.to} className={LINK_CLASS}>
+        <Link key={key} to={resolved.to} className={linkClass}>
           {children}
         </Link>
       );
@@ -120,7 +125,7 @@ function wrapWithLink(
           key={key}
           href={resolved.href}
           {...(isWeb ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-          className={LINK_CLASS}
+          className={linkClass}
         >
           {children}
         </a>
@@ -155,20 +160,47 @@ function positiveInt(value: string | undefined): number | undefined {
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 
-function DocImage({ parts, block }: { parts: ImageParts; block?: boolean }) {
+function DocImage({
+  parts,
+  block,
+  badge,
+}: {
+  parts: ImageParts;
+  block?: boolean;
+  badge?: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   const src = decodeHtmlEntities(parts.src).trim();
   const alt = parts.alt ?? "";
   const href = parts.href ? decodeHtmlEntities(parts.href).trim() : undefined;
 
+  // Badge row member: always a compact chip from the alt text, linked only
+  // when a safe wrapping href exists.
+  if (badge) {
+    const label = alt.trim() || src;
+    if (!label) return null;
+    if (href) {
+      const resolved = resolveHref(href);
+      if (resolved.kind !== "inert") {
+        return wrapWithLink(resolved, label, "img-badge", false, BADGE_CHIP_LINK_CLASS);
+      }
+    }
+    return <span className={BADGE_CHIP_CLASS}>{label}</span>;
+  }
+
   const fallback = (key: string): ReactNode => {
     const label = alt.trim() || src;
     if (!label) return null;
     // Disallowed or broken image: alt text links to the wrapping href when
-    // the image was linked, otherwise to the image itself.
+    // the image was linked, otherwise to the image itself. A linked image
+    // on a disallowed host (typically a badge) degrades to a chip instead.
     if (href) {
       const resolved = resolveHref(href);
-      if (resolved.kind !== "inert") return wrapWithLink(resolved, label, key);
+      if (resolved.kind !== "inert") {
+        return isAllowedImageSrc(src)
+          ? wrapWithLink(resolved, label, key)
+          : wrapWithLink(resolved, label, key, false, BADGE_CHIP_LINK_CLASS);
+      }
     }
     if (isSafeWebHref(src) && !src.startsWith("//")) {
       const isWeb = /^https?:/i.test(src);
@@ -643,6 +675,7 @@ interface RenderCtx {
   providedIdx: number;
   title?: string;
   renderedBlocks: number;
+  titleAnchorEmitted: boolean;
 }
 
 function headingIdFor(ctx: RenderCtx, rawText: string): string {
@@ -673,6 +706,15 @@ const HEADING_CLASSES: Record<number, string> = {
   4: "scroll-mt-24 font-display text-[15px] font-semibold leading-snug tracking-tight text-on-surface sm:text-base",
 };
 
+/** Space before a heading, on top of the article grid gap. The first
+ * visible heading sits at the article top and takes none. */
+const HEADING_MARGINS: Record<number, string> = {
+  1: "mt-3",
+  2: "mt-6 sm:mt-8",
+  3: "mt-5 sm:mt-6",
+  4: "mt-4",
+};
+
 function renderHeading(ctx: RenderCtx, depth: number, rawText: string, key: string): ReactNode {
   const level = Math.min(4, Math.max(1, depth));
   const id = headingIdFor(ctx, rawText);
@@ -686,12 +728,21 @@ function renderHeading(ctx: RenderCtx, depth: number, rawText: string, key: stri
     plain.toLowerCase() === ctx.title.toLowerCase()
   ) {
     ctx.renderedBlocks += 1;
-    return <span key={key} id={id} aria-hidden="true" className="scroll-mt-24" />;
+    ctx.titleAnchorEmitted = true;
+    // Zero-height anchor. The negative bottom margin cancels the article
+    // grid gap so the suppressed title leaves no stray space behind.
+    return <span key={key} id={id} aria-hidden="true" className="-mb-4 h-0 scroll-mt-24" />;
   }
+  const atArticleTop =
+    ctx.renderedBlocks === 0 || (ctx.renderedBlocks === 1 && ctx.titleAnchorEmitted);
   ctx.renderedBlocks += 1;
   const Tag = (`h${level}`) as "h1" | "h2" | "h3" | "h4";
   return (
-    <Tag key={key} id={id} className={HEADING_CLASSES[level]}>
+    <Tag
+      key={key}
+      id={id}
+      className={atArticleTop ? HEADING_CLASSES[level] : `${HEADING_MARGINS[level]} ${HEADING_CLASSES[level]}`}
+    >
       {renderInline(rawText, `${key}-h`)}
     </Tag>
   );
@@ -920,6 +971,91 @@ function parseStandaloneImage(text: string): ImageParts | null {
   };
 }
 
+/**
+ * A paragraph made only of images (at least three, every one with alt text,
+ * at least one on a disallowed host) is a badge row: shields.io badges and
+ * similar. Rendered as a wrapping row of chips instead of inline alt links.
+ */
+function parseBadgeRow(text: string): ImageParts[] | null {
+  const parts: ImageParts[] = [];
+  const spans: Array<[number, number]> = [];
+  let i = 0;
+  while (i < text.length) {
+    const slice = text.slice(i);
+    const linkedMd = /^\[!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\]\(([^)\s]+)\)/.exec(slice);
+    if (linkedMd) {
+      parts.push({
+        src: linkedMd[2],
+        alt: stripMarkdownInline(linkedMd[1]),
+        href: linkedMd[3],
+      });
+      spans.push([i, i + linkedMd[0].length]);
+      i += linkedMd[0].length;
+      continue;
+    }
+    const md = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/.exec(slice);
+    if (md) {
+      parts.push({ src: md[2], alt: stripMarkdownInline(md[1]) });
+      spans.push([i, i + md[0].length]);
+      i += md[0].length;
+      continue;
+    }
+    if (slice.startsWith("<")) {
+      const tag = scanTag(text, i);
+      if (tag && !tag.closing && tag.name === "img") {
+        const src = tag.attrs.get("src") ?? "";
+        if (src) {
+          parts.push({
+            src,
+            alt: tag.attrs.get("alt") ?? "",
+            width: positiveInt(tag.attrs.get("width")),
+            height: positiveInt(tag.attrs.get("height")),
+          });
+          spans.push([i, tag.end]);
+        }
+        i = tag.end;
+        continue;
+      }
+      if (tag && !tag.closing && tag.name === "a") {
+        let j = tag.end;
+        while (j < text.length && /\s/.test(text[j])) j += 1;
+        const imgTag = text[j] === "<" ? scanTag(text, j) : null;
+        if (imgTag && !imgTag.closing && imgTag.name === "img") {
+          let end = imgTag.end;
+          while (end < text.length && /\s/.test(text[end])) end += 1;
+          const close = /^<\/a\s*>/i.exec(text.slice(end));
+          const src = imgTag.attrs.get("src") ?? "";
+          if (close && src) {
+            parts.push({
+              src,
+              alt: imgTag.attrs.get("alt") ?? "",
+              width: positiveInt(imgTag.attrs.get("width")),
+              height: positiveInt(imgTag.attrs.get("height")),
+              href: tag.attrs.get("href"),
+            });
+            spans.push([i, end + close[0].length]);
+            i = end + close[0].length;
+            continue;
+          }
+        }
+      }
+    }
+    i += 1;
+  }
+  if (parts.length < 3) return null;
+  if (parts.some((p) => !p.alt.trim())) return null;
+  if (!parts.some((p) => !isAllowedImageSrc(decodeHtmlEntities(p.src).trim()))) return null;
+  let residual = "";
+  let last = 0;
+  for (const [start, end] of spans) {
+    residual += `${text.slice(last, start)} `;
+    last = end;
+  }
+  residual += text.slice(last);
+  if (stripMarkdownInline(residual).replace(/[^\p{L}\p{N}]+/gu, "")) return null;
+  return parts;
+}
+
 function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): ReactNode[] {
   const blocks: ReactNode[] = [];
   let i = 0;
@@ -948,9 +1084,9 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
       blocks.push(
         <pre
           key={nextKey("f")}
-          className="min-w-0 overflow-x-auto rounded-[16px] border border-outline-variant/50 bg-surface-container-highest p-4 font-mono text-[13px] leading-relaxed text-on-surface"
+          className="max-w-full min-w-0 overflow-x-auto rounded-[16px] border border-outline-variant/50 bg-surface-container-highest p-4 font-mono text-[13px] leading-relaxed text-on-surface [tab-size:2]"
         >
-          <code>{code.join("\n")}</code>
+          <code className="block">{code.join("\n")}</code>
         </pre>,
       );
       continue;
@@ -987,10 +1123,15 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
         <details
           key={key}
           {...(openAttr ? { open: true } : {})}
-          className="min-w-0 rounded-[16px] border border-outline-variant/50 bg-surface-container/60 px-4 py-1"
+          className="group min-w-0 rounded-[16px] border border-outline-variant/50 bg-surface-container/60 px-4 py-1"
         >
-          <summary className="flex min-h-[44px] cursor-pointer items-center rounded-sm font-semibold leading-relaxed text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-            {renderInline(summaryRaw.trim(), `${key}-s`)}
+          <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-3 rounded-sm font-semibold leading-relaxed text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 flex-1">{renderInline(summaryRaw.trim(), `${key}-s`)}</span>
+            <Symbol
+              name="expand_more"
+              size={20}
+              className="shrink-0 text-on-surface-variant transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+            />
           </summary>
           <div className="grid min-w-0 gap-3 pb-3 pt-1">{renderBlocks(bodyText.split("\n"), ctx, `${key}-b`)}</div>
         </details>,
@@ -1027,16 +1168,25 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
       ctx.renderedBlocks += 1;
       const key = nextKey("t");
       const cols = header.length;
+      const longTable = rows.length > 8;
       blocks.push(
         <div
           key={key}
-          className="min-w-0 overflow-x-auto rounded-[16px] border border-outline-variant/50 [scrollbar-width:thin]"
+          className={`min-w-0 overflow-x-auto rounded-[16px] border border-outline-variant/50 [scrollbar-width:thin] ${
+            longTable ? "max-h-[70dvh] overflow-y-auto" : ""
+          }`}
         >
           <table className="w-full border-collapse text-left text-[13px] leading-relaxed text-on-surface-variant [font-variant-numeric:tabular-nums] sm:text-sm">
             <thead>
-              <tr className="bg-surface-container-highest">
+              <tr className="border-b border-outline-variant/50 bg-surface-container-highest">
                 {header.map((cell, ci) => (
-                  <th key={ci} className="px-3.5 py-2.5 align-top font-semibold text-on-surface">
+                  <th
+                    key={ci}
+                    scope="col"
+                    className={`sticky top-0 z-10 bg-surface-container-highest px-3.5 py-2.5 align-top font-semibold text-on-surface ${
+                      ci > 0 ? "border-l border-outline-variant/30" : ""
+                    }`}
+                  >
                     {renderInline(cell, `${key}-h${ci}`)}
                   </th>
                 ))}
@@ -1046,7 +1196,10 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
               {rows.map((row, ri) => (
                 <tr key={ri} className="border-t border-outline-variant/30">
                   {Array.from({ length: cols }).map((_, ci) => (
-                    <td key={ci} className="px-3.5 py-2.5 align-top">
+                    <td
+                      key={ci}
+                      className={`px-3.5 py-2.5 align-top ${ci > 0 ? "border-l border-outline-variant/30" : ""}`}
+                    >
                       {row[ci] ? renderInline(row[ci], `${key}-r${ri}-${ci}`) : null}
                     </td>
                   ))}
@@ -1081,7 +1234,7 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
       blocks.push(
         <blockquote
           key={key}
-          className="min-w-0 rounded-r-[16px] border-l-[3px] border-primary bg-surface-container px-4 py-3 text-on-surface-variant"
+          className="min-w-0 rounded-r-[16px] border-l-[3px] border-primary/50 bg-surface-container-low px-4 py-3 text-on-surface-variant"
         >
           <div className="grid min-w-0 gap-3">{renderBlocks(inner, ctx, `${key}-q`)}</div>
         </blockquote>,
@@ -1130,6 +1283,20 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
       continue;
     }
 
+    const badges = parseBadgeRow(text);
+    if (badges) {
+      ctx.renderedBlocks += 1;
+      const key = nextKey("b");
+      blocks.push(
+        <div key={key} className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {badges.map((part, idx) => (
+            <DocImage key={`${key}-${idx}`} parts={part} badge />
+          ))}
+        </div>,
+      );
+      continue;
+    }
+
     if (!stripMarkdownInline(text) && !/<img\b/i.test(text)) continue;
 
     ctx.renderedBlocks += 1;
@@ -1159,6 +1326,7 @@ export function MarkdownArticle({ markdown, title, headings }: MarkdownArticlePr
     providedIdx: 0,
     title,
     renderedBlocks: 0,
+    titleAnchorEmitted: false,
   };
   const lines = markdown.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
   const blocks = renderBlocks(lines, ctx, "b");

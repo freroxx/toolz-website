@@ -28,6 +28,7 @@ import { isSafeWebHref } from "@/lib/newsStyle";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useSkin } from "@/components/theme/skin-context";
 import SkinIcon from "@/components/theme/SkinIcon";
+import { ENTRANCE_SPRING } from "@/lib/motion";
 
 interface SpecPayload {
   search_query: string;
@@ -292,18 +293,31 @@ const SpecDetailsDialog = ({
   const sections = Object.entries(device.specifications ?? {}).filter(
     ([, data]) => Object.keys(data ?? {}).length > 0
   );
+  const sourceUrl = device.source_url?.trim() ?? "";
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  const jumpTo = (i: number) =>
-    document.getElementById(`spec-sec-${i}`)?.scrollIntoView({
+  // Scroll only the dialog's own container (not the page behind it), landing
+  // below the sticky section nav (row 44px + py-3 = 68px, plus 8px breathing).
+  const jumpTo = (i: number) => {
+    const container = scrollRef.current;
+    const target = container?.querySelector<HTMLElement>(`#spec-sec-${i}`);
+    if (!container || !target) return;
+    const top =
+      target.getBoundingClientRect().top -
+      container.getBoundingClientRect().top +
+      container.scrollTop -
+      76;
+    container.scrollTo({
+      top: Math.max(top, 0),
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-      block: "start",
     });
+  };
 
   return (
     <DialogContent className={cn("flex max-h-[92dvh] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-[28px] border-0 bg-surface-container-low p-0 shadow-2xl sm:mx-auto sm:w-[94vw] sm:max-w-5xl", DIALOG_CHROME)}>
       <DialogTitle className="sr-only">{device.matched_device} specifications</DialogTitle>
 
-      <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div className="grid lg:grid-cols-[340px_minmax(0,1fr)]">
           {/* Summary */}
           <aside className="bg-surface-container p-6 lg:sticky lg:top-0 lg:self-start lg:border-r lg:border-outline-variant/40">
@@ -336,9 +350,9 @@ const SpecDetailsDialog = ({
                 {compareSelected ? <Check size={16} strokeWidth={2.5} /> : <Plus size={16} />}
                 {compareSelected ? "Added to compare" : "Add to compare"}
               </button>
-              {device.source_url && isSafeWebHref(device.source_url.trim()) && (
+              {sourceUrl && isSafeWebHref(sourceUrl) && (
                 <a
-                  href={device.source_url}
+                  href={sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={cn(BTN_OUTLINED, "h-12 px-6")}
@@ -377,7 +391,7 @@ const SpecDetailsDialog = ({
                 <section
                   key={section}
                   id={`spec-sec-${i}`}
-                  className="scroll-mt-16 rounded-[24px] bg-surface-container p-5"
+                  className="scroll-mt-[76px] rounded-[24px] bg-surface-container p-5"
                 >
                   <div className="flex items-center gap-3">
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container">
@@ -536,13 +550,18 @@ const CompareDialog = ({
   setDiffOnly,
   onRemove,
   onClear,
+  onCloseAutoFocus,
 }: {
   devices: SpecPayload[];
   diffOnly: boolean;
   setDiffOnly: (v: boolean) => void;
   onRemove: (device: SpecPayload) => void;
   onClear: () => void;
+  onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
 }) => {
+  // Stable landing spot when a remove button unmounts itself (3 -> 2 devices):
+  // without this, focus falls to <body> while the dialog is still open.
+  const diffToggleRef = useRef<HTMLButtonElement>(null);
   const groups = useMemo(() => buildCompareRows(devices), [devices]);
   const diffCount = useMemo(
     () => groups.reduce((n, g) => n + g.rows.filter((r) => r.differs).length, 0),
@@ -562,7 +581,7 @@ const CompareDialog = ({
   const minWidth = devices.length === 3 ? 700 : 520;
 
   return (
-    <DialogContent className={cn("flex max-h-[92dvh] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-[28px] border-0 bg-surface-container-low p-0 shadow-2xl sm:mx-auto sm:w-full sm:max-w-5xl", DIALOG_CHROME)}>
+    <DialogContent onCloseAutoFocus={onCloseAutoFocus} className={cn("flex max-h-[92dvh] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-[28px] border-0 bg-surface-container-low p-0 shadow-2xl sm:mx-auto sm:w-full sm:max-w-5xl", DIALOG_CHROME)}>
       <DialogTitle className="sr-only">Compare devices</DialogTitle>
 
       <div className="flex flex-wrap items-center gap-3 px-6 py-5 pr-16">
@@ -574,6 +593,7 @@ const CompareDialog = ({
         </div>
         <div className="ml-auto flex items-center gap-2">
           <button
+            ref={diffToggleRef}
             onClick={() => setDiffOnly(!diffOnly)}
             aria-pressed={diffOnly}
             className={cn(
@@ -595,7 +615,7 @@ const CompareDialog = ({
             </span>
             Differences only
           </button>
-          <button onClick={onClear} className={cn(BTN_TEXT, "h-11 px-4 hover:!bg-error/10 hover:!text-error")}>
+          <button onClick={onClear} className={cn(BTN_TEXT, "h-11 px-4 [@media(hover:hover)]:hover:bg-error/10 [@media(hover:hover)]:hover:text-error")}>
             <Trash2 size={14} />
             Clear
           </button>
@@ -616,7 +636,12 @@ const CompareDialog = ({
                 className="relative rounded-[20px] bg-surface-container p-3 text-center"
               >
                 <button
-                  onClick={() => onRemove(d)}
+                  onClick={() => {
+                    onRemove(d);
+                    // Dialog stays open only above 2 devices; at 2 the page
+                    // closes it and refocuses via onCloseAutoFocus instead.
+                    if (devices.length > 2) diffToggleRef.current?.focus();
+                  }}
                   aria-label={`Remove ${d.matched_device}`}
                   className={cn(
                     "absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant transition-[background-color,color,transform] duration-200 ease-out [@media(hover:hover)]:hover:bg-error/15 [@media(hover:hover)]:hover:text-error active:scale-95 motion-reduce:active:scale-100",
@@ -692,6 +717,11 @@ const SpecPage = () => {
   // Selected devices are stored as objects so they survive new searches.
   const [compareList, setCompareList] = useState<SpecPayload[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
+  // Set when the compare dialog closes because the tray dropped below 2 (or
+  // was cleared): Radix would otherwise restore focus to the tray Compare
+  // button, which is disabled at <2 or unmounting with the tray. The dialog's
+  // onCloseAutoFocus turns this into a search-input landing instead.
+  const compareFocusFallbackRef = useRef(false);
   const [diffOnly, setDiffOnly] = useState(false);
   const [details, setDetails] = useState<SpecPayload | null>(null);
   // Paged rendering: mounting 700+ cards at once is what caused the lag.
@@ -1005,7 +1035,7 @@ const SpecPage = () => {
             initial={{ y: 24, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 24, opacity: 0 }}
-            transition={{ type: "spring", damping: 31, stiffness: 380 }}
+            transition={ENTRANCE_SPRING}
             className="pointer-events-none fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] flex justify-center sm:inset-x-0 sm:bottom-6"
           >
             <div className="pointer-events-auto flex w-full items-center gap-3 rounded-full border border-outline-variant/50 bg-surface-container-highest p-2 pl-3 shadow-lg sm:w-auto">
@@ -1084,11 +1114,21 @@ const SpecPage = () => {
             setDiffOnly={setDiffOnly}
             onRemove={(device) => {
               toggleCompare(device);
-              if (compareList.length <= 2) setCompareOpen(false);
+              if (compareList.length <= 2) {
+                compareFocusFallbackRef.current = true;
+                setCompareOpen(false);
+              }
             }}
             onClear={() => {
+              compareFocusFallbackRef.current = true;
               setCompareList([]);
               setCompareOpen(false);
+            }}
+            onCloseAutoFocus={(event) => {
+              if (!compareFocusFallbackRef.current) return;
+              compareFocusFallbackRef.current = false;
+              event.preventDefault();
+              searchRef.current?.focus({ preventScroll: true });
             }}
           />
         ) : null}

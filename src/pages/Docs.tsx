@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
@@ -10,6 +10,7 @@ const FOCUS =
 
 export function Docs() {
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const allDocs = useMemo(() => listDocs(), []);
   const excerpts = useMemo(() => {
     const map = new Map<string, string>();
@@ -24,7 +25,7 @@ export function Docs() {
         ...group,
         docs: group.docs.filter((doc) => {
           if (!q) return true;
-          const haystack = `${doc.title} ${doc.slug} ${doc.source} ${excerpts.get(doc.slug) ?? ""}`.toLowerCase();
+          const haystack = `${doc.title} ${doc.slug} ${doc.source} ${group.label} ${group.group} ${excerpts.get(doc.slug) ?? ""}`.toLowerCase();
           return haystack.includes(q);
         }),
       }))
@@ -54,6 +55,7 @@ export function Docs() {
             <div className="flex h-12 items-center gap-2.5 rounded-full border border-outline-variant/60 bg-surface-container-high px-4 transition-shadow duration-200 focus-within:ring-2 focus-within:ring-primary">
               <Symbol name="search" size={20} className="shrink-0 text-on-surface-variant" />
               <input
+                ref={searchRef}
                 id="docs-search"
                 type="search"
                 value={query}
@@ -61,12 +63,26 @@ export function Docs() {
                 placeholder="Search docs"
                 enterKeyHint="search"
                 autoComplete="off"
-                className="w-full min-w-0 bg-transparent text-[16px] text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                className="min-w-0 flex-1 bg-transparent text-[16px] text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
               />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    setQuery("");
+                    searchRef.current?.focus();
+                  }}
+                  className={`-mr-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-on-surface-variant transition-colors duration-150 hover:bg-surface-container-highest hover:text-on-surface motion-reduce:transition-none ${FOCUS}`}
+                >
+                  <Symbol name="close" size={20} />
+                </button>
+              )}
             </div>
             {query.trim() && (
-              <p className="sr-only" aria-live="polite">
-                {matchCount} {matchCount === 1 ? "document" : "documents"} shown
+              <p className="mt-2 text-sm text-on-surface-variant" aria-live="polite">
+                {matchCount} of {allDocs.length}{" "}
+                {allDocs.length === 1 ? "document" : "documents"} shown
               </p>
             )}
           </div>
@@ -131,17 +147,29 @@ export function Docs() {
                       to={`/docs/${doc.slug}`}
                       className={`block px-5 py-5 no-underline transition-colors duration-150 hover:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-reduce:transition-none sm:px-6 sm:py-6`}
                     >
-                      <span className="block text-balance text-base font-semibold leading-snug text-on-surface">
-                        {doc.title}
-                      </span>
-                      {excerpts.get(doc.slug) && (
-                        <span className="mt-1.5 line-clamp-2 block text-pretty text-sm leading-relaxed text-on-surface-variant">
-                          {excerpts.get(doc.slug)}
+                      <span className="flex items-start gap-3">
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-balance text-base font-semibold leading-snug text-on-surface">
+                            {doc.title}
+                          </span>
+                          {excerpts.get(doc.slug) && (
+                            <span className="mt-1.5 line-clamp-2 block text-pretty text-sm leading-relaxed text-on-surface-variant">
+                              {excerpts.get(doc.slug)}
+                            </span>
+                          )}
+                          <code
+                            title={doc.source}
+                            className="mt-2.5 block truncate font-mono text-xs text-on-surface-variant"
+                          >
+                            {doc.source}
+                          </code>
                         </span>
-                      )}
-                      <code className="mt-2.5 block truncate font-mono text-xs text-on-surface-variant/80">
-                        {doc.source}
-                      </code>
+                        <Symbol
+                          name="chevron_right"
+                          size={20}
+                          className="mt-1 shrink-0 text-on-surface-variant/60"
+                        />
+                      </span>
                     </Link>
                   ))}
                 </div>

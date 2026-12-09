@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Loader2, Search } from 'lucide-react';
 import { m as motion } from 'framer-motion';
 import { ENTRANCE_SPRING } from '@/lib/motion';
@@ -21,6 +21,13 @@ function argbToCss(n: number | null | undefined): string {
 function argbToHex(n: number | null | undefined): string {
   if (n == null) return 'None';
   return `#${(n & 0xffffff).toString(16).toUpperCase().padStart(6, '0')}`;
+}
+
+function skinDateLabel(s: SkinItem): string {
+  const v = s.updatedAt || s.createdAt;
+  if (!v) return '';
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(t).toLocaleDateString() : '';
 }
 
 /** Mirrors skinFingerprint() in api/skins.ts: identical looks share a key. */
@@ -66,7 +73,10 @@ function Swatch({ color, label }: { color: string; label: string }) {
 /** Mini mark preview drawn from the shipped preset palette + skin overrides. */
 function SkinIconPreview({ skin }: { skin: SkinItem }) {
   const p = paletteFor(skin.iconPresetId);
-  const gid = `g-${skin.id.replace(/[^a-zA-Z0-9]/g, '')}`;
+  // useId, not the skin id: two ids that differ only in punctuation would
+  // sanitize to the same gradient id and paint with the first card palette.
+  const reactId = useId();
+  const gid = `g-${reactId.replace(/[^a-zA-Z0-9]/g, '')}`;
   const circle = String(skin.iconShape || '').toUpperCase() === 'CIRCLE';
   const bg = skin.iconBg != null ? argbToCss(skin.iconBg) : p.bodyStart;
   const disc = skin.iconFg != null ? argbToCss(skin.iconFg) : p.disc;
@@ -109,6 +119,10 @@ export default function AdminSkins() {
   const [tab, setTab] = useState<'all' | 'published' | 'draft' | 'archived'>('all');
   const [q, setQ] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  // Settled after the first list fetch of this session. The hook clears its
+  // own `loading` when the login POST returns, before the list fetch lands,
+  // which flashed the empty state right after unlocking.
+  const [listReady, setListReady] = useState(false);
 
   useEffect(() => {
     skins.restore().catch(() => {});
@@ -116,7 +130,13 @@ export default function AdminSkins() {
   }, []);
 
   useEffect(() => {
-    if (skins.authed) skins.refresh().catch((e) => setErr(e instanceof Error ? e.message : 'Load failed'));
+    if (skins.authed) {
+      skins.refresh()
+        .catch((e) => setErr(e instanceof Error ? e.message : 'Load failed'))
+        .finally(() => setListReady(true));
+    } else {
+      setListReady(false);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [skins.authed]);
 
@@ -132,9 +152,10 @@ export default function AdminSkins() {
   }, [skins.items]);
 
   const filtered = useMemo(() => {
+    const query = q.trim().toLowerCase();
     return skins.items.filter((s) => {
       if (tab !== 'all' && s.status !== tab) return false;
-      if (q && !`${s.name} ${s.author || ''} ${s.id}`.toLowerCase().includes(q.toLowerCase())) return false;
+      if (query && !`${s.name} ${s.author || ''} ${s.id}`.toLowerCase().includes(query)) return false;
       return true;
     });
   }, [skins.items, tab, q]);
@@ -196,11 +217,15 @@ export default function AdminSkins() {
             {t === 'draft' ? 'Drafts' : t}
           </Button>
         ))}
-        <div className="relative min-w-0 basis-full sm:w-72 sm:basis-auto sm:flex-none">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[hsl(var(--md-on-surface-variant))]" aria-hidden="true" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search skins" placeholder="Search name or author…" className="min-h-11 w-full min-w-0 rounded-xl pl-9 sm:min-h-10" />
+        {/* Search and its count share one row on phones: a basis-full search
+            used to strand the count on its own line underneath. */}
+        <div className="flex min-w-0 basis-full items-center gap-2 sm:basis-auto">
+          <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[hsl(var(--md-on-surface-variant))]" aria-hidden="true" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search skins" placeholder="Search name or author…" className="min-h-11 w-full min-w-0 rounded-xl pl-9 sm:min-h-10" />
+          </div>
+          <span className="shrink-0 text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]">{filtered.length}/{skins.items.length}</span>
         </div>
-        <span className="text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]">{filtered.length}/{skins.items.length}</span>
       </div>
 
       <div className="grid min-w-0 gap-3 md:grid-cols-2">
@@ -217,7 +242,7 @@ export default function AdminSkins() {
               <div className="min-w-0 flex-1">
                 <div className="line-clamp-2 break-words text-[15px] font-bold leading-snug" title={s.name}>{s.name}</div>
                 <div className="truncate text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]" title={`${s.author || 'community'} · ${s.iconPresetId}`}>
-                  by {s.author || 'community'} · {s.iconPresetId} · {new Date(s.updatedAt || s.createdAt || '').toLocaleDateString()}
+                  by {s.author || 'community'} · {s.iconPresetId}{skinDateLabel(s) ? ` · ${skinDateLabel(s)}` : ''}
                 </div>
               </div>
               <span className="flex shrink-0 flex-col items-end gap-1">
@@ -278,19 +303,20 @@ export default function AdminSkins() {
         ))}
       </div>
 
-      {skins.loading && skins.items.length === 0 && (
+      {(skins.loading || !listReady) && skins.items.length === 0 && (
         <p role="status" className="grid place-items-center gap-3 px-2 py-10 text-center text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">
           <Loader2 className="h-5 w-5 animate-spin text-[hsl(var(--md-primary))]" aria-hidden="true" />
           Loading skins. If nothing appears, choose Refresh above.
         </p>
       )}
 
-      {filtered.length === 0 && !skins.loading && (
+      {filtered.length === 0 && !skins.loading && listReady && (
         <div className="mt-6 rounded-2xl border border-dashed border-[hsl(var(--md-outline-variant)/0.7)] bg-[hsl(var(--md-surface-container-low))] p-6 text-center sm:mt-10 sm:p-10">
-          {q ? (
+          {q.trim() ? (
             <>
-              <p className="text-[15px] font-bold">No matches for “{q.slice(0, 60)}”</p>
-              <p className="mx-auto mt-1 max-w-md text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">No skin name or author matches that search in this view. Clear the search or pick another tab above.</p>
+              <p className="text-[15px] font-bold">No matches for “{q.trim().slice(0, 60)}”</p>
+              <p className="mx-auto mt-1 max-w-md text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">No skin name or author matches that search in this view. {tab === 'all' ? 'Clear the search to see every skin.' : 'Clear the search, or pick another tab above to see skins in other states.'}</p>
+              <Button variant="outline" size="sm" className="mt-3 min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => setQ('')}>Clear search</Button>
             </>
           ) : skins.items.length === 0 ? (
             <>
