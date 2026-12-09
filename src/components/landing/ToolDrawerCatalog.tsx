@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { allTools, categories, totalTools, type Tool } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
+import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
 import { DASH_MOTION } from "@/lib/motion";
 
 const CATEGORY_ICONS: Record<string, string> = {
@@ -53,13 +54,7 @@ export function ToolDrawerCatalog() {
       className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20"
     >
       {/* Header */}
-      <m.div
-        initial={{ opacity: 0, y: 16 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.2 }}
-        transition={DASH_MOTION.spatial}
-        className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between"
-      >
+      <ExpressiveReveal className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
         <div>
           <h2
             id="catalog-heading"
@@ -98,7 +93,7 @@ export function ToolDrawerCatalog() {
           <Symbol name={drawerOpen ? "expand_less" : "apps"} size={19} />
           <span>{drawerOpen ? "Hide full directory" : `Browse all ${totalTools} tools`}</span>
         </m.button>
-      </m.div>
+      </ExpressiveReveal>
 
       {/* Inviting 6-Category Showcase Grid */}
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -108,17 +103,14 @@ export function ToolDrawerCatalog() {
           const isSelectedInDrawer = drawerOpen && activeCategory === cat.id;
 
           return (
-            <m.button
-              key={cat.id}
-              type="button"
-              initial={{ opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.15 }}
-              transition={{ ...DASH_MOTION.spatial, delay: idx * 0.04 }}
-              whileHover={{ y: -3, scale: 1.01 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={() => openCategoryInDrawer(cat.id)}
-              className="group flex flex-col justify-between rounded-[28px] p-6 text-left transition-colors"
+            <ExpressiveReveal key={cat.id} delay={idx * 0.04}>
+              <m.button
+                type="button"
+                whileHover={{ y: -3, scale: 1.01 }}
+                whileTap={{ scale: 0.97 }}
+                transition={DASH_MOTION.fast}
+                onClick={() => openCategoryInDrawer(cat.id)}
+                className="group flex h-full w-full flex-col justify-between rounded-[28px] p-6 text-left transition-colors"
               style={{
                 background: isSelectedInDrawer
                   ? "hsl(var(--md-primary-container))"
@@ -178,7 +170,8 @@ export function ToolDrawerCatalog() {
                 <span>Inspect category</span>
                 <Symbol name="arrow_forward" size={16} />
               </div>
-            </m.button>
+              </m.button>
+            </ExpressiveReveal>
           );
         })}
       </div>

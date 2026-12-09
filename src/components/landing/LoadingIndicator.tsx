@@ -1,4 +1,4 @@
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 /**
@@ -12,7 +12,7 @@ const LoadingIndicator = ({ className }: { className?: string }) => (
     aria-label="Loading"
   >
     {[0, 1, 2].map((i) => (
-      <motion.span
+      <m.span
         key={i}
         className="block w-2.5 h-2.5 rounded-full bg-primary"
         animate={{ y: [0, -8, 0], opacity: [0.4, 1, 0.4] }}

@@ -166,16 +166,17 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
             </div>
 
             <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-on-surface sm:text-5xl lg:text-[3.6rem] lg:leading-[1.04]">
-              One calm, expressive home for{" "}
+              Your device,{" "}
               <span style={{ color: "hsl(var(--md-primary))" }}>
-                {appManifest.toolCount} Android tools
+                fully orchestrated
               </span>
               .
             </h1>
 
             <p className="mt-5 max-w-xl text-base leading-relaxed text-on-surface-variant sm:text-lg">
-              Timers, encrypted vaults, media converters, and hardware sensors, built natively with
-              Material 3 Expressive. Offline first, open source, and free of ads or trackers.
+              {appManifest.toolCount} precision Android tools in one Material 3 Expressive app.
+              Zero bloat, offline-first, SQLCipher encrypted, and open source under{" "}
+              {appManifest.app.license}.
             </p>
 
             {/* Tactile Expressive CTAs */}

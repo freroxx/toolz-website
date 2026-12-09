@@ -3,6 +3,7 @@ import { m } from "framer-motion";
 import { useSkin } from "@/components/theme/skin-context";
 import SkinIcon from "@/components/theme/SkinIcon";
 import { Symbol } from "@/components/ui/Symbol";
+import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
 import { SITE_DEFAULT_SKIN_ID } from "@/lib/skins";
 import { DASH_MOTION } from "@/lib/motion";
 
@@ -33,17 +34,14 @@ export function SkinStudioSection() {
       aria-labelledby="skin-studio-heading"
       className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20"
     >
-      <m.div
-        initial={{ opacity: 0, y: 18 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.15 }}
-        transition={DASH_MOTION.spatial}
-        className="relative overflow-hidden rounded-[36px] p-6 sm:p-10"
-        style={{
-          background: "hsl(var(--md-surface-container))",
-          border: "1px solid hsl(var(--md-outline-variant) / 0.45)",
-        }}
-      >
+      <ExpressiveReveal>
+        <div
+          className="relative overflow-hidden rounded-[36px] p-6 sm:p-10"
+          style={{
+            background: "hsl(var(--md-surface-container))",
+            border: "1px solid hsl(var(--md-outline-variant) / 0.45)",
+          }}
+        >
         {/* Subtle tonal glow behind the launcher icon */}
         <div
           aria-hidden="true"
@@ -248,7 +246,8 @@ export function SkinStudioSection() {
             })}
           </div>
         )}
-      </m.div>
+        </div>
+      </ExpressiveReveal>
     </section>
   );
 }

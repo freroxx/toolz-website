@@ -3,6 +3,7 @@ import { m } from "framer-motion";
 import { useLatestRelease } from "@/hooks/use-latest-release";
 import { formatApkSize } from "@/lib/release";
 import { Symbol } from "@/components/ui/Symbol";
+import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
 import { DASH_MOTION } from "@/lib/motion";
 
 interface DownloadSectionProps {
@@ -20,17 +21,14 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
       aria-labelledby="download-block-heading"
       className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16"
     >
-      <m.div
-        initial={{ opacity: 0, y: 18 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.2 }}
-        transition={DASH_MOTION.spatial}
-        className="relative flex flex-col justify-between gap-6 overflow-hidden rounded-[36px] p-7 sm:p-11 lg:flex-row lg:items-center"
-        style={{
-          background: "hsl(var(--md-primary-container))",
-          color: "hsl(var(--md-on-primary-container))",
-        }}
-      >
+      <ExpressiveReveal>
+        <div
+          className="relative flex flex-col justify-between gap-6 overflow-hidden rounded-[36px] p-7 sm:p-11 lg:flex-row lg:items-center"
+          style={{
+            background: "hsl(var(--md-primary-container))",
+            color: "hsl(var(--md-on-primary-container))",
+          }}
+        >
         <div className="relative z-10">
           <h2 id="download-block-heading" className="text-3xl font-extrabold tracking-tight sm:text-4xl">
             Install Toolz v{release.versionName}
@@ -90,7 +88,8 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
             </Link>
           </m.div>
         </div>
-      </m.div>
+        </div>
+      </ExpressiveReveal>
     </section>
   );
 }

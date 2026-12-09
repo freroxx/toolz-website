@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import HeroDashboardTour from "@/components/landing/HeroDashboardTour";
+import WhyToolzSection from "@/components/landing/WhyToolzSection";
 import ToolDrawerCatalog from "@/components/landing/ToolDrawerCatalog";
 import PrivacyLedgerSection from "@/components/landing/PrivacyLedgerSection";
 import IntegrationsSection from "@/components/landing/IntegrationsSection";
@@ -23,6 +24,7 @@ const Index = () => {
 
       <main id="main-content">
         <HeroDashboardTour onOpenDownload={() => setDownloadOpen(true)} />
+        <WhyToolzSection />
         <ToolDrawerCatalog />
         <PrivacyLedgerSection />
         <IntegrationsSection />

@@ -1,6 +1,7 @@
 import { m } from "framer-motion";
 import { appManifest } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
+import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
 import { DASH_MOTION } from "@/lib/motion";
 
 const INTEGRATION_ICONS: Record<string, string> = {
@@ -17,12 +18,7 @@ export function IntegrationsSection() {
       aria-labelledby="integrations-heading"
       className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16"
     >
-      <m.div
-        initial={{ opacity: 0, y: 16 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.2 }}
-        transition={DASH_MOTION.spatial}
-      >
+      <ExpressiveReveal>
         <h2
           id="integrations-heading"
           className="text-3xl font-extrabold tracking-tight text-on-surface"
@@ -32,18 +28,15 @@ export function IntegrationsSection() {
         <p className="mt-2 max-w-2xl text-base text-on-surface-variant">
           Optional connected tools inside Toolz, synced from the app manifest.
         </p>
-      </m.div>
+      </ExpressiveReveal>
 
       <div className="mt-7 grid gap-4 md:grid-cols-3">
         {appManifest.integrations.map((item, idx) => (
-          <m.div
-            key={item.id}
-            initial={{ opacity: 0, y: 18 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.15 }}
-            transition={{ ...DASH_MOTION.spatial, delay: idx * 0.05 }}
-            whileHover={{ y: -3 }}
-            className="flex flex-col justify-between rounded-[28px] p-6"
+          <ExpressiveReveal key={item.id} delay={idx * 0.05}>
+            <m.div
+              whileHover={{ y: -3 }}
+              transition={DASH_MOTION.fast}
+              className="flex h-full flex-col justify-between rounded-[28px] p-6"
             style={{
               background: "hsl(var(--md-surface-container))",
               border: "1px solid hsl(var(--md-outline-variant) / 0.35)",
@@ -81,7 +74,8 @@ export function IntegrationsSection() {
                 {item.summary}
               </p>
             </div>
-          </m.div>
+            </m.div>
+          </ExpressiveReveal>
         ))}
       </div>
     </section>

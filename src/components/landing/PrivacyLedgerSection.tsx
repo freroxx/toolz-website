@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
-import { m } from "framer-motion";
 import { Symbol } from "@/components/ui/Symbol";
-import { DASH_MOTION } from "@/lib/motion";
+import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
 
 const ON_DEVICE_FACTS = [
   {
@@ -45,17 +44,14 @@ export function PrivacyLedgerSection() {
       aria-labelledby="privacy-ledger-heading"
       className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20"
     >
-      <m.div
-        initial={{ opacity: 0, y: 18 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, amount: 0.15 }}
-        transition={DASH_MOTION.spatial}
-        className="rounded-[36px] p-6 sm:p-10"
-        style={{
-          background: "hsl(var(--md-surface-container-low))",
-          border: "1px solid hsl(var(--md-outline-variant) / 0.4)",
-        }}
-      >
+      <ExpressiveReveal>
+        <div
+          className="rounded-[36px] p-6 sm:p-10"
+          style={{
+            background: "hsl(var(--md-surface-container-low))",
+            border: "1px solid hsl(var(--md-outline-variant) / 0.4)",
+          }}
+        >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2
@@ -138,7 +134,8 @@ export function PrivacyLedgerSection() {
             </ul>
           </div>
         </div>
-      </m.div>
+        </div>
+      </ExpressiveReveal>
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Component, Suspense, lazy, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { LazyMotion, MotionConfig, domMax } from "framer-motion";
@@ -29,33 +29,95 @@ const RouteFallback = () => (
   </div>
 );
 
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: "" };
+  }
+
+  static getDerivedStateFromError(error: unknown) {
+    return {
+      hasError: true,
+      message: error instanceof Error ? error.message : "Unexpected rendering error",
+    };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          className="flex min-h-screen flex-col items-center justify-center px-6 text-center"
+          style={{
+            background: "hsl(var(--md-surface))",
+            color: "hsl(var(--md-on-surface))",
+          }}
+        >
+          <h1 className="text-2xl font-bold">Toolz hit an unexpected render error</h1>
+          <p className="mt-2 max-w-md text-sm opacity-80">{this.state.message}</p>
+          <div className="mt-6 flex gap-3">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="min-h-[44px] rounded-[16px] px-5 py-2.5 text-sm font-semibold"
+              style={{
+                background: "hsl(var(--md-primary))",
+                color: "hsl(var(--md-on-primary))",
+              }}
+            >
+              Reload page
+            </button>
+            <a
+              href="https://github.com/freroxx/toolz/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center rounded-[16px] px-5 py-2.5 text-sm font-semibold no-underline"
+              style={{
+                background: "hsl(var(--md-surface-container-high))",
+                color: "hsl(var(--md-on-surface))",
+              }}
+            >
+              GitHub Releases
+            </a>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <SkinProvider>
-      <LazyMotion features={domMax} strict>
-        <MotionConfig reducedMotion="user">
-          <BrowserRouter>
-            <RouteSeo />
-            <Suspense fallback={<RouteFallback />}>
-              <Routes>
-                <Route path="/" element={<Index />} />
-                <Route path="/downloads" element={<Downloads />} />
-                <Route path="/spec" element={<Spec />} />
-                <Route path="/news" element={<News />} />
-                <Route path="/security" element={<LegalDocPage kind="security" />} />
-                <Route path="/privacy" element={<LegalDocPage kind="privacy" />} />
-                <Route path="/admin/news" element={<AdminNews />} />
-                <Route path="/admin/skins" element={<AdminSkins />} />
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-            </Suspense>
-          </BrowserRouter>
-          <Analytics />
-          <SpeedInsights />
-        </MotionConfig>
-      </LazyMotion>
-    </SkinProvider>
-  </QueryClientProvider>
+  <AppErrorBoundary>
+    <QueryClientProvider client={queryClient}>
+      <SkinProvider>
+        <LazyMotion features={domMax}>
+          <MotionConfig reducedMotion="user">
+            <BrowserRouter>
+              <RouteSeo />
+              <Suspense fallback={<RouteFallback />}>
+                <Routes>
+                  <Route path="/" element={<Index />} />
+                  <Route path="/downloads" element={<Downloads />} />
+                  <Route path="/spec" element={<Spec />} />
+                  <Route path="/news" element={<News />} />
+                  <Route path="/security" element={<LegalDocPage kind="security" />} />
+                  <Route path="/privacy" element={<LegalDocPage kind="privacy" />} />
+                  <Route path="/admin/news" element={<AdminNews />} />
+                  <Route path="/admin/skins" element={<AdminSkins />} />
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </Suspense>
+            </BrowserRouter>
+            <Analytics />
+            <SpeedInsights />
+          </MotionConfig>
+        </LazyMotion>
+      </SkinProvider>
+    </QueryClientProvider>
+  </AppErrorBoundary>
 );
 
 export default App;
