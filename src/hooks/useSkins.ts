@@ -51,6 +51,7 @@ export function useSkins() {
   const [state, setState] = useState<FeedState>(() =>
     cache ?? { community: [], degraded: false, loading: true }
   );
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -64,7 +65,14 @@ export function useSkins() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadTick]);
+
+  const refresh = () => {
+    cache = null;
+    inFlight = null;
+    setState((prev) => ({ ...prev, loading: true, degraded: false }));
+    setReloadTick((t) => t + 1);
+  };
 
   const seen = new Set(builtInSkins.map((skin) => skin.id));
   const community = state.community.filter((skin) => !seen.has(skin.id));
@@ -75,5 +83,6 @@ export function useSkins() {
     included: builtInSkins.filter((skin) => skin.source === "included"),
     loading: state.loading,
     degraded: state.degraded,
+    refresh,
   };
 }

@@ -64,7 +64,8 @@ export function applyPublicCors(req: VercelRequest, res: VercelResponse): void {
  */
 export function guardAdminOrigin(req: VercelRequest, res: VercelResponse): boolean {
   const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
-  const host = typeof req.headers.host === 'string' ? req.headers.host : '';
+  const fwdHost = typeof req.headers['x-forwarded-host'] === 'string' ? req.headers['x-forwarded-host'] : '';
+  const host = fwdHost || (typeof req.headers.host === 'string' ? req.headers.host : '');
   const sameHostOrigin =
     origin &&
     (origin === `https://${host}` ||

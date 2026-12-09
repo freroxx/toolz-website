@@ -7,14 +7,13 @@ import { Symbol } from "@/components/ui/Symbol";
 const PRIORITIES = ["all", "feature", "fix", "info", "promo", "critical"] as const;
 
 const News = () => {
-  const { data, isLoading, isError, refetch } = usePublicNews();
+  const { items: rawItems, loading: isLoading, unavailable: isError, refresh: refetch } = usePublicNews();
   const [filter, setFilter] = useState<(typeof PRIORITIES)[number]>("all");
 
   const items = useMemo(() => {
-    const list = data?.items ?? [];
-    if (filter === "all") return list;
-    return list.filter((i) => i.priority === filter);
-  }, [data?.items, filter]);
+    if (filter === "all") return rawItems;
+    return rawItems.filter((i) => i.priority === filter);
+  }, [rawItems, filter]);
 
   return (
     <div className="min-h-screen w-full" style={{ background: "hsl(var(--md-surface))" }}>
@@ -48,7 +47,7 @@ const News = () => {
         <div
           role="tablist"
           aria-label="Filter news by type"
-          className="mt-6 flex gap-1.5 overflow-x-auto pb-2"
+          className="fade-edge-x mt-6 flex gap-1.5 overflow-x-auto pb-2"
         >
           {PRIORITIES.map((p) => {
             const active = filter === p;

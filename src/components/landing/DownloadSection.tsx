@@ -1,10 +1,12 @@
 import { Link } from "react-router-dom";
 import { m } from "framer-motion";
 import { useLatestRelease } from "@/hooks/use-latest-release";
+import { useGithubDownloads } from "@/hooks/use-github-downloads";
 import { formatApkSize } from "@/lib/release";
 import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
 import { DASH_MOTION } from "@/lib/motion";
+import DownloadCounter from "@/components/landing/DownloadCounter";
 
 interface DownloadSectionProps {
   onOpenDownload: () => void;
@@ -12,6 +14,7 @@ interface DownloadSectionProps {
 
 export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
   const release = useLatestRelease();
+  const { totalDownloads, isLoading: isDownloadsLoading } = useGithubDownloads();
   const primary =
     release.apks.find((a) => a.abi === release.detectedAbi) ?? release.apks[0];
   const size = primary ? formatApkSize(primary.sizeBytes) : "";
@@ -30,6 +33,18 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
           }}
         >
         <div className="relative z-10">
+          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-black/15 px-3 py-1 text-xs font-bold">
+            <Symbol name="download" size={14} filled />
+            <span>
+              {isDownloadsLoading ? (
+                "Live release"
+              ) : (
+                <>
+                  <DownloadCounter value={totalDownloads || 0} /> downloads
+                </>
+              )}
+            </span>
+          </div>
           <h2 id="download-block-heading" className="text-3xl font-extrabold tracking-tight sm:text-4xl">
             Install Toolz v{release.versionName}
           </h2>

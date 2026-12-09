@@ -3,8 +3,8 @@ import { usePublicNews } from "@/hooks/usePublicNews";
 import { Symbol } from "@/components/ui/Symbol";
 
 export function NewsTeaserSection() {
-  const { data, isLoading, isError, refetch } = usePublicNews();
-  const items = (data?.items ?? []).slice(0, 3);
+  const { items: rawItems, loading: isLoading, unavailable: isError, refresh: refetch } = usePublicNews();
+  const items = rawItems.slice(0, 3);
 
   return (
     <section

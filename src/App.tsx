@@ -102,6 +102,7 @@ const App = () => (
                   <Route path="/" element={<Index />} />
                   <Route path="/downloads" element={<Downloads />} />
                   <Route path="/spec" element={<Spec />} />
+                  <Route path="/specs" element={<Spec />} />
                   <Route path="/news" element={<News />} />
                   <Route path="/security" element={<LegalDocPage kind="security" />} />
                   <Route path="/privacy" element={<LegalDocPage kind="privacy" />} />

@@ -195,7 +195,7 @@ export function ToolDrawerCatalog() {
               <div
                 role="tablist"
                 aria-label="Filter tools by category"
-                className="flex gap-1.5 overflow-x-auto pb-1"
+                className="fade-edge-x flex gap-1.5 overflow-x-auto px-2 pb-1"
               >
                 <button
                   type="button"
@@ -277,7 +277,7 @@ export function ToolDrawerCatalog() {
 
             {/* Directory Grid + Detail */}
             <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-              <div className="grid max-h-[420px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+              <div className="fade-edge-y grid max-h-[420px] gap-2 overflow-y-auto py-2 pr-1 sm:grid-cols-2">
                 {filtered.length === 0 ? (
                   <div className="col-span-full rounded-[20px] p-8 text-center">
                     <Symbol name="search_off" size={30} className="text-on-surface-variant" />

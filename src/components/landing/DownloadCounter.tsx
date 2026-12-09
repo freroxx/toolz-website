@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { motion, useMotionValue, useTransform, animate } from "framer-motion";
+import { m, useMotionValue, useTransform, animate } from "framer-motion";
 
 /** Animated integer counter (locale-formatted). Shared by dialog, CTA, /downloads. */
 const DownloadCounter = ({ value, duration = 1.6 }: { value: number; duration?: number }) => {
@@ -15,7 +15,7 @@ const DownloadCounter = ({ value, duration = 1.6 }: { value: number; duration?: 
     return () => controls.stop();
   }, [value, count, duration]);
 
-  return <motion.span className="tabular-nums">{rounded}</motion.span>;
+  return <m.span className="tabular-nums">{rounded}</m.span>;
 };
 
 export default DownloadCounter;

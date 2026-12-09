@@ -309,7 +309,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
               <div
                 role="tablist"
                 aria-label="Interactive dashboard categories"
-                className="flex gap-1.5 overflow-x-auto pb-2"
+                className="fade-edge-x flex gap-1.5 overflow-x-auto px-2 pb-2"
               >
                 {categories.map((cat) => {
                   const active = cat.id === activeCatId;

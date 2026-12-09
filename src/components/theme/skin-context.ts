@@ -14,6 +14,7 @@ export interface SkinContextValue {
   loading: boolean;
   degraded: boolean;
   selectSkin: (id: string) => void;
+  refresh: () => void;
 }
 
 export const SkinContext = createContext<SkinContextValue | null>(null);

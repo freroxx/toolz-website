@@ -25,7 +25,7 @@ function systemPrefersDark(): boolean {
 }
 
 export const SkinProvider = ({ children }: { children: ReactNode }) => {
-  const { skins, included, community, loading, degraded } = useSkins();
+  const { skins, included, community, loading, degraded, refresh } = useSkins();
   const [activeId, setActiveIdState] = useState<string>(() => readStoredSkinId() ?? SITE_DEFAULT_SKIN_ID);
   const [modePreference, setModePreferenceState] = useState<ThemeModeChoice>(() => readStoredModePref());
   const [systemDark, setSystemDark] = useState<boolean>(systemPrefersDark);
@@ -95,8 +95,9 @@ export const SkinProvider = ({ children }: { children: ReactNode }) => {
       loading,
       degraded,
       selectSkin,
+      refresh,
     }),
-    [skins, included, community, activeSkin, modePreference, resolvedMode, setModePreference, toggleMode, loading, degraded, selectSkin]
+    [skins, included, community, activeSkin, modePreference, resolvedMode, setModePreference, toggleMode, loading, degraded, selectSkin, refresh]
   );
 
   return <SkinContext.Provider value={value}>{children}</SkinContext.Provider>;

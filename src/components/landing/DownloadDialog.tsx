@@ -1,5 +1,4 @@
-import { m as motion } from "framer-motion";
-import { AlertTriangle, Download, ExternalLink, X } from "lucide-react";
+import { m } from "framer-motion";
 import {
   Dialog,
   DialogContent,
@@ -9,6 +8,9 @@ import {
 import { useLatestRelease } from "@/hooks/use-latest-release";
 import { useGithubDownloads } from "@/hooks/use-github-downloads";
 import { formatApkSize } from "@/lib/release";
+import { appManifest } from "@/lib/tools-catalog";
+import { Symbol } from "@/components/ui/Symbol";
+import { DASH_MOTION } from "@/lib/motion";
 import DownloadCounter from "@/components/landing/DownloadCounter";
 import ChangelogView from "@/components/landing/ChangelogView";
 
@@ -18,9 +20,8 @@ interface DownloadDialogProps {
 }
 
 /**
- * Download sheet. One clear primary action (the build for this device), the
- * other ABIs as a quiet list, then release notes. Phone browsers get a bottom
- * sheet, larger screens a centred dialog. Radix handles focus, Escape, scroll lock.
+ * M3 Expressive download sheet: recommended ABI build, other ABI chips,
+ * live total download counter, and fading-edge scrollable release notes.
  */
 const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
   const release = useLatestRelease();
@@ -34,176 +35,201 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="inset-x-0 bottom-0 top-auto flex h-[92dvh] w-full max-w-xl translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-[28px] border-0 bg-transparent p-0 shadow-none focus:outline-none data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom sm:inset-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[86vh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] [&>button]:hidden">
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ type: "spring", stiffness: 320, damping: 34 }}
+      <DialogContent className="inset-x-0 bottom-0 top-auto flex h-[92dvh] w-full max-w-xl translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-[32px] border-0 bg-transparent p-0 shadow-none focus:outline-none data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom sm:inset-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[86vh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[32px] [&>button]:hidden">
+        <m.div
+          initial={{ opacity: 0, y: 20, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={DASH_MOTION.spatial}
           className="flex h-full w-full flex-col overflow-hidden"
           style={{
             background: "hsl(var(--md-surface-container-low))",
+            border: "1px solid hsl(var(--md-outline-variant) / 0.45)",
             borderRadius: "inherit",
           }}
         >
           {/* Header */}
-          <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-6">
+          <div
+            className="flex items-start justify-between gap-4 border-b px-6 pb-4 pt-6"
+            style={{ borderColor: "hsl(var(--md-outline-variant) / 0.35)" }}
+          >
             <div className="min-w-0">
               <DialogTitle asChild>
-                <h2 className="m3-headline-small font-bold text-on-surface">Download Toolz</h2>
+                <h2 className="text-2xl font-extrabold tracking-tight text-on-surface">
+                  Download Toolz
+                </h2>
               </DialogTitle>
-              <DialogDescription className="m3-body-medium mt-1 text-on-surface-variant">
-                Android 12+ · version {release.versionName} ·{" "}
-                {isDownloadsLoading ? (
-                  "…"
-                ) : (
-                  <>
-                    <DownloadCounter value={totalDownloads || 0} /> downloads
-                  </>
-                )}
+              <DialogDescription className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-medium text-on-surface-variant">
+                <span>Android 12+ (API {appManifest.app.minSdk})</span>
+                <span>·</span>
+                <span>v{release.versionName}</span>
+                <span>·</span>
+                <span
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-bold"
+                  style={{
+                    background: "hsl(var(--md-surface-container-high))",
+                    color: "hsl(var(--md-on-surface))",
+                  }}
+                >
+                  <Symbol name="download" size={14} filled />
+                  {isDownloadsLoading ? (
+                    <span>...</span>
+                  ) : (
+                    <span>
+                      <DownloadCounter value={totalDownloads || 0} /> downloads
+                    </span>
+                  )}
+                </span>
               </DialogDescription>
             </div>
-            <button
+            <m.button
               type="button"
+              whileTap={{ scale: 0.9 }}
+              transition={DASH_MOTION.fast}
               onClick={() => onOpenChange(false)}
-              aria-label="Close"
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container-high"
+              aria-label="Close download sheet"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] text-on-surface-variant transition-colors hover:bg-surface-container-high"
+              style={{ background: "hsl(var(--md-surface-container))" }}
             >
-              <X size={20} />
-            </button>
+              <Symbol name="close" size={20} />
+            </m.button>
           </div>
 
-          {/* Body */}
-          <div className="custom-scrollbar flex-1 overflow-y-auto px-6 pb-6 pt-4">
-            <div className="space-y-8">
+          {/* Scrollable Body with fading edges */}
+          <div className="fade-edge-y flex-1 overflow-y-auto px-6 py-5">
+            <div className="space-y-7">
               {/* Primary build */}
               {release.isLoading ? (
                 <div
-                  className="h-[148px] animate-pulse rounded-[24px]"
+                  className="h-[152px] animate-pulse rounded-[28px]"
                   style={{ background: "hsl(var(--md-surface-container-high))" }}
                 />
               ) : primary ? (
                 <div
-                  className="rounded-[24px] p-6"
+                  className="rounded-[28px] p-6"
                   style={{
                     background: "hsl(var(--md-primary-container))",
                     color: "hsl(var(--md-on-primary-container))",
                   }}
                 >
-                  <p className="m3-label-large font-semibold opacity-80">
-                    {isMatch ? "Recommended for this device" : "Latest build"}
-                  </p>
-                  <p className="m3-title-large mt-1 font-bold">{primary.label}</p>
-                  <p className="m3-body-medium mt-0.5 opacity-85">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-black/15 px-3 py-1 text-xs font-bold">
+                      {isMatch ? "Recommended for this device" : "Latest release build"}
+                    </span>
+                    <span className="text-xs font-semibold opacity-80">Signed APK</span>
+                  </div>
+
+                  <p className="mt-3 text-xl font-extrabold">{primary.label}</p>
+                  <p className="mt-1 text-sm opacity-85">
                     {release.abiHint(primary.abi)}
-                    {primarySize ? ` · ${primarySize}` : ""} · Signed APK
+                    {primarySize ? ` · ${primarySize}` : ""}
                   </p>
-                  <a
+
+                  <m.a
                     href={primary.downloadUrl}
-                    className="m3-btn-filled mt-5 w-full justify-center gap-2 py-3.5 font-semibold"
+                    whileHover={{ y: -1, scale: 1.01 }}
+                    whileTap={{ scale: 0.97 }}
+                    transition={DASH_MOTION.fast}
+                    className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[20px] px-5 py-3 text-sm font-bold no-underline shadow-md"
+                    style={{
+                      background: "hsl(var(--md-primary))",
+                      color: "hsl(var(--md-on-primary))",
+                    }}
                   >
-                    <Download size={18} />
-                    Download v{release.versionName}
-                  </a>
+                    <Symbol name="download" size={20} filled />
+                    <span>Download v{release.versionName}</span>
+                  </m.a>
                 </div>
               ) : (
                 <a
                   href={release.releasesPageUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-3 rounded-[20px] p-5"
+                  className="flex items-center gap-3 rounded-[22px] p-5 no-underline"
                   style={{
                     background: "hsl(var(--md-surface-container))",
                     color: "hsl(var(--md-on-surface-variant))",
                   }}
                 >
-                  <AlertTriangle size={18} className="shrink-0" />
-                  <span className="m3-body-medium">
-                    Couldn't load the latest files.{" "}
-                    <span
-                      className="font-semibold underline underline-offset-2"
-                      style={{ color: "hsl(var(--md-primary-ink))" }}
-                    >
-                      Open GitHub releases
+                  <Symbol name="warning" size={20} className="shrink-0" />
+                  <span className="text-sm">
+                    Could not load release files.{" "}
+                    <span className="font-bold underline" style={{ color: "hsl(var(--md-primary))" }}>
+                      Open GitHub Releases
                     </span>
                   </span>
                 </a>
               )}
 
-              {/* Other builds */}
+              {/* Other ABI builds */}
               {others.length > 0 && (
                 <section aria-labelledby="download-others-heading">
                   <h3
                     id="download-others-heading"
-                    className="m3-title-small mb-2 font-bold text-on-surface"
+                    className="text-sm font-bold text-on-surface"
                   >
-                    Other builds
+                    Other architectures
                   </h3>
-                  <p className="m3-body-small mb-3 text-on-surface-variant">
-                    Android rejects a build for the wrong architecture, so you can safely try the next one.
+                  <p className="mt-1 text-xs text-on-surface-variant">
+                    Android rejects mismatched ABIs safely, so you can try another build if needed.
                   </p>
-                  <ul
-                    className="overflow-hidden rounded-[20px]"
-                    style={{ background: "hsl(var(--md-surface-container))" }}
-                  >
-                    {others.map((apk, i) => {
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    {others.map((apk) => {
                       const size = formatApkSize(apk.sizeBytes);
                       return (
-                        <li
+                        <m.a
                           key={apk.abi}
+                          href={apk.downloadUrl}
+                          whileTap={{ scale: 0.97 }}
+                          transition={DASH_MOTION.fast}
+                          className="flex min-h-[52px] items-center justify-between gap-3 rounded-[18px] px-4 py-3 no-underline transition-colors hover:bg-surface-container-high"
                           style={{
-                            borderTop:
-                              i > 0 ? "1px solid hsl(var(--md-outline-variant) / 0.4)" : "none",
+                            background: "hsl(var(--md-surface-container))",
+                            color: "hsl(var(--md-on-surface))",
                           }}
                         >
-                          <a
-                            href={apk.downloadUrl}
-                            className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-surface-container-high"
-                          >
-                            <span className="min-w-0 flex-1">
-                              <span className="m3-title-small block truncate text-on-surface">
-                                {apk.label}
-                              </span>
-                              <span className="m3-body-small block truncate text-on-surface-variant">
-                                {release.abiHint(apk.abi)}
-                                {size ? ` · ${size}` : ""}
-                              </span>
-                            </span>
-                            <Download size={18} className="shrink-0 text-on-surface-variant" />
-                          </a>
-                        </li>
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-bold">{apk.label}</div>
+                            {size && (
+                              <div className="text-xs text-on-surface-variant">{size}</div>
+                            )}
+                          </div>
+                          <Symbol name="download" size={18} className="shrink-0 text-primary-ink" />
+                        </m.a>
                       );
                     })}
-                  </ul>
+                  </div>
                 </section>
               )}
 
-              {/* Changelog */}
-              {!release.isLoading && release.changelog && (
-                <section aria-labelledby="download-changelog-heading">
-                  <div className="mb-4 flex items-center justify-between gap-3">
-                    <h3
-                      id="download-changelog-heading"
-                      className="m3-title-small font-bold text-on-surface"
-                    >
-                      What's new
+              {/* Release notes */}
+              {release.releaseNotes && (
+                <section aria-labelledby="download-notes-heading">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 id="download-notes-heading" className="text-sm font-bold text-on-surface">
+                      What&apos;s new in v{release.versionName}
                     </h3>
                     <a
-                      href={release.htmlUrl}
+                      href={release.releasesPageUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="m3-label-large inline-flex items-center gap-1 font-semibold hover:underline"
-                      style={{ color: "hsl(var(--md-primary-ink))" }}
+                      className="inline-flex items-center gap-1 text-xs font-semibold no-underline"
+                      style={{ color: "hsl(var(--md-primary))" }}
                     >
-                      Release notes
-                      <ExternalLink size={12} />
+                      <span>GitHub</span>
+                      <Symbol name="open_in_new" size={14} />
                     </a>
                   </div>
-                  <ChangelogView raw={release.changelog} />
+                  <div
+                    className="mt-3 rounded-[22px] p-4 text-sm text-on-surface-variant"
+                    style={{ background: "hsl(var(--md-surface-container))" }}
+                  >
+                    <ChangelogView markdown={release.releaseNotes} />
+                  </div>
                 </section>
               )}
             </div>
           </div>
-        </motion.div>
+        </m.div>
       </DialogContent>
     </Dialog>
   );

@@ -1,13 +1,15 @@
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
-import { useGithubReleases } from "@/hooks/use-github-downloads";
+import { useGithubDownloads, useGithubReleases } from "@/hooks/use-github-downloads";
 import { abiFromAssetName, detectAbi, formatApkSize } from "@/lib/release";
 import { appManifest } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
+import DownloadCounter from "@/components/landing/DownloadCounter";
 import ChangelogView from "@/components/landing/ChangelogView";
 
 const Downloads = () => {
   const { data: releases, isLoading, isError, refetch } = useGithubReleases();
+  const { totalDownloads, isLoading: isDownloadsLoading } = useGithubDownloads();
   const detectedAbi = detectAbi();
   const safeReleases = Array.isArray(releases)
     ? releases.filter((r) => !r.draft)
@@ -20,13 +22,30 @@ const Downloads = () => {
       <main id="main-content" className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:py-16">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-on-surface sm:text-4xl">
+            <h1 className="text-3xl font-extrabold tracking-tight text-on-surface sm:text-4xl">
               Releases and APK builds
             </h1>
             <p className="mt-2 text-sm text-on-surface-variant sm:text-base">
               Android 12+ (API {appManifest.app.minSdk}). Recommended ABI for this device:{" "}
               <strong className="font-semibold text-on-surface">{detectedAbi}</strong>.
             </p>
+            <div className="mt-3 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-bold"
+              style={{
+                background: "hsl(var(--md-primary-container))",
+                color: "hsl(var(--md-on-primary-container))",
+              }}
+            >
+              <Symbol name="download" size={16} filled />
+              <span>
+                {isDownloadsLoading ? (
+                  "Counting total downloads..."
+                ) : (
+                  <>
+                    <DownloadCounter value={totalDownloads || 0} /> total downloads
+                  </>
+                )}
+              </span>
+            </div>
           </div>
           <a
             href="https://github.com/freroxx/toolz/releases"
