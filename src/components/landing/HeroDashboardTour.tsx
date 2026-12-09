@@ -4,7 +4,6 @@ import { Symbol } from "@/components/ui/Symbol";
 import { appManifest, categories, type Tool } from "@/lib/tools-catalog";
 import { DASH_MOTION } from "@/lib/motion";
 import { useSkin } from "@/components/theme/skin-context";
-import SkinIcon from "@/components/theme/SkinIcon";
 
 interface HeroDashboardTourProps {
   onOpenDownload: () => void;
@@ -102,7 +101,7 @@ const TOUR_PALETTES_DARK: TourPalette[] = [
 ];
 
 export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
-  const { activeSkin, resolvedMode } = useSkin();
+  const { resolvedMode } = useSkin();
   const palettes = resolvedMode === "DARK" ? TOUR_PALETTES_DARK : TOUR_PALETTES_LIGHT;
   const [paletteId, setPaletteId] = useState<string>("citrus-default");
   const [activeCatId, setActiveCatId] = useState<string>(categories[0]?.id ?? "smart-flow");
@@ -134,49 +133,23 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
       />
 
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-14">
-          {/* Left: Welcoming M3 Expressive Pitch */}
+        <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-14">
+          {/* Left: pitch. Version and license live in the subcopy and the
+              footer, not in a pill parked above the headline. */}
           <m.div
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             transition={DASH_MOTION.spatial}
+            className="min-w-0"
           >
-            {/* Friendly status pill */}
-            <div
-              className="inline-flex items-center gap-2.5 rounded-[32px] py-1.5 pl-2 pr-4 text-xs font-semibold"
-              style={{
-                background: "hsl(var(--md-surface-container-high))",
-                color: "hsl(var(--md-on-surface))",
-                border: "1px solid hsl(var(--md-outline-variant) / 0.45)",
-              }}
-            >
-              <SkinIcon skin={activeSkin} size={22} />
-              <span>
-                v{appManifest.app.versionName} for Android {appManifest.app.minSdk >= 31 ? "12+" : ""}
-              </span>
-              <span
-                className="rounded-full px-2 py-0.5 text-[11px] font-bold"
-                style={{
-                  background: "hsl(var(--md-primary-container))",
-                  color: "hsl(var(--md-on-primary-container))",
-                }}
-              >
-                {appManifest.app.license}
-              </span>
-            </div>
-
-            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-on-surface sm:text-5xl lg:text-[3.6rem] lg:leading-[1.04]">
-              Your device,{" "}
-              <span style={{ color: "hsl(var(--md-primary))" }}>
-                fully orchestrated
-              </span>
-              .
+            <h1 className="text-balance text-4xl font-extrabold tracking-tight text-on-surface sm:text-5xl lg:text-[3.6rem] lg:leading-[1.04]">
+              Your device, fully orchestrated.
             </h1>
 
             <p className="mt-5 max-w-xl text-base leading-relaxed text-on-surface-variant sm:text-lg">
               {appManifest.toolCount} precision Android tools in one Material 3 Expressive app.
-              Zero bloat, offline-first, SQLCipher encrypted, and open source under{" "}
-              {appManifest.app.license}.
+              Now v{appManifest.app.versionName}. Zero bloat, offline-first, SQLCipher encrypted,
+              and open source under {appManifest.app.license}.
             </p>
 
             {/* Tactile Expressive CTAs */}
@@ -211,7 +184,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                 }}
               >
                 <Symbol name="apps" size={19} />
-                <span>Explore {appManifest.toolCount} tools</span>
+                <span>Browse all {appManifest.toolCount} tools</span>
               </m.a>
             </div>
 
@@ -243,7 +216,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
             initial={{ opacity: 0, y: 24, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ ...DASH_MOTION.spatial, delay: 0.08 }}
-            className="relative"
+            className="relative w-full min-w-0"
           >
             {/* Outer Device Frame */}
             <div

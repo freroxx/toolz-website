@@ -400,7 +400,7 @@ const SpecCard = ({
 }) => (
   <article
     className={cn(
-      "relative flex flex-col rounded-[28px] transition-colors",
+      "relative flex flex-col rounded-[22px] transition-colors sm:rounded-[28px]",
       compareSelected
         ? "bg-primary-container text-on-primary-container"
         : "bg-surface-container text-on-surface hover:bg-surface-container-high"
@@ -409,22 +409,25 @@ const SpecCard = ({
     <button
       onClick={onOpen}
       aria-label={`Open ${device.matched_device} specifications`}
-      className={cn("flex flex-1 flex-col rounded-[28px] p-4 text-left", FOCUS)}
+      className={cn("flex flex-1 flex-col rounded-[22px] p-3 text-left sm:rounded-[28px] sm:p-4", FOCUS)}
     >
-      <DeviceImage device={device} className="aspect-[4/3] w-full" />
+      <DeviceImage device={device} className="aspect-[4/3] w-full p-2.5 sm:p-5" />
 
-      <div className="mt-4 px-1">
-        <p className={cn("text-[14px]", compareSelected ? "opacity-70" : "text-on-surface-variant")}>
+      <div className="mt-3 px-1 sm:mt-4">
+        <p className={cn("text-[12px] sm:text-[14px]", compareSelected ? "opacity-70" : "text-on-surface-variant")}>
           {getBrand(device.matched_device)}
         </p>
-        <h3 className="mt-0.5 line-clamp-2 font-display text-[18px] font-bold leading-snug">
+        <h3 className="mt-0.5 line-clamp-2 font-display text-[15px] font-bold leading-snug sm:text-[18px]">
           {device.matched_device}
         </h3>
+        <p className={cn("mt-1 truncate text-[12px] sm:hidden", compareSelected ? "opacity-70" : "text-on-surface-variant")}>
+          {getChipSummary(device)}
+        </p>
       </div>
 
       <dl
         className={cn(
-          "mt-3 w-full divide-y px-1",
+          "mt-3 hidden w-full divide-y px-1 sm:block",
           compareSelected ? "divide-on-primary-container/15" : "divide-outline-variant/30"
         )}
       >
@@ -451,7 +454,7 @@ const SpecCard = ({
             : "Add to compare"
       }
       className={cn(
-        "absolute right-6 top-6 flex h-10 w-10 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+        "absolute right-3.5 top-3.5 flex h-9 w-9 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:right-6 sm:top-6 sm:h-10 sm:w-10",
         FOCUS,
         compareSelected
           ? "bg-primary text-on-primary"
@@ -790,7 +793,7 @@ const SpecPage = () => {
 
         {/* Catalog */}
         <section id="catalog">
-          <div className="sticky top-0 z-30 -mx-4 border-b border-outline-variant/40 bg-surface px-4 pb-3 pt-3 sm:-mx-6 sm:px-6">
+          <div className="sticky top-[69px] z-30 -mx-4 border-b border-outline-variant/40 bg-surface px-4 pb-3 pt-3 sm:-mx-6 sm:px-6">
             <div className="relative">
               <Search
                 size={19}
@@ -872,17 +875,17 @@ const SpecPage = () => {
                 </button>
               </StateCard>
             ) : isLoading && !data ? (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div
                     key={i}
-                    className="h-[420px] animate-pulse rounded-[28px] bg-surface-container"
+                    className="h-[190px] animate-pulse rounded-[28px] bg-surface-container sm:h-[420px]"
                   />
                 ))}
               </div>
             ) : filteredDevices.length > 0 ? (
               <>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                   {visibleDevices.map((dev) => (
                     <SpecCard
                       key={dev.matched_device}

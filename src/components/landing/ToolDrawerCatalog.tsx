@@ -51,7 +51,7 @@ export function ToolDrawerCatalog() {
     <section
       id="catalog"
       aria-labelledby="catalog-heading"
-      className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20"
+      className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14 sm:px-6 lg:py-20"
     >
       {/* Header */}
       <ExpressiveReveal className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
@@ -277,7 +277,7 @@ export function ToolDrawerCatalog() {
 
             {/* Directory Grid + Detail */}
             <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-              <div className="fade-edge-y grid max-h-[420px] gap-2 overflow-y-auto py-2 pr-1 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 py-2 pr-1 sm:max-h-[420px] sm:grid-cols-2 sm:overflow-y-auto sm:[mask-image:linear-gradient(to_bottom,transparent_0,#000_16px,#000_calc(100%-16px),transparent_100%)] sm:[-webkit-mask-image:linear-gradient(to_bottom,transparent_0,#000_16px,#000_calc(100%-16px),transparent_100%)]">
                 {filtered.length === 0 ? (
                   <div className="col-span-full rounded-[20px] p-8 text-center">
                     <Symbol name="search_off" size={30} className="text-on-surface-variant" />

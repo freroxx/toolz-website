@@ -32,7 +32,7 @@ export function SkinStudioSection() {
     <section
       id="skins"
       aria-labelledby="skin-studio-heading"
-      className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20"
+      className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14 sm:px-6 lg:py-20"
     >
       <ExpressiveReveal>
         <div
@@ -206,7 +206,7 @@ export function SkinStudioSection() {
             No community skins published yet. Share one from Toolz on Android to see it here.
           </div>
         ) : (
-          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {visibleSkins.map((skin) => {
               const selected = skin.id === activeId;
               return (

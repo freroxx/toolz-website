@@ -14,7 +14,7 @@ export function NewsTeaserSection() {
     >
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 id="news-teaser-heading" className="text-2xl font-bold tracking-tight text-on-surface sm:text-3xl">
+          <h2 id="news-teaser-heading" className="scroll-mt-28 text-2xl font-bold tracking-tight text-on-surface sm:text-3xl">
             Latest news
           </h2>
           <p className="mt-1 text-sm text-on-surface-variant">

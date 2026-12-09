@@ -26,7 +26,7 @@ const Downloads = () => {
               Releases and APK builds
             </h1>
             <p className="mt-2 text-sm text-on-surface-variant sm:text-base">
-              Android 12+ (API {appManifest.app.minSdk}). Recommended ABI for this device:{" "}
+              Android 8.0+ (API {appManifest.app.minSdk}). Recommended ABI for this device:{" "}
               <strong className="font-semibold text-on-surface">{detectedAbi}</strong>.
             </p>
             <div

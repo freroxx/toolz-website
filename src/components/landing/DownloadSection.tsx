@@ -45,12 +45,12 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
               )}
             </span>
           </div>
-          <h2 id="download-block-heading" className="text-3xl font-extrabold tracking-tight sm:text-4xl">
+          <h2 id="download-block-heading" className="scroll-mt-28 text-3xl font-extrabold tracking-tight sm:text-4xl">
             Install Toolz v{release.versionName}
           </h2>
           <p className="mt-2.5 max-w-xl text-sm opacity-90 sm:text-base">
             {primary
-              ? `Recommended build for this device: ${primary.label}${size ? ` (${size})` : ""}. Signed release APK, Android 12+.`
+              ? `Recommended build for this device: ${primary.label}${size ? ` (${size})` : ""}. Signed release APK, Android 8.0+.`
               : "Signed release APKs for arm64-v8a, armeabi-v7a, x86_64, and x86."}
           </p>
         </div>

@@ -14,7 +14,7 @@ const ROUTES: Record<string, RouteMeta> = {
   "/downloads": {
     title: "Download Toolz for Android: releases and builds",
     description:
-      "Download the latest Toolz APK for Android 12+. Browse every release, architecture-specific builds, and release notes. Free, open source, no tracking.",
+      "Download the latest Toolz APK for Android 8.0+. Browse every release, architecture-specific builds, and release notes. Free, open source, no tracking.",
   },
   "/spec": {
     title: "Phone specs catalog: search and compare devices | Toolz",

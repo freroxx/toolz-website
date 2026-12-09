@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, m } from "framer-motion";
 import SkinIcon from "@/components/theme/SkinIcon";
 import { useSkin } from "@/components/theme/skin-context";
@@ -23,6 +23,7 @@ const NAV_ITEMS: NavItem[] = [
 
 export function ControlRailNav() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const { activeSkin, resolvedMode, toggleMode } = useSkin();
   const [mobileOpen, setMobileOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -46,6 +47,23 @@ export function ControlRailNav() {
   const isActive = (to: string) => {
     if (to.startsWith("/#")) return false;
     return pathname === to || pathname.startsWith(`${to}/`);
+  };
+
+  // Hash links to home sections: route first when needed, then scroll.
+  // Plain react-router navigation lands at the top and never finds the anchor.
+  const goToHash = (event: MouseEvent, to: string) => {
+    if (!to.startsWith("/#")) return;
+    event.preventDefault();
+    const id = to.slice(2);
+    setMobileOpen(false);
+    const scroll = () =>
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (pathname === "/") {
+      scroll();
+    } else {
+      navigate("/");
+      window.setTimeout(scroll, 400);
+    }
   };
 
   return (
@@ -95,6 +113,7 @@ export function ControlRailNav() {
                 <Link
                   key={item.to}
                   to={item.to}
+                  onClick={(e) => goToHash(e, item.to)}
                   className="relative flex min-h-[40px] items-center gap-1.5 rounded-[28px] px-3.5 py-1.5 text-sm font-medium no-underline transition-colors hover:text-on-surface"
                   style={{
                     color: active
@@ -178,7 +197,10 @@ export function ControlRailNav() {
                     <Link
                       key={item.to}
                       to={item.to}
-                      onClick={() => setMobileOpen(false)}
+                      onClick={(e) => {
+                        setMobileOpen(false);
+                        goToHash(e, item.to);
+                      }}
                       className="flex min-h-[44px] items-center gap-2.5 rounded-[16px] px-3.5 py-2 text-sm font-medium no-underline"
                       style={{
                         background: active

@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { usePublicNews } from "@/hooks/usePublicNews";
@@ -32,6 +33,20 @@ const PRIORITIES = ["all", "feature", "fix", "info", "promo", "critical"] as con
 const News = () => {
   const { items: rawItems, loading: isLoading, unavailable: isError, refresh: refetch } = usePublicNews();
   const [filter, setFilter] = useState<(typeof PRIORITIES)[number]>("all");
+  const { hash } = useLocation();
+  const scrolledToHash = useRef<string>("");
+
+  // Deep links from the home teaser (/news#<id>): scroll once the target
+  // article exists in the rendered feed.
+  useEffect(() => {
+    const id = hash.replace(/^#/, "");
+    if (!id || scrolledToHash.current === id) return;
+    const el = document.getElementById(id);
+    if (el) {
+      scrolledToHash.current = id;
+      el.scrollIntoView({ block: "start" });
+    }
+  }, [hash, rawItems]);
 
   const items = useMemo(() => {
     if (filter === "all") return rawItems;

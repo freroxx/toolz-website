@@ -59,7 +59,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                 </h2>
               </DialogTitle>
               <DialogDescription className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-medium text-on-surface-variant">
-                <span>Android 12+ (API {appManifest.app.minSdk})</span>
+                <span>Android 8.0+ (API {appManifest.app.minSdk})</span>
                 <span>·</span>
                 <span>v{release.versionName}</span>
                 <span>·</span>

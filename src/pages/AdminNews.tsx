@@ -304,7 +304,7 @@ export default function AdminNews() {
               }`}
             >
               <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ background: t.accent, opacity: active ? 1 : 0.55 }} />
-              <span className={`block text-2xl font-extrabold tabular-nums ${!active && t.id === 'critical' && value > 0 ? 'text-[hsl(var(--md-error))]' : ''}`}>
+              <span className={`block text-xl font-extrabold tabular-nums sm:text-2xl ${!active && t.id === 'critical' && value > 0 ? 'text-[hsl(var(--md-error))]' : ''}`}>
                 {value}
               </span>
               <span className={`mt-0.5 block text-xs ${active ? 'opacity-80' : 'text-[hsl(var(--md-on-surface-variant))]'}`}>{t.label}</span>
