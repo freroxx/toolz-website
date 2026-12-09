@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { AnimatePresence, m } from "framer-motion";
 import SkinIcon from "@/components/theme/SkinIcon";
 import { useSkin } from "@/components/theme/skin-context";
 import { Symbol } from "@/components/ui/Symbol";
+import { DASH_MOTION } from "@/lib/motion";
 
 interface NavItem {
   label: string;
@@ -42,7 +44,7 @@ export function ControlRailNav() {
   }, [mobileOpen]);
 
   const isActive = (to: string) => {
-    if (to.startsWith("/#")) return pathname === "/";
+    if (to.startsWith("/#")) return false;
     return pathname === to || pathname.startsWith(`${to}/`);
   };
 
@@ -62,54 +64,67 @@ export function ControlRailNav() {
       <header
         className="sticky top-0 z-40 border-b"
         style={{
-          background: "hsl(var(--md-surface) / 0.92)",
-          backdropFilter: "blur(12px)",
-          borderColor: "hsl(var(--md-outline-variant) / 0.55)",
+          background: "hsl(var(--md-surface) / 0.85)",
+          backdropFilter: "blur(18px)",
+          borderColor: "hsl(var(--md-outline-variant) / 0.35)",
         }}
       >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Link
             to="/"
-            className="flex min-h-[44px] items-center gap-3 rounded-[16px] px-1.5 py-1 text-on-surface no-underline"
+            className="group flex min-h-[44px] items-center gap-3 rounded-[16px] px-1.5 py-1 text-on-surface no-underline"
           >
-            <SkinIcon skin={activeSkin} size={34} />
-            <span className="text-lg font-semibold tracking-tight">Toolz</span>
+            <m.div whileHover={{ rotate: 12, scale: 1.06 }} transition={DASH_MOTION.fast}>
+              <SkinIcon skin={activeSkin} size={36} />
+            </m.div>
+            <span className="text-lg font-bold tracking-tight">Toolz</span>
           </Link>
 
           {/* Desktop Control Rail */}
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-1 rounded-[32px] p-1 md:flex"
+            className="hidden items-center gap-1 rounded-[32px] p-1.5 md:flex"
             style={{
               background: "hsl(var(--md-surface-container))",
-              border: "1px solid hsl(var(--md-outline-variant) / 0.5)",
+              border: "1px solid hsl(var(--md-outline-variant) / 0.45)",
             }}
           >
             {NAV_ITEMS.map((item) => {
-              const active = isActive(item.to) && !item.to.startsWith("/#");
+              const active = isActive(item.to);
               return (
                 <Link
                   key={item.to}
                   to={item.to}
-                  className="flex min-h-[40px] items-center gap-1.5 rounded-[28px] px-3.5 py-1.5 text-sm font-medium no-underline transition-colors"
+                  className="relative flex min-h-[40px] items-center gap-1.5 rounded-[28px] px-3.5 py-1.5 text-sm font-medium no-underline transition-colors hover:text-on-surface"
                   style={{
-                    background: active ? "hsl(var(--md-primary-container))" : "transparent",
                     color: active
                       ? "hsl(var(--md-on-primary-container))"
                       : "hsl(var(--md-on-surface-variant))",
                   }}
                 >
-                  <Symbol name={item.icon} size={18} filled={active} />
-                  <span>{item.label}</span>
+                  {active && (
+                    <m.span
+                      layoutId="nav-active-pill"
+                      transition={DASH_MOTION.fast}
+                      className="absolute inset-0 rounded-[28px]"
+                      style={{ background: "hsl(var(--md-primary-container))" }}
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-1.5">
+                    <Symbol name={item.icon} size={18} filled={active} />
+                    <span>{item.label}</span>
+                  </span>
                 </Link>
               );
             })}
           </nav>
 
           <div className="flex items-center gap-2">
-            <button
+            <m.button
               type="button"
               onClick={toggleMode}
+              whileTap={{ scale: 0.92 }}
+              transition={DASH_MOTION.fast}
               aria-label={resolvedMode === "DARK" ? "Switch to light mode" : "Switch to dark mode"}
               className="grid h-11 w-11 place-items-center rounded-[16px] transition-colors hover:bg-surface-container-high"
               style={{
@@ -118,12 +133,14 @@ export function ControlRailNav() {
               }}
             >
               <Symbol name={resolvedMode === "DARK" ? "light_mode" : "dark_mode"} size={20} />
-            </button>
+            </m.button>
 
-            <button
+            <m.button
               ref={triggerRef}
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
+              whileTap={{ scale: 0.92 }}
+              transition={DASH_MOTION.fast}
               aria-expanded={mobileOpen}
               aria-controls="mobile-control-drawer"
               aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
@@ -134,47 +151,53 @@ export function ControlRailNav() {
               }}
             >
               <Symbol name={mobileOpen ? "close" : "menu"} size={22} />
-            </button>
+            </m.button>
           </div>
         </div>
 
         {/* Mobile Drawer */}
-        {mobileOpen && (
-          <nav
-            id="mobile-control-drawer"
-            aria-label="Mobile navigation"
-            className="border-t px-4 py-3 md:hidden"
-            style={{
-              background: "hsl(var(--md-surface-container-low))",
-              borderColor: "hsl(var(--md-outline-variant) / 0.5)",
-            }}
-          >
-            <div className="grid grid-cols-2 gap-2">
-              {NAV_ITEMS.map((item) => {
-                const active = isActive(item.to) && !item.to.startsWith("/#");
-                return (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setMobileOpen(false)}
-                    className="flex min-h-[44px] items-center gap-2.5 rounded-[16px] px-3.5 py-2 text-sm font-medium no-underline"
-                    style={{
-                      background: active
-                        ? "hsl(var(--md-primary-container))"
-                        : "hsl(var(--md-surface-container))",
-                      color: active
-                        ? "hsl(var(--md-on-primary-container))"
-                        : "hsl(var(--md-on-surface))",
-                    }}
-                  >
-                    <Symbol name={item.icon} size={18} filled={active} />
-                    <span>{item.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </nav>
-        )}
+        <AnimatePresence>
+          {mobileOpen && (
+            <m.nav
+              id="mobile-control-drawer"
+              aria-label="Mobile navigation"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={DASH_MOTION.settled}
+              className="overflow-hidden border-t px-4 py-3 md:hidden"
+              style={{
+                background: "hsl(var(--md-surface-container-low))",
+                borderColor: "hsl(var(--md-outline-variant) / 0.4)",
+              }}
+            >
+              <div className="grid grid-cols-2 gap-2">
+                {NAV_ITEMS.map((item) => {
+                  const active = isActive(item.to);
+                  return (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setMobileOpen(false)}
+                      className="flex min-h-[44px] items-center gap-2.5 rounded-[16px] px-3.5 py-2 text-sm font-medium no-underline"
+                      style={{
+                        background: active
+                          ? "hsl(var(--md-primary-container))"
+                          : "hsl(var(--md-surface-container))",
+                        color: active
+                          ? "hsl(var(--md-on-primary-container))"
+                          : "hsl(var(--md-on-surface))",
+                      }}
+                    >
+                      <Symbol name={item.icon} size={18} filled={active} />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </m.nav>
+          )}
+        </AnimatePresence>
       </header>
     </>
   );

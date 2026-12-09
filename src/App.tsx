@@ -1,7 +1,7 @@
 import { Suspense, lazy } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { LazyMotion, domMax } from "framer-motion";
+import { LazyMotion, MotionConfig, domMax } from "framer-motion";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import LoadingIndicator from "./components/landing/LoadingIndicator";
@@ -33,24 +33,26 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <SkinProvider>
       <LazyMotion features={domMax} strict>
-        <BrowserRouter>
-          <RouteSeo />
-          <Suspense fallback={<RouteFallback />}>
-            <Routes>
-              <Route path="/" element={<Index />} />
-              <Route path="/downloads" element={<Downloads />} />
-              <Route path="/spec" element={<Spec />} />
-              <Route path="/news" element={<News />} />
-              <Route path="/security" element={<LegalDocPage kind="security" />} />
-              <Route path="/privacy" element={<LegalDocPage kind="privacy" />} />
-              <Route path="/admin/news" element={<AdminNews />} />
-              <Route path="/admin/skins" element={<AdminSkins />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </Suspense>
-        </BrowserRouter>
-        <Analytics />
-        <SpeedInsights />
+        <MotionConfig reducedMotion="user">
+          <BrowserRouter>
+            <RouteSeo />
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route path="/" element={<Index />} />
+                <Route path="/downloads" element={<Downloads />} />
+                <Route path="/spec" element={<Spec />} />
+                <Route path="/news" element={<News />} />
+                <Route path="/security" element={<LegalDocPage kind="security" />} />
+                <Route path="/privacy" element={<LegalDocPage kind="privacy" />} />
+                <Route path="/admin/news" element={<AdminNews />} />
+                <Route path="/admin/skins" element={<AdminSkins />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
+          <Analytics />
+          <SpeedInsights />
+        </MotionConfig>
       </LazyMotion>
     </SkinProvider>
   </QueryClientProvider>

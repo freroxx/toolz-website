@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { Symbol } from "@/components/ui/Symbol";
 import { appManifest, categories, type Tool } from "@/lib/tools-catalog";
 import { DASH_MOTION } from "@/lib/motion";
 import { useSkin } from "@/components/theme/skin-context";
+import SkinIcon from "@/components/theme/SkinIcon";
 
 interface HeroDashboardTourProps {
   onOpenDownload: () => void;
@@ -25,7 +26,7 @@ interface TourPalette {
 const TOUR_PALETTES_LIGHT: TourPalette[] = [
   {
     id: "citrus-default",
-    label: "Citrus Default",
+    label: "Citrus",
     surface: "#FCF9F6",
     surfaceHigh: "#F2ECE7",
     onSurface: "#1C1B1E",
@@ -37,7 +38,7 @@ const TOUR_PALETTES_LIGHT: TourPalette[] = [
   },
   {
     id: "grape-haze",
-    label: "Grape Haze",
+    label: "Grape",
     surface: "#FAF6FE",
     surfaceHigh: "#EFE7F8",
     onSurface: "#1C1526",
@@ -64,9 +65,9 @@ const TOUR_PALETTES_LIGHT: TourPalette[] = [
 const TOUR_PALETTES_DARK: TourPalette[] = [
   {
     id: "citrus-default",
-    label: "Citrus Default",
-    surface: "#100D0B",
-    surfaceHigh: "#241F1D",
+    label: "Citrus",
+    surface: "#120F0D",
+    surfaceHigh: "#25201D",
     onSurface: "#F4EFEA",
     onSurfaceMuted: "#C2B8B0",
     primary: "#FFB785",
@@ -76,9 +77,9 @@ const TOUR_PALETTES_DARK: TourPalette[] = [
   },
   {
     id: "grape-haze",
-    label: "Grape Haze",
-    surface: "#120922",
-    surfaceHigh: "#221638",
+    label: "Grape",
+    surface: "#130A23",
+    surfaceHigh: "#23173A",
     onSurface: "#F3EAFF",
     onSurfaceMuted: "#C5B4DB",
     primary: "#D5B9EE",
@@ -101,7 +102,7 @@ const TOUR_PALETTES_DARK: TourPalette[] = [
 ];
 
 export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
-  const { resolvedMode } = useSkin();
+  const { activeSkin, resolvedMode } = useSkin();
   const palettes = resolvedMode === "DARK" ? TOUR_PALETTES_DARK : TOUR_PALETTES_LIGHT;
   const [paletteId, setPaletteId] = useState<string>("citrus-default");
   const [activeCatId, setActiveCatId] = useState<string>(categories[0]?.id ?? "smart-flow");
@@ -121,244 +122,341 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
   };
 
   return (
-    <section className="mx-auto max-w-6xl px-4 pb-12 pt-10 sm:px-6 lg:pb-16 lg:pt-14">
-      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.08fr)] lg:gap-12">
-        {/* Left: Editorial Instrument Pitch */}
-        <div className="pt-2">
-          <h1 className="text-4xl font-bold tracking-tight text-on-surface sm:text-5xl lg:text-[3.4rem] lg:leading-[1.06]">
-            One home for {appManifest.toolCount} Android tools.
-          </h1>
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-on-surface-variant sm:text-lg">
-            Toolz brings timers, encrypted vaults, media converters, and hardware sensors into a
-            single offline-first Android app. Built with Material 3 Expressive, open source under{" "}
-            {appManifest.app.license}, with zero ads or trackers.
-          </p>
+    <section className="relative overflow-hidden pb-16 pt-8 sm:pt-12 lg:pb-24 lg:pt-16">
+      {/* Expressive atmospheric tonal backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 -top-24 h-[520px] opacity-60"
+        style={{
+          background:
+            "radial-gradient(60% 70% at 22% 18%, hsl(var(--md-primary) / 0.16), transparent 70%), radial-gradient(50% 60% at 82% 28%, hsl(var(--app-primary) / 0.15), transparent 70%)",
+        }}
+      />
 
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={onOpenDownload}
-              className="inline-flex min-h-[48px] items-center gap-2.5 rounded-[16px] px-6 py-3 text-sm font-semibold transition-transform active:scale-[0.97]"
-              style={{
-                background: "hsl(var(--md-primary))",
-                color: "hsl(var(--md-on-primary))",
-              }}
-            >
-              <Symbol name="download" size={20} />
-              <span>Download APK</span>
-            </button>
-
-            <a
-              href="#catalog"
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-[16px] px-5 py-3 text-sm font-semibold no-underline transition-colors"
+      <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-14">
+          {/* Left: Welcoming M3 Expressive Pitch */}
+          <m.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={DASH_MOTION.spatial}
+          >
+            {/* Friendly status pill */}
+            <div
+              className="inline-flex items-center gap-2.5 rounded-[32px] py-1.5 pl-2 pr-4 text-xs font-semibold"
               style={{
                 background: "hsl(var(--md-surface-container-high))",
                 color: "hsl(var(--md-on-surface))",
-                border: "1px solid hsl(var(--md-outline-variant) / 0.6)",
+                border: "1px solid hsl(var(--md-outline-variant) / 0.45)",
               }}
             >
-              <Symbol name="apps" size={18} />
-              <span>Browse {appManifest.toolCount} tools</span>
-            </a>
-          </div>
-
-          {/* Factual spec strip */}
-          <dl
-            className="mt-10 grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-6 sm:grid-cols-4"
-            style={{ borderColor: "hsl(var(--md-outline-variant) / 0.5)" }}
-          >
-            <div>
-              <dt className="text-xs font-medium text-on-surface-variant">Dashboard tools</dt>
-              <dd className="mt-1 text-lg font-semibold text-on-surface">{appManifest.toolCount}</dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium text-on-surface-variant">Minimum OS</dt>
-              <dd className="mt-1 text-lg font-semibold text-on-surface">
-                Android 12+ (API {appManifest.app.minSdk})
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium text-on-surface-variant">Current build</dt>
-              <dd className="mt-1 text-lg font-semibold text-on-surface">
-                v{appManifest.app.versionName}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs font-medium text-on-surface-variant">License</dt>
-              <dd className="mt-1 text-lg font-semibold text-on-surface">
+              <SkinIcon skin={activeSkin} size={22} />
+              <span>
+                v{appManifest.app.versionName} for Android {appManifest.app.minSdk >= 31 ? "12+" : ""}
+              </span>
+              <span
+                className="rounded-full px-2 py-0.5 text-[11px] font-bold"
+                style={{
+                  background: "hsl(var(--md-primary-container))",
+                  color: "hsl(var(--md-on-primary-container))",
+                }}
+              >
                 {appManifest.app.license}
-              </dd>
+              </span>
             </div>
-          </dl>
-        </div>
 
-        {/* Right: Live Interactive App Dashboard Tour */}
-        <div>
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={DASH_MOTION.spatial}
-            className="overflow-hidden rounded-[36px] p-4 sm:p-5"
-            style={{
-              background: palette.surface,
-              color: palette.onSurface,
-              border: `1px solid ${palette.border}`,
-              boxShadow: "0 18px 44px -20px rgba(0, 0, 0, 0.45)",
-            }}
-          >
-            {/* App Status Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-              <div className="flex items-center gap-2.5">
+            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-on-surface sm:text-5xl lg:text-[3.6rem] lg:leading-[1.04]">
+              One calm, expressive home for{" "}
+              <span style={{ color: "hsl(var(--md-primary))" }}>
+                {appManifest.toolCount} Android tools
+              </span>
+              .
+            </h1>
+
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-on-surface-variant sm:text-lg">
+              Timers, encrypted vaults, media converters, and hardware sensors, built natively with
+              Material 3 Expressive. Offline first, open source, and free of ads or trackers.
+            </p>
+
+            {/* Tactile Expressive CTAs */}
+            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+              <m.button
+                type="button"
+                onClick={onOpenDownload}
+                whileHover={{ y: -2, scale: 1.015 }}
+                whileTap={{ scale: 0.96 }}
+                transition={DASH_MOTION.fast}
+                className="inline-flex min-h-[52px] items-center gap-2.5 rounded-[24px] px-7 py-3.5 text-sm font-bold shadow-lg"
+                style={{
+                  background: "hsl(var(--md-primary))",
+                  color: "hsl(var(--md-on-primary))",
+                  boxShadow: "0 10px 28px -8px hsl(var(--md-primary) / 0.55)",
+                }}
+              >
+                <Symbol name="download" size={20} filled />
+                <span>Download APK</span>
+              </m.button>
+
+              <m.a
+                href="#catalog"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.97 }}
+                transition={DASH_MOTION.fast}
+                className="inline-flex min-h-[52px] items-center gap-2 rounded-[24px] px-6 py-3.5 text-sm font-semibold no-underline"
+                style={{
+                  background: "hsl(var(--md-surface-container-high))",
+                  color: "hsl(var(--md-on-surface))",
+                  border: "1px solid hsl(var(--md-outline-variant) / 0.55)",
+                }}
+              >
+                <Symbol name="apps" size={19} />
+                <span>Explore {appManifest.toolCount} tools</span>
+              </m.a>
+            </div>
+
+            {/* Clean Trust Chips */}
+            <div className="mt-9 flex flex-wrap items-center gap-2.5">
+              {[
+                { icon: "lock", text: "SQLCipher encrypted" },
+                { icon: "wifi_off", text: "Offline first" },
+                { icon: "palette", text: "Custom skins" },
+                { icon: "code", text: "100% open source" },
+              ].map((chip) => (
                 <span
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-[12px] text-sm font-bold"
-                  style={{ background: palette.primary, color: palette.onPrimary }}
+                  key={chip.text}
+                  className="inline-flex items-center gap-1.5 rounded-[16px] px-3 py-1.5 text-xs font-medium"
+                  style={{
+                    background: "hsl(var(--md-surface-container))",
+                    color: "hsl(var(--md-on-surface-variant))",
+                  }}
                 >
-                  T
+                  <Symbol name={chip.icon} size={15} className="text-primary-ink" />
+                  <span>{chip.text}</span>
                 </span>
-                <div>
-                  <div className="text-sm font-bold leading-tight">Toolz Dashboard</div>
-                  <div className="text-xs" style={{ color: palette.onSurfaceMuted }}>
-                    v{appManifest.app.versionName} · {categories.length} categories
-                  </div>
+              ))}
+            </div>
+          </m.div>
+
+          {/* Right: Live Interactive Android Device Showcase */}
+          <m.div
+            initial={{ opacity: 0, y: 24, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ ...DASH_MOTION.spatial, delay: 0.08 }}
+            className="relative"
+          >
+            {/* Outer Device Frame */}
+            <div
+              className="relative overflow-hidden rounded-[40px] p-4 shadow-2xl transition-colors duration-300 sm:p-5"
+              style={{
+                background: palette.surface,
+                color: palette.onSurface,
+                border: `2px solid ${palette.border}`,
+                boxShadow: "0 28px 64px -20px hsl(0 0% 0% / 0.45)",
+              }}
+            >
+              {/* Simulated Android Status Bar + Skin Switcher */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-bold"
+                    style={{
+                      background: palette.surfaceHigh,
+                      color: palette.onSurface,
+                    }}
+                  >
+                    <Symbol name="widgets" size={14} />
+                    <span>Toolz Dashboard</span>
+                  </span>
+                </div>
+
+                {/* Animated Skin Pill Switcher */}
+                <div
+                  role="group"
+                  aria-label="Preview app skin"
+                  className="flex items-center gap-1 rounded-full p-1"
+                  style={{ background: palette.surfaceHigh }}
+                >
+                  {palettes.map((p) => {
+                    const active = p.id === palette.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setPaletteId(p.id)}
+                        aria-pressed={active}
+                        className="relative min-h-[32px] rounded-full px-3 py-1 text-xs font-semibold transition-colors"
+                        style={{
+                          color: active ? palette.onPrimary : palette.onSurfaceMuted,
+                        }}
+                      >
+                        {active && (
+                          <m.span
+                            layoutId="hero-palette-pill"
+                            transition={DASH_MOTION.fast}
+                            className="absolute inset-0 rounded-full"
+                            style={{ background: palette.primary }}
+                          />
+                        )}
+                        <span className="relative z-10">{p.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Inline Skin Switcher */}
+              {/* Expressive Category Rail */}
               <div
-                role="group"
-                aria-label="Preview app skin"
-                className="flex items-center gap-1 rounded-[32px] p-1"
-                style={{ background: palette.surfaceHigh }}
+                role="tablist"
+                aria-label="Interactive dashboard categories"
+                className="flex gap-1.5 overflow-x-auto pb-2"
               >
-                {palettes.map((p) => {
-                  const active = p.id === palette.id;
+                {categories.map((cat) => {
+                  const active = cat.id === activeCatId;
                   return (
                     <button
-                      key={p.id}
+                      key={cat.id}
                       type="button"
-                      onClick={() => setPaletteId(p.id)}
-                      aria-pressed={active}
-                      className="min-h-[32px] rounded-[28px] px-2.5 py-1 text-xs font-medium transition-colors"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => handleSelectCategory(cat.id)}
+                      className="relative min-h-[38px] shrink-0 rounded-[20px] px-3.5 py-1.5 text-xs font-semibold transition-colors"
                       style={{
-                        background: active ? palette.primary : "transparent",
                         color: active ? palette.onPrimary : palette.onSurfaceMuted,
+                        background: active ? "transparent" : palette.surfaceHigh,
                       }}
                     >
-                      {p.label}
+                      {active && (
+                        <m.span
+                          layoutId="hero-cat-pill"
+                          transition={DASH_MOTION.fast}
+                          className="absolute inset-0 rounded-[20px]"
+                          style={{ background: palette.primary }}
+                        />
+                      )}
+                      <span className="relative z-10">{cat.name}</span>
                     </button>
                   );
                 })}
               </div>
-            </div>
 
-            {/* Category Rail */}
-            <div
-              role="tablist"
-              aria-label="App categories"
-              className="flex gap-1.5 overflow-x-auto pb-3"
-            >
-              {categories.map((cat) => {
-                const active = cat.id === activeCategory?.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => handleSelectCategory(cat.id)}
-                    className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-[32px] px-3 py-1.5 text-xs font-medium transition-colors"
-                    style={{
-                      background: active ? palette.primary : palette.surfaceHigh,
-                      color: active ? palette.onPrimary : palette.onSurface,
-                    }}
-                  >
-                    <Symbol name={cat.icon} size={16} filled={active} />
-                    <span>{cat.name}</span>
-                    <span className="opacity-75">({cat.tools.length})</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Tool Tiles */}
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {activeCategory?.tools.slice(0, 6).map((tool) => {
-                const active = selectedTool?.slug === tool.slug;
-                return (
-                  <button
-                    key={tool.slug}
-                    type="button"
-                    onClick={() => setSelectedTool(tool)}
-                    className="flex min-h-[76px] flex-col items-start justify-between rounded-[16px] p-3 text-left transition-transform active:scale-[0.97]"
-                    style={{
-                      background: palette.surfaceHigh,
-                      outline: active ? `2px solid ${palette.primary}` : "none",
-                      outlineOffset: "-2px",
-                    }}
-                  >
-                    <div className="flex w-full items-center justify-between gap-2">
-                      <span
-                        className="grid h-8 w-8 place-items-center rounded-[12px]"
+              {/* Tactile Tool Grid */}
+              <div
+                role="tabpanel"
+                aria-label={activeCategory?.name}
+                className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3"
+              >
+                <AnimatePresence mode="popLayout">
+                  {(activeCategory?.tools.slice(0, 6) ?? []).map((tool) => {
+                    const selected = selectedTool?.slug === tool.slug;
+                    return (
+                      <m.button
+                        key={tool.slug}
+                        layout
+                        initial={{ opacity: 0, scale: 0.92 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.92 }}
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.95 }}
+                        transition={DASH_MOTION.fast}
+                        type="button"
+                        onClick={() => setSelectedTool(tool)}
+                        className="flex min-h-[82px] flex-col items-start justify-between p-3.5 text-left transition-colors"
                         style={{
-                          background: `${tool.accent}22`,
-                          color: tool.accent,
+                          borderRadius: selected ? "24px" : "16px",
+                          background: selected ? palette.primary : palette.surfaceHigh,
+                          color: selected ? palette.onPrimary : palette.onSurface,
                         }}
                       >
-                        <Symbol name={tool.icon} size={18} filled={active} />
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span
+                            className="grid h-8 w-8 place-items-center rounded-[12px]"
+                            style={{
+                              background: selected
+                                ? `${palette.onPrimary}22`
+                                : `${tool.accent}24`,
+                              color: selected ? palette.onPrimary : tool.accent,
+                            }}
+                          >
+                            <Symbol name={tool.icon} size={18} filled={selected} />
+                          </span>
+                          {tool.beta && (
+                            <span
+                              className="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
+                              style={{
+                                background: selected
+                                  ? `${palette.onPrimary}24`
+                                  : `${palette.secondary}26`,
+                                color: selected ? palette.onPrimary : palette.secondary,
+                              }}
+                            >
+                              BETA
+                            </span>
+                          )}
+                        </div>
+                        <span className="mt-2 line-clamp-1 text-xs font-bold">{tool.name}</span>
+                      </m.button>
+                    );
+                  })}
+                </AnimatePresence>
+              </div>
+
+              {/* Selected Tool Live Spotlight Card */}
+              <AnimatePresence mode="wait">
+                {selectedTool && (
+                  <m.div
+                    key={selectedTool.slug}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={DASH_MOTION.fast}
+                    className="mt-3.5 flex items-start justify-between gap-3 rounded-[24px] p-4"
+                    style={{
+                      background: palette.surfaceHigh,
+                      border: `1px solid ${palette.border}`,
+                    }}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span
+                        className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-[14px]"
+                        style={{
+                          background: `${selectedTool.accent}22`,
+                          color: selectedTool.accent,
+                        }}
+                      >
+                        <Symbol name={selectedTool.icon} size={22} filled />
                       </span>
-                      {tool.beta && (
-                        <span
-                          className="rounded-[8px] px-1.5 py-0.5 text-[10px] font-semibold"
-                          style={{
-                            background: `${palette.secondary}26`,
-                            color: palette.secondary,
-                          }}
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold">{selectedTool.name}</span>
+                          <span
+                            className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                            style={{
+                              background: palette.surface,
+                              color: selectedTool.requiresNetwork
+                                ? palette.primary
+                                : palette.secondary,
+                            }}
+                          >
+                            {selectedTool.requiresNetwork ? "On-tap network" : "100% offline"}
+                          </span>
+                        </div>
+                        <p
+                          className="mt-1 text-xs leading-relaxed"
+                          style={{ color: palette.onSurfaceMuted }}
                         >
-                          Beta
-                        </span>
-                      )}
+                          {selectedTool.desc}
+                        </p>
+                      </div>
                     </div>
-                    <span className="mt-2 line-clamp-1 text-xs font-semibold">
-                      {tool.name}
-                    </span>
-                  </button>
-                );
-              })}
+                  </m.div>
+                )}
+              </AnimatePresence>
             </div>
 
-            {/* Active Tool Inspector Bar */}
-            {selectedTool && (
-              <div
-                className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[20px] px-3.5 py-2.5"
-                style={{
-                  background: palette.surfaceHigh,
-                  border: `1px solid ${palette.border}`,
-                }}
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold">{selectedTool.name}</div>
-                  <div className="truncate text-xs" style={{ color: palette.onSurfaceMuted }}>
-                    {selectedTool.desc}
-                  </div>
-                </div>
-                <span
-                  className="shrink-0 rounded-[32px] px-2.5 py-1 text-[11px] font-medium"
-                  style={{
-                    background: selectedTool.requiresNetwork
-                      ? `${palette.secondary}24`
-                      : `${palette.primary}22`,
-                    color: selectedTool.requiresNetwork ? palette.secondary : palette.primary,
-                  }}
-                >
-                  {selectedTool.requiresNetwork ? "Network on tap" : "Offline"}
-                </span>
-              </div>
-            )}
-          </motion.div>
-
-          <p className="mt-2.5 text-right text-xs text-on-surface-variant">
-            Interactive tour, not the app
-          </p>
+            <p className="mt-3 text-center text-xs text-on-surface-variant">
+              Live interactive preview. Tap any skin, category, or tool above.
+            </p>
+          </m.div>
         </div>
       </div>
     </section>
