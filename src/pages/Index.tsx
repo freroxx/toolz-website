@@ -2,7 +2,9 @@ import { useState } from "react";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import HeroDashboardTour from "@/components/landing/HeroDashboardTour";
 import ToolDrawerCatalog from "@/components/landing/ToolDrawerCatalog";
+import ScreenshotsSection from "@/components/landing/ScreenshotsSection";
 import PrivacyLedgerSection from "@/components/landing/PrivacyLedgerSection";
+import DetailsSection from "@/components/landing/DetailsSection";
 import SkinStudioSection from "@/components/landing/SkinStudioSection";
 import DownloadSection from "@/components/landing/DownloadSection";
 import NewsTeaserSection from "@/components/landing/NewsTeaserSection";
@@ -22,7 +24,9 @@ const Index = () => {
       <main id="main-content">
         <HeroDashboardTour onOpenDownload={() => setDownloadOpen(true)} />
         <ToolDrawerCatalog />
+        <ScreenshotsSection />
         <PrivacyLedgerSection />
+        <DetailsSection />
         <SkinStudioSection />
         <DownloadSection onOpenDownload={() => setDownloadOpen(true)} />
         <NewsTeaserSection />

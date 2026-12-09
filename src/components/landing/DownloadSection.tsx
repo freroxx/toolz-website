@@ -26,32 +26,25 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
     >
       <ExpressiveReveal>
         <div
-          className="relative flex flex-col justify-between gap-6 overflow-hidden rounded-[36px] p-7 sm:p-11 lg:flex-row lg:items-center"
+          className="relative flex flex-col justify-between gap-6 overflow-hidden rounded-[28px] p-7 sm:p-11 lg:flex-row lg:items-center"
           style={{
             background: "hsl(var(--md-primary-container))",
             color: "hsl(var(--md-on-primary-container))",
           }}
         >
         <div className="relative z-10">
-          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-black/15 px-3 py-1 text-xs font-bold">
-            <Symbol name="download" size={14} filled />
-            <span>
-              {isDownloadsLoading ? (
-                "Live release"
-              ) : (
-                <>
-                  <DownloadCounter value={totalDownloads || 0} /> downloads
-                </>
-              )}
-            </span>
-          </div>
           <h2 id="download-block-heading" className="scroll-mt-28 text-3xl font-extrabold tracking-tight sm:text-4xl">
             Install Toolz v{release.versionName}
           </h2>
           <p className="mt-2.5 max-w-xl text-sm opacity-90 sm:text-base">
             {primary
               ? `Recommended build for this device: ${primary.label}${size ? ` (${size})` : ""}. Signed release APK, Android 8.0+.`
-              : "Signed release APKs for arm64-v8a, armeabi-v7a, x86_64, and x86."}
+              : "Signed release APKs for arm64-v8a, armeabi-v7a, x86_64, and x86."}{" "}
+            {isDownloadsLoading ? null : (
+              <>
+                <DownloadCounter value={totalDownloads || 0} /> downloads and counting.
+              </>
+            )}
           </p>
         </div>
 

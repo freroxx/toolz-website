@@ -147,9 +147,9 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
             </h1>
 
             <p className="mt-5 max-w-xl text-base leading-relaxed text-on-surface-variant sm:text-lg">
-              {appManifest.toolCount} precision Android tools in one Material 3 Expressive app.
-              Now v{appManifest.app.versionName}. Zero bloat, offline-first, SQLCipher encrypted,
-              and open source under {appManifest.app.license}.
+              {appManifest.toolCount} precision tools in one Material 3 Expressive app. Now v
+              {appManifest.app.versionName}. Local-first with SQLCipher-encrypted vaults, no
+              accounts, no ads, no trackers. Open source under {appManifest.app.license}.
             </p>
 
             {/* Tactile Expressive CTAs */}
@@ -157,14 +157,12 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
               <m.button
                 type="button"
                 onClick={onOpenDownload}
-                whileHover={{ y: -2, scale: 1.015 }}
                 whileTap={{ scale: 0.96 }}
                 transition={DASH_MOTION.fast}
-                className="inline-flex min-h-[52px] items-center gap-2.5 rounded-[24px] px-7 py-3.5 text-sm font-bold shadow-lg"
+                className="inline-flex min-h-[52px] items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold"
                 style={{
                   background: "hsl(var(--md-primary))",
                   color: "hsl(var(--md-on-primary))",
-                  boxShadow: "0 10px 28px -8px hsl(var(--md-primary) / 0.55)",
                 }}
               >
                 <Symbol name="download" size={20} filled />
@@ -173,7 +171,6 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
 
               <m.a
                 href="#catalog"
-                whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.97 }}
                 transition={DASH_MOTION.fast}
                 className="inline-flex min-h-[52px] items-center gap-2 rounded-[24px] px-6 py-3.5 text-sm font-semibold no-underline"
@@ -188,27 +185,6 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
               </m.a>
             </div>
 
-            {/* Clean Trust Chips */}
-            <div className="mt-9 flex flex-wrap items-center gap-2.5">
-              {[
-                { icon: "lock", text: "SQLCipher encrypted" },
-                { icon: "wifi_off", text: "Offline first" },
-                { icon: "palette", text: "Custom skins" },
-                { icon: "code", text: "100% open source" },
-              ].map((chip) => (
-                <span
-                  key={chip.text}
-                  className="inline-flex items-center gap-1.5 rounded-[16px] px-3 py-1.5 text-xs font-medium"
-                  style={{
-                    background: "hsl(var(--md-surface-container))",
-                    color: "hsl(var(--md-on-surface-variant))",
-                  }}
-                >
-                  <Symbol name={chip.icon} size={15} className="text-primary-ink" />
-                  <span>{chip.text}</span>
-                </span>
-              ))}
-            </div>
           </m.div>
 
           {/* Right: Live Interactive Android Device Showcase */}
@@ -220,14 +196,30 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
           >
             {/* Outer Device Frame */}
             <div
-              className="relative overflow-hidden rounded-[40px] p-4 shadow-2xl transition-colors duration-300 sm:p-5"
+              className="relative overflow-hidden rounded-[32px] border p-4 transition-colors duration-300 sm:p-5"
               style={{
                 background: palette.surface,
                 color: palette.onSurface,
-                border: `2px solid ${palette.border}`,
-                boxShadow: "0 28px 64px -20px hsl(0 0% 0% / 0.45)",
+                borderColor: palette.border,
+                boxShadow: "0 18px 44px -18px hsl(0 0% 0% / 0.5)",
               }}
             >
+              {/* Android status bar */}
+              <div
+                aria-hidden="true"
+                className="flex items-center justify-between pb-3 text-[11px] font-semibold"
+                style={{ color: palette.onSurfaceMuted }}
+              >
+                <span className="tabular-nums">
+                  {new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                </span>
+                <span className="flex items-center gap-1">
+                  <Symbol name="signal_cellular_alt" size={14} />
+                  <Symbol name="wifi" size={14} />
+                  <Symbol name="battery_full" size={16} />
+                </span>
+              </div>
+
               {/* Simulated Android Status Bar + Skin Switcher */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
                 <div className="flex items-center gap-2">
@@ -411,7 +403,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                                 : palette.secondary,
                             }}
                           >
-                            {selectedTool.requiresNetwork ? "On-tap network" : "100% offline"}
+                            {selectedTool.requiresNetwork ? "Connects on tap" : "Offline"}
                           </span>
                         </div>
                         <p

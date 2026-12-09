@@ -7,6 +7,6 @@ describe("App smoke render", () => {
     render(<App />);
     const heading = await screen.findByRole("heading", { level: 1 });
     expect(heading.textContent).toContain("Your device,");
-    expect(screen.getByText(/51 precision Android tools/i)).toBeTruthy();
+    expect(screen.getByText(/51 precision tools/i)).toBeTruthy();
   });
 });

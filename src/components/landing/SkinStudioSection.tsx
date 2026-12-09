@@ -36,7 +36,7 @@ export function SkinStudioSection() {
     >
       <ExpressiveReveal>
         <div
-          className="relative overflow-hidden rounded-[36px] p-6 sm:p-10"
+          className="relative overflow-hidden rounded-[28px] p-6 sm:p-10"
           style={{
             background: "hsl(var(--md-surface-container))",
             border: "1px solid hsl(var(--md-outline-variant) / 0.45)",

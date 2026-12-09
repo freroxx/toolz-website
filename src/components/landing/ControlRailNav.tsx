@@ -82,8 +82,7 @@ export function ControlRailNav() {
       <header
         className="sticky top-0 z-40 border-b"
         style={{
-          background: "hsl(var(--md-surface) / 0.85)",
-          backdropFilter: "blur(18px)",
+          background: "hsl(var(--md-surface) / 0.97)",
           borderColor: "hsl(var(--md-outline-variant) / 0.35)",
         }}
       >

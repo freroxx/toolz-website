@@ -16,7 +16,7 @@ const ON_DEVICE_FACTS = [
   {
     title: "Whisper E2EE keys",
     detail:
-      "P-256 identity and X25519 ratchet keys are wrapped by AndroidKeyStore AES-256-GCM. Local message caches hold ciphertext only.",
+      "P-256 identity and X25519 ratchet keys are wrapped by AndroidKeyStore AES-256-GCM. Local caches hold ciphertext only. Custom E2EE, not independently audited; v3 ratchet messages have forward secrecy.",
   },
 ];
 
@@ -34,7 +34,7 @@ const ON_TAP_FACTS = [
   {
     title: "Updates & News feed",
     detail:
-      "Optional periodic release checks and toggleable Toolz News sync in Settings.",
+      "Toolz News syncs on a schedule (toggle it off in Settings). Update checks verify an Ed25519-signed manifest and fail closed.",
   },
 ];
 
@@ -42,11 +42,11 @@ export function PrivacyLedgerSection() {
   return (
     <section
       aria-labelledby="privacy-ledger-heading"
-      className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20"
+      className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16"
     >
       <ExpressiveReveal>
         <div
-          className="rounded-[36px] p-6 sm:p-10"
+          className="rounded-[28px] p-6 sm:p-10"
           style={{
             background: "hsl(var(--md-surface-container-low))",
             border: "1px solid hsl(var(--md-outline-variant) / 0.4)",
