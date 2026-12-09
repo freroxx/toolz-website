@@ -35,7 +35,7 @@ function CopyLinkMenuItem({ id }: { id: string }) {
           await navigator.clipboard.writeText(`${window.location.origin}/news#news-${id}`);
           setCopied(true);
         } catch {
-          // Clipboard unavailable (permissions) — no banner worth raising here.
+          // Clipboard unavailable (permissions): no banner worth raising here.
         }
         event.preventDefault();
       }}
@@ -53,8 +53,8 @@ function LoadingRows() {
   return (
     <div className="grid gap-3" aria-busy="true" aria-label="Loading announcements">
       {[0, 1, 2].map((i) => (
-        <Card key={i} className="rounded-2xl">
-          <CardContent className="flex flex-col gap-3 p-5 md:flex-row md:items-center">
+        <Card key={i} className="rounded-2xl border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-low))]">
+          <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-center">
             <div className="min-w-0 flex-1 space-y-2.5">
               <div className="flex flex-wrap gap-2">
                 <Skeleton className="h-5 w-20 rounded-full" />
@@ -104,12 +104,12 @@ export function NewsListTable({
 
   if (items.length === 0) {
     return (
-      <Card className="rounded-2xl">
-        <CardContent className="grid place-items-center gap-2 p-10 text-center">
-          <p className="font-bold">{emptyTitle}</p>
-          {emptyHint ? <p className="text-sm text-[hsl(var(--md-on-surface-variant))]">{emptyHint}</p> : null}
+      <Card className="rounded-2xl border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-low))]">
+        <CardContent className="grid place-items-center gap-2 p-6 text-center sm:p-10">
+          <p className="text-[15px] font-bold">{emptyTitle}</p>
+          {emptyHint ? <p className="max-w-md text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">{emptyHint}</p> : <p className="max-w-md text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">Nothing matches this view right now. Switch filter above, or create a new announcement to get started.</p>}
           {onCreate ? (
-            <Button className="mt-2 rounded-xl font-bold" onClick={onCreate}>
+            <Button className="mt-2 min-h-11 rounded-xl font-bold sm:min-h-10" onClick={onCreate}>
               + New announcement
             </Button>
           ) : null}
@@ -128,15 +128,18 @@ export function NewsListTable({
             key={n.id}
             className={`rounded-2xl border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-low))] transition-colors hover:border-[hsl(var(--md-outline-variant))] hover:bg-[hsl(var(--md-surface-container))] ${checked ? 'border-[hsl(var(--md-primary)/0.5)] bg-[hsl(var(--md-primary)/0.07)] ring-1 ring-inset ring-[hsl(var(--md-primary)/0.4)]' : ''}`}
           >
-            <CardContent className="flex flex-col gap-3 p-5 md:flex-row md:items-center">
+            <CardContent className="flex flex-col gap-3 p-3.5 sm:p-4 md:flex-row md:items-center">
               {onToggleSelect && (
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => onToggleSelect(n.id)}
-                  aria-label={`Select ${n.title}`}
-                  className="h-5 w-5 shrink-0 accent-[hsl(var(--md-primary))]"
-                />
+                <label className="flex min-h-11 items-center gap-2 self-start md:min-h-0 md:self-center">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => onToggleSelect(n.id)}
+                    aria-label={`Select ${n.title}`}
+                    className="h-5 w-5 shrink-0 accent-[hsl(var(--md-primary))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--md-surface-container-low))]"
+                  />
+                  <span className="text-xs font-semibold text-[hsl(var(--md-on-surface-variant))] md:sr-only">Select</span>
+                </label>
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -151,31 +154,31 @@ export function NewsListTable({
                     </Badge>
                   ) : null}
                   {verdict.live ? (
-                    <Badge className="rounded-full border-transparent bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]">LIVE on /news</Badge>
+                    <Badge className="rounded-full border-transparent bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]">Live on /news</Badge>
                   ) : (
                     <Badge variant="outline" className="rounded-full" title={verdict.reason}>
                       {verdict.reason.length > 40 ? `${verdict.reason.slice(0, 40)}…` : verdict.reason}
                     </Badge>
                   )}
                 </div>
-                <div className="mt-2 truncate text-base font-bold" title={n.title}>{n.title}</div>
-                <div className="text-xs text-[hsl(var(--md-on-surface-variant))]" title={`Updated ${n.updatedAt ? new Date(n.updatedAt).toLocaleString() : '—'} local · publish ${n.publishAt ? new Date(n.publishAt).toLocaleString() : 'now'} · expiry ${n.expiresAt ? new Date(n.expiresAt).toLocaleString() : 'never'}`}>
-                  {describeTargeting(n)} · {n.frequency}{n.frequency === 'interval' ? `/${n.intervalHours}h` : ''} · upd {n.updatedAt?.slice(0, 16).replace('T', ' ')}
+                <div className="mt-1.5 truncate text-[15px] font-bold leading-snug" title={n.title}>{n.title}</div>
+                <div className="mt-0.5 break-words text-xs tabular-nums leading-snug text-[hsl(var(--md-on-surface-variant))]" title={`Updated ${n.updatedAt ? new Date(n.updatedAt).toLocaleString() : 'unknown'} local · publish ${n.publishAt ? new Date(n.publishAt).toLocaleString() : 'now'} · expiry ${n.expiresAt ? new Date(n.expiresAt).toLocaleString() : 'never'}`}>
+                  {describeTargeting(n)} · {n.frequency}{n.frequency === 'interval' ? `/${n.intervalHours}h` : ''} · updated {n.updatedAt?.slice(0, 16).replace('T', ' ') || 'unknown'}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Button size="sm" variant="outline" className="rounded-xl" onClick={() => onEdit(n)}>Edit</Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button size="sm" variant="outline" className="min-h-11 rounded-xl sm:min-h-9" onClick={() => onEdit(n)}>Edit</Button>
                 {n.status !== 'published' ? (
-                  <Button size="sm" className="rounded-xl" onClick={() => onAction('publish', n.id)}>Publish</Button>
+                  <Button size="sm" className="min-h-11 rounded-xl sm:min-h-9" onClick={() => onAction('publish', n.id)}>Publish</Button>
                 ) : (
-                  <Button size="sm" variant="secondary" className="rounded-xl" onClick={() => onAction('unpublish', n.id)}>Unpublish</Button>
+                  <Button size="sm" variant="secondary" className="min-h-11 rounded-xl sm:min-h-9" onClick={() => onAction('unpublish', n.id)}>Unpublish</Button>
                 )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-8 w-8 rounded-full px-0"
+                      className="h-11 w-11 rounded-full px-0 sm:h-9 sm:w-9"
                       aria-label={`More actions for ${n.title}`}
                     >
                       <MoreVertical className="h-4 w-4" />

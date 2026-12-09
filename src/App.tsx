@@ -23,6 +23,7 @@ const RouteFallback = () => (
   <div
     className="min-h-screen flex items-center justify-center"
     style={{ background: "hsl(var(--md-surface))" }}
+    role="status"
     aria-label="Loading page"
   >
     <LoadingIndicator />
@@ -49,6 +50,7 @@ class AppErrorBoundary extends Component<
     if (this.state.hasError) {
       return (
         <div
+          role="alert"
           className="flex min-h-screen flex-col items-center justify-center px-6 text-center"
           style={{
             background: "hsl(var(--md-surface))",

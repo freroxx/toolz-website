@@ -6,15 +6,17 @@ import { usePublicNews } from "@/hooks/usePublicNews";
 import { Symbol } from "@/components/ui/Symbol";
 import { NewsBody } from "@/components/news/NewsBody";
 
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
+const PRESS =
+  "transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100";
+
 /** Cover image with reserved space; hides itself if the host is unreachable. */
 const NewsImage = ({ src, alt }: { src: string; alt: string }) => {
   const [failed, setFailed] = useState(false);
   if (failed) return null;
   return (
-    <div
-      className="overflow-hidden rounded-[20px]"
-      style={{ background: "hsl(var(--md-surface-container-high))", aspectRatio: "16 / 9" }}
-    >
+    <div className="aspect-video overflow-hidden rounded-[20px] border border-outline-variant/40 bg-surface-container-high">
       <img
         src={src}
         alt={alt}
@@ -53,28 +55,30 @@ const News = () => {
     return rawItems.filter((i) => i.priority === filter);
   }, [rawItems, filter]);
 
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of rawItems) map.set(item.priority, (map.get(item.priority) ?? 0) + 1);
+    return map;
+  }, [rawItems]);
+
   return (
-    <div className="min-h-screen w-full" style={{ background: "hsl(var(--md-surface))" }}>
+    <div className="min-h-screen w-full bg-surface font-sans text-on-surface">
       <ControlRailNav />
 
-      <main id="main-content" className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:py-16">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-on-surface sm:text-4xl">
+      <main id="main-content" className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:py-16">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-balance text-on-surface sm:text-4xl">
               News and changelog
             </h1>
-            <p className="mt-2 text-sm text-on-surface-variant sm:text-base">
+            <p className="mt-2.5 max-w-xl text-pretty text-sm leading-relaxed text-on-surface-variant sm:text-base">
               The same announcements feed synced into the Toolz Android app.
             </p>
           </div>
 
           <a
             href="/api/news-rss"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-[16px] px-4 py-2 text-sm font-medium no-underline"
-            style={{
-              background: "hsl(var(--md-surface-container))",
-              color: "hsl(var(--md-on-surface))",
-            }}
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-outline-variant/60 bg-surface-container px-5 py-2 text-sm font-medium text-on-surface no-underline hover:bg-surface-container-high ${FOCUS} ${PRESS}`}
           >
             <Symbol name="rss_feed" size={18} />
             <span>RSS feed</span>
@@ -85,10 +89,11 @@ const News = () => {
         <div
           role="tablist"
           aria-label="Filter news by type"
-          className="fade-edge-x mt-6 flex gap-1.5 overflow-x-auto pb-2"
+          className="fade-edge-x -mx-4 mt-6 flex gap-1.5 overflow-x-auto px-4 pb-2 pt-0.5 [scrollbar-width:none] sm:-mx-6 sm:px-6 [&::-webkit-scrollbar]:hidden"
         >
           {PRIORITIES.map((p) => {
             const active = filter === p;
+            const count = p === "all" ? rawItems.length : (counts.get(p) ?? 0);
             return (
               <button
                 key={p}
@@ -96,91 +101,114 @@ const News = () => {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFilter(p)}
-                className="min-h-[40px] shrink-0 rounded-[32px] px-4 py-1.5 text-sm font-medium capitalize"
-                style={{
-                  background: active
-                    ? "hsl(var(--md-primary-container))"
-                    : "hsl(var(--md-surface-container))",
-                  color: active
-                    ? "hsl(var(--md-on-primary-container))"
-                    : "hsl(var(--md-on-surface-variant))",
-                }}
+                className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium capitalize ${FOCUS} ${PRESS} ${
+                  active
+                    ? "bg-primary-container text-on-primary-container"
+                    : "bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
+                }`}
               >
                 {p}
+                {count > 0 && (
+                  <span className="text-xs tabular-nums opacity-60">{count}</span>
+                )}
               </button>
             );
           })}
         </div>
 
-        <div className="mt-6 space-y-4">
+        <div className="mt-5 sm:mt-6">
           {isLoading ? (
-            <div
-              className="rounded-[28px] p-8 text-sm text-on-surface-variant"
-              style={{ background: "hsl(var(--md-surface-container-low))" }}
-            >
-              Loading announcements from /api/news...
-            </div>
+            <>
+              <p className="sr-only">Loading announcements</p>
+              <div
+                className="divide-y divide-outline-variant/40 overflow-hidden rounded-[28px] border border-outline-variant/55 bg-surface-container-low"
+                aria-hidden="true"
+              >
+                {[0, 1, 2].map((n) => (
+                  <div key={n} className="space-y-3 p-6 sm:p-8">
+                    <div className="flex items-center justify-between">
+                      <div className="h-6 w-16 animate-pulse rounded-full bg-surface-container-high" />
+                      <div className="h-4 w-20 animate-pulse rounded-full bg-surface-container-high" />
+                    </div>
+                    <div className="h-6 w-2/3 animate-pulse rounded-full bg-surface-container-high" />
+                    <div className="space-y-2 pt-1">
+                      <div className="h-4 w-full animate-pulse rounded-full bg-surface-container-high" />
+                      <div className="h-4 w-5/6 animate-pulse rounded-full bg-surface-container-high" />
+                      <div className="h-4 w-3/5 animate-pulse rounded-full bg-surface-container-high" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           ) : isError ? (
-            <div
-              className="flex flex-wrap items-center justify-between gap-4 rounded-[28px] p-8"
-              style={{ background: "hsl(var(--md-surface-container-low))" }}
-            >
-              <div>
-                <h2 className="text-base font-semibold text-on-surface">
-                  Could not load news
-                </h2>
-                <p className="mt-1 text-sm text-on-surface-variant">
-                  The news endpoint returned an error. Retry in a moment.
-                </p>
+            <div className="flex flex-col gap-5 rounded-[28px] bg-surface-container-low px-6 py-8 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+              <div className="flex items-start gap-4">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-error-container text-on-error-container">
+                  <Symbol name="error" size={22} />
+                </span>
+                <div>
+                  <h2 className="font-display text-lg font-bold text-on-surface">
+                    Could not load news
+                  </h2>
+                  <p className="mt-1 max-w-md text-sm leading-relaxed text-on-surface-variant">
+                    The news endpoint returned an error. Retry in a moment.
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => refetch()}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-[16px] px-4 py-2 text-sm font-semibold"
-                style={{
-                  background: "hsl(var(--md-primary-container))",
-                  color: "hsl(var(--md-on-primary-container))",
-                }}
+                className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary sm:self-center ${FOCUS} ${PRESS}`}
               >
                 <Symbol name="refresh" size={18} />
                 <span>Retry</span>
               </button>
             </div>
           ) : items.length === 0 ? (
-            <div
-              className="rounded-[28px] p-8 text-sm text-on-surface-variant"
-              style={{ background: "hsl(var(--md-surface-container-low))" }}
-            >
-              {filter === "all"
-                ? "No announcements published yet."
-                : `No "${filter}" announcements found. Switch back to All to see everything.`}
+            <div className="rounded-[28px] bg-surface-container-low px-6 py-12 text-center sm:py-16">
+              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary-container text-on-secondary-container">
+                <Symbol name="rss_feed" size={22} />
+              </span>
+              <h2 className="mt-4 font-display text-lg font-bold text-on-surface">
+                {filter === "all" ? "No announcements yet" : `No ${filter} announcements`}
+              </h2>
+              <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-on-surface-variant">
+                {filter === "all"
+                  ? "Nothing has been published yet. Check back soon."
+                  : "Nothing matches this filter right now."}
+              </p>
+              {filter !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => setFilter("all")}
+                  className={`mt-5 inline-flex min-h-[44px] items-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary ${FOCUS} ${PRESS}`}
+                >
+                  Show all announcements
+                </button>
+              )}
             </div>
           ) : (
-            <div
-              className="divide-y overflow-hidden rounded-[28px]"
-              style={{
-                background: "hsl(var(--md-surface-container-low))",
-                border: "1px solid hsl(var(--md-outline-variant) / 0.55)",
-              }}
-            >
+            <div className="divide-y divide-outline-variant/40 overflow-hidden rounded-[24px] border border-outline-variant/55 bg-surface-container-low sm:rounded-[28px]">
               {items.map((item) => (
                 <article
                   key={item.id}
                   id={item.id}
-                  className="p-6 sm:p-8"
-                  style={{ borderColor: "hsl(var(--md-outline-variant) / 0.4)" }}
+                  className="scroll-mt-[84px] p-5 sm:p-8"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
-                      className="rounded-[8px] px-2.5 py-0.5 text-xs font-semibold capitalize"
-                      style={{
-                        background: "hsl(var(--md-surface-container-high))",
-                        color: "hsl(var(--md-on-surface-variant))",
-                      }}
+                      className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold capitalize ${
+                        item.priority === "critical"
+                          ? "bg-error-container text-on-error-container"
+                          : "bg-surface-container-high text-on-surface-variant"
+                      }`}
                     >
                       {item.priority}
                     </span>
-                    <time dateTime={item.createdAt} className="text-xs text-on-surface-variant">
+                    <time
+                      dateTime={item.createdAt}
+                      className="text-xs tabular-nums text-on-surface-variant"
+                    >
                       {new Date(item.createdAt).toLocaleDateString("en-US", {
                         year: "numeric",
                         month: "short",
@@ -189,7 +217,9 @@ const News = () => {
                     </time>
                   </div>
 
-                  <h2 className="mt-3 text-xl font-bold text-on-surface">{item.title}</h2>
+                  <h2 className="mt-3.5 text-balance font-display text-xl font-bold leading-snug text-on-surface">
+                    {item.title}
+                  </h2>
 
                   {item.imageUrl && (
                     <div className="mt-4">
@@ -197,7 +227,7 @@ const News = () => {
                     </div>
                   )}
 
-                  <div className="mt-3 text-sm leading-relaxed text-on-surface-variant sm:text-base">
+                  <div className="mt-3.5 min-w-0 text-sm leading-relaxed text-on-surface-variant sm:text-[15px]">
                     <NewsBody body={item.body} />
                   </div>
 
@@ -206,11 +236,7 @@ const News = () => {
                       href={item.actionUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-[14px] px-4 py-2 text-xs font-semibold no-underline"
-                      style={{
-                        background: "hsl(var(--md-primary-container))",
-                        color: "hsl(var(--md-on-primary-container))",
-                      }}
+                      className={`mt-5 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary no-underline hover:bg-primary/90 ${FOCUS} ${PRESS}`}
                     >
                       <span>{item.actionLabel || "Open link"}</span>
                       <Symbol name="open_in_new" size={16} />

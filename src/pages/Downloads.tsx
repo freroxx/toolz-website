@@ -1,11 +1,16 @@
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { useGithubDownloads, useGithubReleases } from "@/hooks/use-github-downloads";
-import { abiFromAssetName, detectAbi, formatApkSize } from "@/lib/release";
+import { abiFromAssetName, androidVersionLabel, detectAbi, formatApkSize } from "@/lib/release";
 import { appManifest } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
 import DownloadCounter from "@/components/landing/DownloadCounter";
 import ChangelogView from "@/components/landing/ChangelogView";
+
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
+const PRESS =
+  "transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100";
 
 const Downloads = () => {
   const { data: releases, isLoading, isError, refetch } = useGithubReleases();
@@ -16,36 +21,32 @@ const Downloads = () => {
     : [];
 
   return (
-    <div className="min-h-screen w-full" style={{ background: "hsl(var(--md-surface))" }}>
+    <div className="min-h-screen w-full bg-surface font-sans text-on-surface">
       <ControlRailNav />
 
-      <main id="main-content" className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:py-16">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-on-surface sm:text-4xl">
+      <main id="main-content" className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14 lg:py-16">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+          <div className="min-w-0">
+            <h1 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-balance sm:text-4xl">
               Releases and APK builds
             </h1>
-            <p className="mt-2 text-sm text-on-surface-variant sm:text-base">
-              Android 8.0+ (API {appManifest.app.minSdk}). Recommended ABI for this device:{" "}
+            <p className="mt-2.5 max-w-xl text-pretty text-sm leading-relaxed text-on-surface-variant sm:text-base">
+              {androidVersionLabel(appManifest.app.minSdk)} (API {appManifest.app.minSdk}). Recommended ABI for this device:{" "}
               <strong className="font-semibold text-on-surface">{detectedAbi}</strong>.
             </p>
-            <div
-              className="mt-5 inline-flex items-center gap-4 rounded-[28px] px-6 py-4"
-              style={{
-                background: "hsl(var(--md-primary-container))",
-                color: "hsl(var(--md-on-primary-container))",
-              }}
-            >
-              <Symbol name="download" size={34} filled />
-              <div>
-                <p className="text-4xl font-extrabold leading-none tracking-tight tabular-nums">
+            <div className="mt-6 inline-flex max-w-full items-center gap-4 rounded-[24px] border border-primary/20 bg-primary-container px-5 py-4 text-on-primary-container shadow-sm sm:rounded-[28px] sm:px-6">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-primary text-on-primary">
+                <Symbol name="download" size={20} filled />
+              </span>
+              <div className="min-w-0">
+                <p className="text-3xl font-extrabold leading-none tracking-tight tabular-nums sm:text-4xl">
                   {isDownloadsLoading ? (
-                    <span className="text-2xl font-bold opacity-70">Counting…</span>
+                    <span className="text-xl font-bold opacity-70 sm:text-2xl">Counting</span>
                   ) : (
                     <DownloadCounter value={totalDownloads || 0} duration={2} />
                   )}
                 </p>
-                <p className="mt-1.5 text-sm font-semibold opacity-80">
+                <p className="mt-1.5 text-sm font-medium opacity-80">
                   Total downloads, live from GitHub
                 </p>
               </div>
@@ -55,57 +56,74 @@ const Downloads = () => {
             href="https://github.com/freroxx/toolz/releases"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-[16px] px-4 py-2 text-sm font-medium no-underline"
-            style={{
-              background: "hsl(var(--md-surface-container))",
-              color: "hsl(var(--md-on-surface))",
-            }}
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full border border-outline-variant/60 bg-surface-container px-5 py-2 text-sm font-medium text-on-surface no-underline hover:bg-surface-container-high sm:self-auto ${FOCUS} ${PRESS}`}
           >
             <Symbol name="open_in_new" size={18} />
             <span>GitHub Releases</span>
           </a>
         </div>
 
-        <div className="mt-8 space-y-6">
+        <div className="mt-8 space-y-5 sm:mt-10 sm:space-y-6">
           {isLoading ? (
-            <div
-              className="rounded-[28px] p-8 text-sm text-on-surface-variant"
-              style={{ background: "hsl(var(--md-surface-container-low))" }}
-            >
-              Loading releases from /api/releases...
-            </div>
+            <>
+              <p className="sr-only">Loading releases</p>
+              <div className="space-y-5 sm:space-y-6" aria-hidden="true">
+                {[0, 1].map((n) => (
+                  <div
+                    key={n}
+                    className="rounded-[28px] border border-outline-variant/50 bg-surface-container-low p-6 sm:p-8"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="h-7 w-32 animate-pulse rounded-full bg-surface-container-high" />
+                      <div className="h-6 w-16 animate-pulse rounded-full bg-surface-container-high" />
+                    </div>
+                    <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
+                      <div className="h-16 animate-pulse rounded-[16px] bg-surface-container" />
+                      <div className="h-16 animate-pulse rounded-[16px] bg-surface-container" />
+                    </div>
+                    <div className="mt-6 space-y-2.5 border-t border-outline-variant/40 pt-5">
+                      <div className="h-4 w-3/4 animate-pulse rounded-full bg-surface-container-high" />
+                      <div className="h-4 w-1/2 animate-pulse rounded-full bg-surface-container-high" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           ) : isError ? (
-            <div
-              className="flex flex-wrap items-center justify-between gap-4 rounded-[28px] p-8"
-              style={{ background: "hsl(var(--md-surface-container-low))" }}
-            >
-              <div>
-                <h2 className="text-base font-semibold text-on-surface">
-                  Could not load GitHub releases
-                </h2>
-                <p className="mt-1 text-sm text-on-surface-variant">
-                  Retry the request or download directly from GitHub Releases.
-                </p>
+            <div className="flex flex-col gap-5 rounded-[28px] bg-surface-container-low px-6 py-8 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+              <div className="flex items-start gap-4">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-error-container text-on-error-container">
+                  <Symbol name="error" size={22} />
+                </span>
+                <div>
+                  <h2 className="font-display text-lg font-bold text-on-surface">
+                    Could not load GitHub releases
+                  </h2>
+                  <p className="mt-1 max-w-md text-sm leading-relaxed text-on-surface-variant">
+                    Retry the request, or download directly from GitHub Releases.
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => refetch()}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-[16px] px-4 py-2 text-sm font-semibold"
-                style={{
-                  background: "hsl(var(--md-primary-container))",
-                  color: "hsl(var(--md-on-primary-container))",
-                }}
+                className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary sm:self-center ${FOCUS} ${PRESS}`}
               >
                 <Symbol name="refresh" size={18} />
                 <span>Retry</span>
               </button>
             </div>
           ) : safeReleases.length === 0 ? (
-            <div
-              className="rounded-[28px] p-8 text-sm text-on-surface-variant"
-              style={{ background: "hsl(var(--md-surface-container-low))" }}
-            >
-              No releases published yet.
+            <div className="rounded-[28px] bg-surface-container-low px-6 py-12 text-center sm:py-16">
+              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary-container text-on-secondary-container">
+                <Symbol name="download" size={22} />
+              </span>
+              <h2 className="mt-4 font-display text-lg font-bold text-on-surface">
+                No releases published yet
+              </h2>
+              <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-on-surface-variant">
+                Check back soon. Builds for {androidVersionLabel(appManifest.app.minSdk)} will appear here once published.
+              </p>
             </div>
           ) : (
             safeReleases.map((rel, idx) => {
@@ -114,39 +132,25 @@ const Downloads = () => {
               return (
                 <article
                   key={rel.tag_name}
-                  className="rounded-[28px] p-6 sm:p-8"
-                  style={{
-                    background: "hsl(var(--md-surface-container-low))",
-                    border: "1px solid hsl(var(--md-outline-variant) / 0.55)",
-                  }}
+                  className="rounded-[28px] border border-outline-variant/55 bg-surface-container-low p-5 sm:p-8"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <h2 className="text-2xl font-bold text-on-surface">{rel.tag_name}</h2>
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+                      <h2 className="font-display text-2xl font-bold leading-tight text-on-surface">
+                        {rel.tag_name}
+                      </h2>
                       {idx === 0 && (
-                        <span
-                          className="rounded-[32px] px-3 py-1 text-xs font-semibold"
-                          style={{
-                            background: "hsl(var(--md-primary-container))",
-                            color: "hsl(var(--md-on-primary-container))",
-                          }}
-                        >
+                        <span className="inline-flex h-6 items-center rounded-full bg-primary-container px-2.5 text-xs font-semibold text-on-primary-container">
                           Latest
                         </span>
                       )}
                       {rel.prerelease && (
-                        <span
-                          className="rounded-[32px] px-3 py-1 text-xs font-semibold"
-                          style={{
-                            background: "hsl(var(--md-tertiary-container))",
-                            color: "hsl(var(--md-on-tertiary-container))",
-                          }}
-                        >
+                        <span className="inline-flex h-6 items-center rounded-full bg-tertiary-container px-2.5 text-xs font-semibold text-on-tertiary-container">
                           Pre-release
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-on-surface-variant">
+                    <div className="text-[13px] tabular-nums text-on-surface-variant">
                       {rel.published_at
                         ? new Date(rel.published_at).toLocaleDateString("en-US", {
                             year: "numeric",
@@ -168,26 +172,28 @@ const Downloads = () => {
                           <a
                             key={asset.name}
                             href={asset.browser_download_url}
-                            className="flex min-h-[56px] items-center justify-between gap-3 rounded-[16px] px-4 py-3 no-underline transition-colors hover:bg-surface-container-high"
-                            style={{
-                              background: recommended
-                                ? "hsl(var(--md-primary-container) / 0.45)"
-                                : "hsl(var(--md-surface-container))",
-                              border: recommended
-                                ? "1px solid hsl(var(--md-primary) / 0.5)"
-                                : "1px solid hsl(var(--md-outline-variant) / 0.4)",
-                            }}
+                            aria-label={
+                              recommended
+                                ? `Download ${abi ?? asset.name}, recommended for this device, ${size}`
+                                : `Download ${abi ?? asset.name}, ${size}`
+                            }
+                            className={`flex min-h-[56px] items-center justify-between gap-3 rounded-[16px] px-4 py-3 no-underline ${PRESS} ${FOCUS} ${
+                              recommended
+                                ? "border border-primary/50 bg-primary-container/35 hover:bg-primary-container/50"
+                                : "border border-outline-variant/40 bg-surface-container hover:bg-surface-container-high"
+                            }`}
                           >
                             <div className="min-w-0">
-                              <div className="flex items-center gap-2 text-sm font-semibold text-on-surface">
+                              <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-on-surface">
                                 <span className="truncate">{abi ?? asset.name}</span>
                                 {recommended && (
-                                  <span className="text-xs font-medium text-primary-ink">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold leading-none text-on-primary">
+                                    <Symbol name="check" size={12} />
                                     Recommended
                                   </span>
                                 )}
                               </div>
-                              <div className="text-xs text-on-surface-variant">
+                              <div className="mt-0.5 text-xs tabular-nums text-on-surface-variant">
                                 {size}
                                 {asset.download_count > 0
                                   ? ` · ${asset.download_count.toLocaleString()} downloads`
@@ -202,11 +208,8 @@ const Downloads = () => {
                   )}
 
                   {rel.body && (
-                    <div
-                      className="mt-5 border-t pt-5"
-                      style={{ borderColor: "hsl(var(--md-outline-variant) / 0.4)" }}
-                    >
-                      <ChangelogView body={rel.body} />
+                    <div className="mt-6 border-t border-outline-variant/40 pt-6">
+                      <ChangelogView raw={rel.body} />
                     </div>
                   )}
                 </article>

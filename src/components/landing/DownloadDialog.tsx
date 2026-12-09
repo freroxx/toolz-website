@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/dialog";
 import { useLatestRelease } from "@/hooks/use-latest-release";
 import { useGithubDownloads } from "@/hooks/use-github-downloads";
-import { formatApkSize } from "@/lib/release";
+import { androidVersionLabel, formatApkSize } from "@/lib/release";
 import { appManifest } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
 import { DASH_MOTION } from "@/lib/motion";
@@ -35,7 +35,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="inset-x-0 bottom-0 top-auto flex h-[92dvh] w-full max-w-xl translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-[32px] border-0 bg-transparent p-0 shadow-none focus:outline-none data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom sm:inset-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[86vh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[32px] [&>button]:hidden">
+      <DialogContent className="inset-x-0 bottom-0 top-auto flex h-[92dvh] w-full max-w-xl translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-[28px] border-0 bg-transparent p-0 shadow-none focus:outline-none data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom sm:inset-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[86vh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] [&>button]:hidden">
         <m.div
           initial={{ opacity: 0, y: 20, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -49,7 +49,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
         >
           {/* Header */}
           <div
-            className="flex items-start justify-between gap-4 border-b px-6 pb-4 pt-6"
+            className="flex shrink-0 items-start justify-between gap-4 border-b px-6 pb-4 pt-6"
             style={{ borderColor: "hsl(var(--md-outline-variant) / 0.35)" }}
           >
             <div className="min-w-0">
@@ -59,7 +59,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                 </h2>
               </DialogTitle>
               <DialogDescription className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-medium text-on-surface-variant">
-                <span>Android 8.0+ (API {appManifest.app.minSdk})</span>
+                <span>{androidVersionLabel(appManifest.app.minSdk)} (API {appManifest.app.minSdk})</span>
                 <span>·</span>
                 <span>v{release.versionName}</span>
                 <span>·</span>
@@ -87,8 +87,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
               transition={DASH_MOTION.fast}
               onClick={() => onOpenChange(false)}
               aria-label="Close download sheet"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] text-on-surface-variant transition-colors hover:bg-surface-container-high"
-              style={{ background: "hsl(var(--md-surface-container))" }}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] bg-surface-container text-on-surface-variant transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high"
             >
               <Symbol name="close" size={20} />
             </m.button>
@@ -112,7 +111,10 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-black/15 px-3 py-1 text-xs font-bold">
+                    <span
+                      className="rounded-full px-3 py-1 text-xs font-bold"
+                      style={{ background: "hsl(var(--md-on-primary-container) / 0.10)" }}
+                    >
                       {isMatch ? "Recommended for this device" : "Latest release build"}
                     </span>
                     <span className="text-xs font-semibold opacity-80">Signed APK</span>
@@ -126,10 +128,9 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
 
                   <m.a
                     href={primary.downloadUrl}
-                    whileHover={{ y: -1, scale: 1.01 }}
                     whileTap={{ scale: 0.97 }}
                     transition={DASH_MOTION.fast}
-                    className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[20px] px-5 py-3 text-sm font-bold no-underline shadow-md"
+                    className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[20px] px-5 py-3 text-sm font-bold no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
                     style={{
                       background: "hsl(var(--md-primary))",
                       color: "hsl(var(--md-on-primary))",
@@ -181,11 +182,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                           href={apk.downloadUrl}
                           whileTap={{ scale: 0.97 }}
                           transition={DASH_MOTION.fast}
-                          className="flex min-h-[52px] items-center justify-between gap-3 rounded-[18px] px-4 py-3 no-underline transition-colors hover:bg-surface-container-high"
-                          style={{
-                            background: "hsl(var(--md-surface-container))",
-                            color: "hsl(var(--md-on-surface))",
-                          }}
+                          className="flex min-h-[52px] items-center justify-between gap-3 rounded-[18px] bg-surface-container px-4 py-3 text-on-surface no-underline transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high"
                         >
                           <div className="min-w-0">
                             <div className="truncate text-sm font-bold">{apk.label}</div>
@@ -212,7 +209,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                       href={release.releasesPageUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-semibold no-underline"
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1 px-2 text-xs font-semibold no-underline transition-[filter] duration-150 active:brightness-90 [@media(hover:hover)]:hover:brightness-110"
                       style={{ color: "hsl(var(--md-primary))" }}
                     >
                       <span>GitHub</span>

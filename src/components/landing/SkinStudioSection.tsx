@@ -7,6 +7,9 @@ import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
 import { SITE_DEFAULT_SKIN_ID } from "@/lib/skins";
 import { DASH_MOTION } from "@/lib/motion";
 
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
+
 export function SkinStudioSection() {
   const {
     skins,
@@ -36,7 +39,7 @@ export function SkinStudioSection() {
     >
       <ExpressiveReveal>
         <div
-          className="relative overflow-hidden rounded-[28px] p-6 sm:p-10"
+          className="relative overflow-hidden rounded-[32px] p-6 sm:p-10"
           style={{
             background: "hsl(var(--md-surface-container))",
             border: "1px solid hsl(var(--md-outline-variant) / 0.45)",
@@ -45,7 +48,7 @@ export function SkinStudioSection() {
         {/* Subtle tonal glow behind the launcher icon */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-16 -top-16 h-64 w-64 rounded-full opacity-25 blur-3xl"
+          className="pointer-events-none absolute -left-16 -top-16 h-64 w-64 rounded-full opacity-20 blur-3xl"
           style={{ background: activeSkin.icon.bodyStart }}
         />
 
@@ -79,8 +82,11 @@ export function SkinStudioSection() {
             <div
               role="group"
               aria-label="Theme mode"
-              className="flex items-center gap-1 rounded-[32px] p-1"
-              style={{ background: "hsl(var(--md-surface-container-high))" }}
+              className="flex items-center gap-1 rounded-[32px] border p-1"
+              style={{
+                background: "hsl(var(--md-surface-container-high))",
+                borderColor: "hsl(var(--md-outline-variant) / 0.45)",
+              }}
             >
               {(["SYSTEM", "LIGHT", "DARK"] as const).map((mode) => {
                 const active = modePreference === mode;
@@ -90,7 +96,7 @@ export function SkinStudioSection() {
                     type="button"
                     onClick={() => setModePreference(mode)}
                     aria-pressed={active}
-                    className="relative min-h-[38px] rounded-[28px] px-3.5 py-1 text-xs font-semibold transition-colors"
+                    className={`relative min-h-[44px] rounded-[28px] px-4 py-1 text-xs font-semibold transition-transform active:scale-[0.97] ${focusRing}`}
                     style={{
                       color: active
                         ? "hsl(var(--md-on-primary))"
@@ -119,7 +125,7 @@ export function SkinStudioSection() {
                 whileTap={{ scale: 0.95 }}
                 transition={DASH_MOTION.fast}
                 onClick={() => selectSkin(SITE_DEFAULT_SKIN_ID)}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[18px] px-4 py-2 text-xs font-bold"
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-[18px] px-4 py-2 text-xs font-bold ${focusRing}`}
                 style={{
                   background: "hsl(var(--md-surface-container-highest))",
                   color: "hsl(var(--md-on-surface))",
@@ -133,7 +139,7 @@ export function SkinStudioSection() {
         </div>
 
         {/* Source tabs */}
-        <div className="relative mt-7 flex items-center gap-2">
+        <div className="relative mt-7 flex flex-wrap items-center gap-2">
           {(
             [
               { id: "included", label: `Built-in (${included.length + 1})` },
@@ -147,7 +153,7 @@ export function SkinStudioSection() {
                 type="button"
                 onClick={() => setTab(item.id)}
                 aria-pressed={active}
-                className="relative min-h-[42px] rounded-[32px] px-4 py-1.5 text-sm font-semibold transition-colors"
+                className={`relative min-h-[44px] rounded-[32px] px-4 py-1.5 text-sm font-semibold transition-transform active:scale-[0.97] ${focusRing}`}
                 style={{
                   background: active ? "transparent" : "hsl(var(--md-surface-container-high))",
                   color: active
@@ -171,24 +177,56 @@ export function SkinStudioSection() {
 
         {/* States & Skin Grid */}
         {tab === "community" && loading ? (
-          <div
-            className="mt-6 rounded-[24px] p-8 text-center text-sm text-on-surface-variant"
-            style={{ background: "hsl(var(--md-surface-container-low))" }}
-          >
-            Loading community skins from /api/skins...
+          <div role="status" aria-busy="true" className="mt-6">
+            <div
+              aria-hidden="true"
+              className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="flex min-h-[78px] items-center gap-3.5 rounded-[24px] p-4"
+                  style={{ background: "hsl(var(--md-surface-container-low))" }}
+                >
+                  <span
+                    className="h-11 w-11 shrink-0 rounded-full"
+                    style={{ background: "hsl(var(--md-surface-container-highest))" }}
+                  />
+                  <span className="min-w-0 flex-1 space-y-2">
+                    <span
+                      className="block h-3.5 w-2/3 rounded-full"
+                      style={{ background: "hsl(var(--md-surface-container-highest))" }}
+                    />
+                    <span
+                      className="block h-3 w-1/2 rounded-full"
+                      style={{ background: "hsl(var(--md-surface-container-high))" }}
+                    />
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-4 text-center text-sm text-on-surface-variant">
+              Loading community skins.
+            </p>
           </div>
         ) : tab === "community" && degraded ? (
           <div
+            role="status"
             className="mt-6 flex flex-col items-center gap-3 rounded-[24px] p-8 text-center"
             style={{ background: "hsl(var(--md-surface-container-low))" }}
           >
+            <Symbol name="cloud_off" size={28} className="text-on-surface-variant" />
             <p className="text-sm font-medium text-on-surface">
               Could not reach the community skins feed right now.
+            </p>
+            <p className="-mt-1 max-w-sm text-sm text-on-surface-variant">
+              Built-in skins still work. Try loading the feed again.
             </p>
             <button
               type="button"
               onClick={refresh}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[16px] px-4 py-2 text-sm font-semibold"
+              aria-label="Retry loading community skins"
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold transition-transform active:scale-[0.97] ${focusRing}`}
               style={{
                 background: "hsl(var(--md-primary-container))",
                 color: "hsl(var(--md-on-primary-container))",
@@ -200,10 +238,13 @@ export function SkinStudioSection() {
           </div>
         ) : visibleSkins.length === 0 ? (
           <div
+            role="status"
             className="mt-6 rounded-[24px] p-8 text-center text-sm text-on-surface-variant"
             style={{ background: "hsl(var(--md-surface-container-low))" }}
           >
-            No community skins published yet. Share one from Toolz on Android to see it here.
+            {tab === "community"
+              ? "No community skins published yet. Share one from Toolz on Android to see it here."
+              : "No built-in skins available right now."}
           </div>
         ) : (
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -215,10 +256,13 @@ export function SkinStudioSection() {
                   type="button"
                   whileHover={{ y: -2, scale: 1.01 }}
                   whileTap={{ scale: 0.97 }}
+                  animate={{
+                    borderRadius: selected ? "26px 26px 26px 10px" : "24px",
+                  }}
                   transition={DASH_MOTION.fast}
                   onClick={() => selectSkin(skin.id)}
                   aria-pressed={selected}
-                  className="flex min-h-[78px] items-center gap-3.5 rounded-[24px] p-4 text-left transition-colors"
+                  className={`group relative flex min-h-[78px] min-w-0 items-center gap-3.5 overflow-hidden rounded-[24px] p-4 text-left ${focusRing}`}
                   style={{
                     background: selected
                       ? "hsl(var(--md-primary-container))"
@@ -228,13 +272,20 @@ export function SkinStudioSection() {
                       : "hsl(var(--md-on-surface))",
                     border: selected
                       ? "2px solid hsl(var(--md-primary))"
-                      : "1px solid hsl(var(--md-outline-variant) / 0.4)",
+                      : "2px solid hsl(var(--md-outline-variant) / 0.35)",
                   }}
                 >
-                  <SkinIcon skin={skin} size={44} />
-                  <div className="min-w-0 flex-1">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity group-hover:opacity-[0.08]"
+                    style={{ background: "hsl(var(--md-on-surface))" }}
+                  />
+                  <span className="relative z-10 shrink-0">
+                    <SkinIcon skin={skin} size={44} />
+                  </span>
+                  <div className="relative z-10 min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-sm font-bold">{skin.name}</span>
+                      <span className="min-w-0 truncate text-sm font-bold">{skin.name}</span>
                       {selected && <Symbol name="check_circle" size={18} filled />}
                     </div>
                     <p className="mt-0.5 truncate text-xs opacity-80">

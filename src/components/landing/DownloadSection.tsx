@@ -2,7 +2,8 @@ import { Link } from "react-router-dom";
 import { m } from "framer-motion";
 import { useLatestRelease } from "@/hooks/use-latest-release";
 import { useGithubDownloads } from "@/hooks/use-github-downloads";
-import { formatApkSize } from "@/lib/release";
+import { androidVersionLabel, formatApkSize } from "@/lib/release";
+import { appManifest } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
 import { DASH_MOTION } from "@/lib/motion";
@@ -33,12 +34,12 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
           }}
         >
         <div className="relative z-10">
-          <h2 id="download-block-heading" className="scroll-mt-28 text-3xl font-extrabold tracking-tight sm:text-4xl">
+          <h2 id="download-block-heading" className="scroll-mt-28 text-3xl font-extrabold leading-[1.12] tracking-tight sm:text-4xl">
             Install Toolz v{release.versionName}
           </h2>
           <p className="mt-2.5 max-w-xl text-sm opacity-90 sm:text-base">
             {primary
-              ? `Recommended build for this device: ${primary.label}${size ? ` (${size})` : ""}. Signed release APK, Android 8.0+.`
+              ? `Recommended build for this device: ${primary.label}${size ? ` (${size})` : ""}. Signed release APK, ${androidVersionLabel(appManifest.app.minSdk)}.`
               : "Signed release APKs for arm64-v8a, armeabi-v7a, x86_64, and x86."}{" "}
             {isDownloadsLoading ? null : (
               <>
@@ -52,10 +53,9 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
           {primary ? (
             <m.a
               href={primary.downloadUrl}
-              whileHover={{ y: -2, scale: 1.02 }}
               whileTap={{ scale: 0.96 }}
               transition={DASH_MOTION.fast}
-              className="inline-flex min-h-[52px] items-center gap-2 rounded-[22px] px-6 py-3 text-sm font-bold no-underline shadow-md"
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-[22px] px-6 py-3 text-sm font-bold no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
               style={{
                 background: "hsl(var(--md-primary))",
                 color: "hsl(var(--md-on-primary))",
@@ -67,11 +67,10 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
           ) : (
             <m.button
               type="button"
-              whileHover={{ y: -2, scale: 1.02 }}
               whileTap={{ scale: 0.96 }}
               transition={DASH_MOTION.fast}
               onClick={onOpenDownload}
-              className="inline-flex min-h-[52px] items-center gap-2 rounded-[22px] px-6 py-3 text-sm font-bold shadow-md"
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-[22px] px-6 py-3 text-sm font-bold transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
               style={{
                 background: "hsl(var(--md-primary))",
                 color: "hsl(var(--md-on-primary))",
@@ -82,10 +81,10 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
             </m.button>
           )}
 
-          <m.div whileHover={{ y: -2 }} whileTap={{ scale: 0.96 }} transition={DASH_MOTION.fast}>
+          <m.div whileTap={{ scale: 0.96 }} transition={DASH_MOTION.fast}>
             <Link
               to="/downloads"
-              className="inline-flex min-h-[52px] items-center gap-2 rounded-[22px] px-5 py-3 text-sm font-bold no-underline"
+              className="inline-flex min-h-[52px] items-center gap-2 rounded-[22px] px-5 py-3 text-sm font-bold no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
               style={{
                 background: "hsl(var(--md-surface) / 0.25)",
                 color: "hsl(var(--md-on-primary-container))",

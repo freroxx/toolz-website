@@ -51,29 +51,30 @@ export function NewsFeedCheck({
   }, [autoRun]);
 
   return (
-    <Card className="rounded-2xl">
-      <CardHeader className="flex flex-row flex-wrap items-center gap-3">
-        <div>
-          <CardTitle className="text-base font-extrabold">Feed check — will /news show anything?</CardTitle>
-          <p className="text-xs text-[hsl(var(--md-on-surface-variant))]">Same status + time rules as the public feed (version targeting is per-device).</p>
+    <Card className="min-w-0 rounded-2xl border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-low))]">
+      <CardHeader className="flex flex-row flex-wrap items-center gap-3 p-4 pb-3 sm:p-5 sm:pb-3">
+        <div className="min-w-0 basis-full">
+          <CardTitle className="text-base font-extrabold">Feed check: will /news show anything?</CardTitle>
+          <p className="mt-1 text-xs leading-snug text-[hsl(var(--md-on-surface-variant))]">Same status and time rules as the public feed. Version targeting is per-device.</p>
         </div>
+        <div className="flex flex-wrap gap-2">
         <Button
           size="sm"
           variant="outline"
-          className="ml-auto rounded-xl"
+          className="min-h-11 rounded-xl sm:min-h-9"
           disabled={checking}
           onClick={runCheck}
         >
           {checking ? 'Checking…' : data ? 'Re-check' : 'Run feed check'}
         </Button>
-        <Button size="sm" variant="ghost" className="rounded-xl" onClick={() => window.open('/api/news?all=1', '_blank')}>
+        <Button size="sm" variant="ghost" className="min-h-11 rounded-xl sm:min-h-9" onClick={() => window.open('/api/news?all=1', '_blank')}>
           Public JSON (all)
         </Button>
         {(data?.orphanIds?.length ?? 0) > 0 && (
           <Button
             size="sm"
             variant="destructive"
-            className="rounded-xl"
+            className="min-h-11 rounded-xl sm:min-h-9"
             disabled={repairing}
             onClick={async () => {
               setRepairing(true);
@@ -92,29 +93,31 @@ export function NewsFeedCheck({
             {repairing ? 'Repairing…' : `Repair index (${data?.orphanIds?.length ?? 0})`}
           </Button>
         )}
+        </div>
       </CardHeader>
-      {(err || data) && (
-        <CardContent className="grid gap-2 text-sm">
-          {err && <div className="rounded-xl border border-transparent bg-[hsl(var(--md-error-container))] px-4 py-3 font-semibold text-[hsl(var(--md-on-error-container))]">{err}</div>}
+      {(err || data || checking) && (
+        <CardContent className="grid gap-2 px-4 pb-4 text-[13px] sm:px-5 sm:pb-5">
+          {checking && !data && <p role="status" className="text-[hsl(var(--md-on-surface-variant))]">Checking the feed rules against every item. Results appear here when the check finishes.</p>}
+          {err && <div role="alert" className="break-words rounded-xl border border-transparent bg-[hsl(var(--md-error-container))] px-4 py-3 font-semibold leading-snug text-[hsl(var(--md-on-error-container))]">{err} Try Re-check again.</div>}
           {repaired !== null && !err && (
             <p className="text-[hsl(var(--md-on-secondary-container))]">Removed {repaired} orphan index {repaired === 1 ? 'entry' : 'entries'}.</p>
           )}
           {data && (
             <>
               <div className="flex flex-wrap gap-2">
-                <Badge variant="outline" className="rounded-full">index: {data.indexSize}</Badge>
-                <Badge variant="outline" className="rounded-full">payloads: {data.payloadCount}</Badge>
-                <Badge variant="outline" className="rounded-full" title="Feed generation — devices sync when this changes">gen: {data.feedVersion}</Badge>
+                <Badge variant="outline" className="rounded-full tabular-nums">Index: {data.indexSize}</Badge>
+                <Badge variant="outline" className="rounded-full tabular-nums">Payloads: {data.payloadCount}</Badge>
+                <Badge variant="outline" className="rounded-full tabular-nums" title="Feed generation: devices sync when this changes">Generation: {data.feedVersion}</Badge>
                 {data.nextTransitionAt && (
-                  <Badge variant="outline" className="rounded-full" title={`Next scheduled change: ${data.nextTransitionAt}`}>
-                    next: {data.nextTransitionAt.slice(0, 16).replace('T', ' ')}
+                  <Badge variant="outline" className="rounded-full tabular-nums" title={`Next scheduled change: ${data.nextTransitionAt}`}>
+                    Next: {data.nextTransitionAt.slice(0, 16).replace('T', ' ')}
                   </Badge>
                 )}
-                <Badge className={`rounded-full border-transparent ${data.liveCount > 0 ? 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]' : 'bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]'}`}>
-                  live on /news: {data.liveCount}
+                <Badge className={`rounded-full border-transparent tabular-nums ${data.liveCount > 0 ? 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]' : 'bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]'}`}>
+                  Live on /news: {data.liveCount}
                 </Badge>
                 {data.orphanIds?.length > 0 && (
-                  <Badge variant="destructive" className="rounded-full">orphans: {data.orphanIds.length}</Badge>
+                  <Badge variant="destructive" className="rounded-full tabular-nums">Orphans: {data.orphanIds.length}</Badge>
                 )}
               </div>
               {data.liveCount === 0 && (
@@ -124,14 +127,14 @@ export function NewsFeedCheck({
                 </p>
               )}
               {data.orphanIds?.length > 0 && (
-                <p className="font-mono text-xs text-[hsl(var(--md-on-surface-variant))]">orphan index ids (no payload): {data.orphanIds.join(', ')}</p>
+                <p className="break-all font-mono text-xs text-[hsl(var(--md-on-surface-variant))]">Orphan index ids (no payload): {data.orphanIds.join(', ')}</p>
               )}
-              <div className="grid gap-1">
+              <div className="grid max-h-64 min-w-0 gap-1 overflow-y-auto overscroll-contain pr-1">
                 {(data.items ?? []).map((it) => (
                   <div key={it.id} className="flex flex-wrap items-center gap-2 border-b border-[hsl(var(--md-outline-variant)/0.6)] py-1.5 last:border-0">
                     <span className="min-w-0 flex-1 truncate font-medium">{it.title}</span>
                     {it.liveOnPublicFeed ? (
-                      <Badge className="rounded-full border-transparent bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]">LIVE</Badge>
+                      <Badge className="rounded-full border-transparent bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]">Live</Badge>
                     ) : (
                       <Badge variant="outline" className="rounded-full" title={it.reason}>{it.reason}</Badge>
                     )}

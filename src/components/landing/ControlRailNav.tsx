@@ -70,7 +70,7 @@ export function ControlRailNav() {
     <>
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-[16px] focus:px-4 focus:py-3 focus:text-sm focus:font-semibold"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:inline-flex focus:min-h-[44px] focus:items-center focus:rounded-[16px] focus:px-4 focus:py-3 focus:text-sm focus:font-semibold"
         style={{
           background: "hsl(var(--md-primary))",
           color: "hsl(var(--md-on-primary))",
@@ -86,14 +86,14 @@ export function ControlRailNav() {
           borderColor: "hsl(var(--md-outline-variant) / 0.35)",
         }}
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
           <Link
             to="/"
             className="group flex min-h-[44px] items-center gap-3 rounded-[16px] px-1.5 py-1 text-on-surface no-underline"
           >
-            <m.div whileHover={{ rotate: 12, scale: 1.06 }} transition={DASH_MOTION.fast}>
+            <div className="transition-transform duration-200 ease-out motion-reduce:transform-none [@media(hover:hover)]:group-hover:-rotate-6 [@media(hover:hover)]:group-hover:scale-105">
               <SkinIcon skin={activeSkin} size={36} />
-            </m.div>
+            </div>
             <span className="text-lg font-bold tracking-tight">Toolz</span>
           </Link>
 
@@ -113,7 +113,7 @@ export function ControlRailNav() {
                   key={item.to}
                   to={item.to}
                   onClick={(e) => goToHash(e, item.to)}
-                  className="relative flex min-h-[40px] items-center gap-1.5 rounded-[28px] px-3.5 py-1.5 text-sm font-medium no-underline transition-colors hover:text-on-surface"
+                  className="relative flex min-h-[44px] items-center gap-1.5 rounded-[28px] px-3.5 py-2 text-sm font-medium no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-110"
                   style={{
                     color: active
                       ? "hsl(var(--md-on-primary-container))"
@@ -144,11 +144,7 @@ export function ControlRailNav() {
               whileTap={{ scale: 0.92 }}
               transition={DASH_MOTION.fast}
               aria-label={resolvedMode === "DARK" ? "Switch to light mode" : "Switch to dark mode"}
-              className="grid h-11 w-11 place-items-center rounded-[16px] transition-colors hover:bg-surface-container-high"
-              style={{
-                background: "hsl(var(--md-surface-container))",
-                color: "hsl(var(--md-on-surface))",
-              }}
+              className="grid h-11 w-11 place-items-center rounded-[16px] bg-surface-container text-on-surface transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high"
             >
               <Symbol name={resolvedMode === "DARK" ? "light_mode" : "dark_mode"} size={20} />
             </m.button>
@@ -162,11 +158,7 @@ export function ControlRailNav() {
               aria-expanded={mobileOpen}
               aria-controls="mobile-control-drawer"
               aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="grid h-11 w-11 place-items-center rounded-[16px] md:hidden"
-              style={{
-                background: "hsl(var(--md-surface-container))",
-                color: "hsl(var(--md-on-surface))",
-              }}
+              className="grid h-11 w-11 place-items-center rounded-[16px] bg-surface-container text-on-surface transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high md:hidden"
             >
               <Symbol name={mobileOpen ? "close" : "menu"} size={22} />
             </m.button>
@@ -200,7 +192,7 @@ export function ControlRailNav() {
                         setMobileOpen(false);
                         goToHash(e, item.to);
                       }}
-                      className="flex min-h-[44px] items-center gap-2.5 rounded-[16px] px-3.5 py-2 text-sm font-medium no-underline"
+                      className="flex min-h-[44px] items-center gap-2.5 rounded-[16px] px-3.5 py-2 text-sm font-medium no-underline transition-[transform,filter] duration-150 active:scale-[0.97] active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
                       style={{
                         background: active
                           ? "hsl(var(--md-primary-container))"

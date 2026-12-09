@@ -13,7 +13,8 @@ interface Props {
   className?: string;
 }
 
-const BTN_SPRING = { type: "spring", damping: 18, stiffness: 450 } as const;
+// App expressivePressScale: zeta 0.6 at StiffnessMediumLow (400), press to 0.94.
+const BTN_SPRING = { type: "spring", damping: 24, stiffness: 400, mass: 1 } as const;
 
 /**
  * Port of ToolzConnectedButtonGroup from ExpressiveButtonGroup.kt.
@@ -43,7 +44,7 @@ export function ConnectedButtonGroup({ items, activeId, onSelect, className }: P
             role="tab"
             aria-selected={isActive}
             onClick={() => onSelect(item.id)}
-            whileTap={{ scale: 0.95 }}
+            whileTap={{ scale: 0.94 }}
             transition={BTN_SPRING}
             style={{
               display: "inline-flex",
@@ -66,7 +67,8 @@ export function ConnectedButtonGroup({ items, activeId, onSelect, className }: P
               cursor: "pointer",
               userSelect: "none",
               whiteSpace: "nowrap",
-              transition: "background 0.15s, color 0.15s, border-color 0.15s",
+              transition:
+                "background-color 220ms cubic-bezier(0.4, 0, 0.2, 1), color 220ms cubic-bezier(0.4, 0, 0.2, 1), border-color 220ms cubic-bezier(0.4, 0, 0.2, 1)",
             }}
           >
             {item.label}

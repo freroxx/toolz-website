@@ -1,7 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { MotionConfig } from "framer-motion";
-import "@fontsource-variable/roboto-flex";
+// wght+wdth axes (display width emphasized); weights behave exactly as before.
+import "@fontsource-variable/roboto-flex/wdth.css";
 import "@fontsource/material-symbols-rounded/400.css";
 import "@fontsource/material-symbols-rounded/600.css";
 import App from "./App";

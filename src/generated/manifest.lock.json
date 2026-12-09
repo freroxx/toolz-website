@@ -1,7 +1,31 @@
 {
-  "source": "local",
-  "ref": "local",
   "versionName": "1.1.8",
   "versionCode": 19,
-  "sha256": "10165007882e7b364c8b0861efba66f8fb2b9533d05b15979665e72823f9bc94"
+  "sha256": "10165007882e7b364c8b0861efba66f8fb2b9533d05b15979665e72823f9bc94",
+  "screenshotSources": {
+    "notepad.jpg": {
+      "source": "5.jpg",
+      "sha256": "b27a71bb69891601b766b46a02cd34aaf92f9b142b3552d6c24d73ecb7a36123"
+    },
+    "browser.jpg": {
+      "source": "7.jpg",
+      "sha256": "4da662036788cc9b9b364022e0d70658b1b28b598429342c9c5f8a57b6db4d68"
+    },
+    "vault.jpg": {
+      "source": "10.jpg",
+      "sha256": "70716fec18a2d2051d5a5fa1293483fa8ad9209fced4c1c4399a055fb93c94cd"
+    },
+    "focus-flow.jpg": {
+      "source": "16.jpg",
+      "sha256": "ac87eed3f2172df75206a6f667504366c894e46ecb224995431da4ec74b09088"
+    },
+    "stopwatch.jpg": {
+      "source": "17.jpg",
+      "sha256": "3b832c5f78ed4c3aec81c71d2bd913df3cf673ab0f7a813db3b4971c9bcdc085"
+    },
+    "whisper.jpg": {
+      "source": "18.jpg",
+      "sha256": "ecb158cf5cd75ac2aecb5d027134b76f5a1859296b7bcde34b2063a5bb932cce"
+    }
+  }
 }

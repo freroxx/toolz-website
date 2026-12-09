@@ -56,7 +56,7 @@ export function PrivacyLedgerSection() {
           <div>
             <h2
               id="privacy-ledger-heading"
-              className="text-3xl font-extrabold tracking-tight text-on-surface"
+              className="text-3xl font-extrabold leading-tight tracking-tight text-on-surface"
             >
               Private by architecture
             </h2>
@@ -68,22 +68,14 @@ export function PrivacyLedgerSection() {
           <div className="flex flex-wrap gap-2">
             <Link
               to="/privacy"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[18px] px-4 py-2 text-sm font-semibold no-underline transition-colors hover:bg-surface-container-highest"
-              style={{
-                background: "hsl(var(--md-surface-container-high))",
-                color: "hsl(var(--md-on-surface))",
-              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[18px] bg-surface-container-high px-4 py-2 text-sm font-semibold leading-5 text-on-surface no-underline transition-[background-color,transform] duration-150 hover:bg-surface-container-highest active:scale-[0.98]"
             >
               <Symbol name="policy" size={18} />
               <span>Privacy Policy</span>
             </Link>
             <Link
               to="/security"
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[18px] px-4 py-2 text-sm font-semibold no-underline transition-colors hover:bg-surface-container-highest"
-              style={{
-                background: "hsl(var(--md-surface-container-high))",
-                color: "hsl(var(--md-on-surface))",
-              }}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[18px] bg-surface-container-high px-4 py-2 text-sm font-semibold leading-5 text-on-surface no-underline transition-[background-color,transform] duration-150 hover:bg-surface-container-highest active:scale-[0.98]"
             >
               <Symbol name="shield" size={18} />
               <span>Security Policy</span>
@@ -91,21 +83,27 @@ export function PrivacyLedgerSection() {
           </div>
         </div>
 
-        <div className="mt-8 grid gap-6 lg:grid-cols-2">
+        <div className="mt-8 grid gap-8 lg:grid-cols-2 lg:gap-6">
           <div>
-            <h3 className="flex items-center gap-2 text-base font-bold text-on-surface">
+            <h3
+              className="flex items-center gap-2 border-b pb-3 text-base font-bold tracking-[-0.01em] text-on-surface"
+              style={{
+                borderBottom: "1px solid hsl(var(--md-outline-variant) / 0.35)",
+              }}
+            >
               <Symbol name="lock" size={20} className="text-primary-ink" filled />
               <span>Runs 100% on-device</span>
             </h3>
-            <ul className="mt-4 space-y-3">
+            <ul className="mt-3 space-y-2.5">
               {ON_DEVICE_FACTS.map((item) => (
                 <li
                   key={item.title}
-                  className="rounded-[22px] p-4"
-                  style={{ background: "hsl(var(--md-surface-container))" }}
+                  className="rounded-[20px] bg-surface-container px-4 py-4 sm:px-[18px]"
                 >
-                  <div className="text-sm font-bold text-on-surface">{item.title}</div>
-                  <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">
+                  <div className="text-sm font-bold leading-snug tracking-[-0.01em] text-on-surface">
+                    {item.title}
+                  </div>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-on-surface-variant">
                     {item.detail}
                   </p>
                 </li>
@@ -114,19 +112,25 @@ export function PrivacyLedgerSection() {
           </div>
 
           <div>
-            <h3 className="flex items-center gap-2 text-base font-bold text-on-surface">
+            <h3
+              className="flex items-center gap-2 border-b pb-3 text-base font-bold tracking-[-0.01em] text-on-surface"
+              style={{
+                borderBottom: "1px solid hsl(var(--md-outline-variant) / 0.35)",
+              }}
+            >
               <Symbol name="wifi" size={20} className="text-primary-ink" />
               <span>Connects only on tap</span>
             </h3>
-            <ul className="mt-4 space-y-3">
+            <ul className="mt-3 space-y-2.5">
               {ON_TAP_FACTS.map((item) => (
                 <li
                   key={item.title}
-                  className="rounded-[22px] p-4"
-                  style={{ background: "hsl(var(--md-surface-container))" }}
+                  className="rounded-[20px] bg-surface-container px-4 py-4 sm:px-[18px]"
                 >
-                  <div className="text-sm font-bold text-on-surface">{item.title}</div>
-                  <p className="mt-1 text-xs leading-relaxed text-on-surface-variant">
+                  <div className="text-sm font-bold leading-snug tracking-[-0.01em] text-on-surface">
+                    {item.title}
+                  </div>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-on-surface-variant">
                     {item.detail}
                   </p>
                 </li>

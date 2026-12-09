@@ -27,7 +27,6 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useSkin } from "@/components/theme/skin-context";
 import SkinIcon from "@/components/theme/SkinIcon";
-import { QuickModeToggle } from "@/components/theme/ThemeButton";
 
 interface SpecPayload {
   search_query: string;
@@ -82,7 +81,7 @@ const PAGE_SIZE = 30;
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
 const BTN = cn(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-[14px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-[14px] font-medium transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100",
   FOCUS
 );
 const BTN_FILLED = cn(BTN, "bg-primary text-on-primary hover:bg-primary/90");
@@ -209,7 +208,7 @@ const FilterChip = ({
     onClick={onClick}
     aria-pressed={active}
     className={cn(
-      "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[14px] font-medium transition-colors",
+      "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[14px] font-medium transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.96] motion-reduce:active:scale-100",
       FOCUS,
       active
         ? "border-transparent bg-secondary-container text-on-secondary-container"
@@ -235,7 +234,7 @@ const FactRow = ({
 }) => (
   <div className="flex items-baseline justify-between gap-4 py-2.5 text-[14px]">
     <dt className={muted ? "opacity-70" : "text-on-surface-variant"}>{label}</dt>
-    <dd className="min-w-0 truncate text-right font-medium">{value}</dd>
+    <dd className="min-w-0 truncate text-right font-medium tabular-nums">{value}</dd>
   </div>
 );
 
@@ -250,7 +249,7 @@ const StateCard = ({
   text: string;
   children?: React.ReactNode;
 }) => (
-  <div className="rounded-[28px] bg-surface-container px-6 py-20 text-center">
+  <div className="rounded-[28px] bg-surface-container px-6 py-14 text-center sm:py-20">
     <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container">
       {icon}
     </span>
@@ -286,7 +285,7 @@ const SpecDetailsDialog = ({
       <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div className="grid lg:grid-cols-[340px_minmax(0,1fr)]">
           {/* Summary */}
-          <aside className="bg-surface-container p-6 lg:sticky lg:top-0 lg:self-start">
+          <aside className="bg-surface-container p-6 lg:sticky lg:top-0 lg:self-start lg:border-r lg:border-outline-variant/40">
             <p className="pr-10 text-[14px] text-on-surface-variant lg:pr-0">
               {getBrand(device.matched_device)}
             </p>
@@ -340,7 +339,7 @@ const SpecDetailsDialog = ({
                     key={section}
                     onClick={() => jumpTo(i)}
                     className={cn(
-                      "inline-flex h-9 shrink-0 items-center rounded-full border border-outline-variant px-4 text-[14px] font-medium text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-on-surface",
+                      "inline-flex h-11 shrink-0 items-center rounded-full border border-outline-variant px-4 text-[14px] font-medium text-on-surface-variant transition-[background-color,color,transform] duration-200 ease-out hover:bg-surface-container-high hover:text-on-surface active:scale-[0.96] motion-reduce:active:scale-100",
                       FOCUS
                     )}
                   >
@@ -370,7 +369,7 @@ const SpecDetailsDialog = ({
                         className="grid gap-1 border-t border-outline-variant/30 py-3 text-[14px] sm:grid-cols-[160px_1fr] sm:gap-6"
                       >
                         <dt className="text-on-surface-variant">{key}</dt>
-                        <dd className="font-medium leading-relaxed">{value}</dd>
+                        <dd className="font-medium leading-relaxed tabular-nums">{value}</dd>
                       </div>
                     ))}
                   </dl>
@@ -400,9 +399,9 @@ const SpecCard = ({
 }) => (
   <article
     className={cn(
-      "relative flex flex-col rounded-[22px] transition-colors sm:rounded-[28px]",
+      "relative flex flex-col overflow-hidden rounded-[22px] transition-[background-color,box-shadow] duration-200 ease-out sm:rounded-[28px]",
       compareSelected
-        ? "bg-primary-container text-on-primary-container"
+        ? "bg-primary-container text-on-primary-container ring-1 ring-primary/40"
         : "bg-surface-container text-on-surface hover:bg-surface-container-high"
     )}
   >
@@ -454,7 +453,7 @@ const SpecCard = ({
             : "Add to compare"
       }
       className={cn(
-        "absolute right-3.5 top-3.5 flex h-9 w-9 items-center justify-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:right-6 sm:top-6 sm:h-10 sm:w-10",
+        "absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full shadow-sm transition-[background-color,color,transform] duration-200 ease-out active:scale-95 motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none sm:right-5 sm:top-5",
         FOCUS,
         compareSelected
           ? "bg-primary text-on-primary"
@@ -481,8 +480,8 @@ function buildCompareRows(devices: SpecPayload[]): { section: string; rows: Comp
       if (!sections.has(section)) sections.set(section, new Map());
       const map = sections.get(section)!;
       Object.entries(entries).forEach(([k, v]) => {
-        if (!map.has(k)) map.set(k, devices.map(() => "—"));
-        map.get(k)![di] = v || "—";
+        if (!map.has(k)) map.set(k, devices.map(() => "Not listed"));
+        map.get(k)![di] = v || "Not listed";
       });
     });
   });
@@ -544,7 +543,7 @@ const CompareDialog = ({
             onClick={() => setDiffOnly(!diffOnly)}
             aria-pressed={diffOnly}
             className={cn(
-              "inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-[14px] font-medium transition-colors",
+              "inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-[14px] font-medium transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.96] motion-reduce:active:scale-100",
               FOCUS,
               diffOnly
                 ? "border-transparent bg-secondary-container text-on-secondary-container"
@@ -554,7 +553,7 @@ const CompareDialog = ({
             {diffOnly && <Check size={14} strokeWidth={2.5} />}
             Differences only
           </button>
-          <button onClick={onClear} className={cn(BTN_TEXT, "h-9 px-4 hover:!bg-error/10 hover:!text-error")}>
+          <button onClick={onClear} className={cn(BTN_TEXT, "h-11 px-4 hover:!bg-error/10 hover:!text-error")}>
             <Trash2 size={14} />
             Clear
           </button>
@@ -578,7 +577,7 @@ const CompareDialog = ({
                   onClick={() => onRemove(d)}
                   aria-label={`Remove ${d.matched_device}`}
                   className={cn(
-                    "absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant transition-colors hover:bg-error/15 hover:text-error",
+                    "absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant transition-[background-color,color,transform] duration-200 ease-out hover:bg-error/15 hover:text-error active:scale-95 motion-reduce:active:scale-100",
                     FOCUS
                   )}
                 >
@@ -610,7 +609,7 @@ const CompareDialog = ({
                     key={`${g.section}-${r.key}`}
                     className={cn(
                       "grid gap-3 rounded-[14px] px-1 py-3 text-[14px]",
-                      r.differs && "bg-primary-container/40"
+                      r.differs && "bg-primary-container/30"
                     )}
                     style={{ gridTemplateColumns: template }}
                   >
@@ -618,7 +617,11 @@ const CompareDialog = ({
                     {r.values.map((v, i) => (
                       <div
                         key={i}
-                        className={cn("px-2 leading-relaxed", r.differs && "font-medium")}
+                        className={cn(
+                          "px-2 leading-relaxed tabular-nums",
+                          v === "Not listed" && "text-on-surface-variant",
+                          r.differs && v !== "Not listed" && "font-medium"
+                        )}
                       >
                         {v}
                       </div>
@@ -769,7 +772,7 @@ const SpecPage = () => {
       <ControlRailNav />
       <main id="main-content" className="mx-auto max-w-[1200px] px-4 sm:px-6">
         {/* Hero */}
-        <section className="pb-10 pt-10 sm:pt-14">
+        <section className="pb-8 pt-10 sm:pb-10 sm:pt-14">
           <h1
             className="max-w-3xl text-balance font-display font-extrabold tracking-tight text-on-surface"
             style={{ fontSize: "clamp(2.25rem, 5vw, 3.5rem)", lineHeight: 1.06 }}
@@ -782,7 +785,7 @@ const SpecPage = () => {
             {typeof data?.totalInRedis === "number" && (
               <>
                 {" "}
-                <span className="font-medium text-on-surface">
+                <span className="font-medium tabular-nums text-on-surface">
                   {data.totalInRedis.toLocaleString()} devices
                 </span>{" "}
                 indexed.
@@ -793,7 +796,7 @@ const SpecPage = () => {
 
         {/* Catalog */}
         <section id="catalog">
-          <div className="sticky top-[69px] z-30 -mx-4 border-b border-outline-variant/40 bg-surface px-4 pb-3 pt-3 sm:-mx-6 sm:px-6">
+          <div className="sticky top-[65px] z-30 -mx-4 border-b border-outline-variant/40 bg-surface px-4 pb-3 pt-3 sm:-mx-6 sm:px-6 md:top-[79px]">
             <div className="relative">
               <Search
                 size={19}
@@ -809,7 +812,7 @@ const SpecPage = () => {
                 autoComplete="off"
                 spellCheck={false}
                 aria-label="Search phone models"
-                className="h-14 w-full rounded-full bg-surface-container-high pl-14 pr-28 text-[16px] text-on-surface outline-none transition-shadow placeholder:text-on-surface-variant/70 focus:ring-2 focus:ring-primary [&::-webkit-search-cancel-button]:hidden"
+                className="h-14 w-full rounded-full bg-surface-container-high pl-14 pr-28 text-[16px] text-on-surface shadow-sm outline-none transition-shadow duration-200 placeholder:text-on-surface-variant/70 hover:shadow focus:ring-2 focus:ring-primary [&::-webkit-search-cancel-button]:hidden"
               />
               <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
                 {isFetching && (
@@ -855,7 +858,7 @@ const SpecPage = () => {
             className="flex flex-wrap items-center gap-x-2 px-1 pb-5 pt-6 text-[14px] text-on-surface-variant"
             aria-live="polite"
           >
-            <span className="font-medium text-on-surface">{resultsLabel}</span>
+            <span className="font-medium tabular-nums text-on-surface">{resultsLabel}</span>
             {filter !== "All" && <span>· {filter}</span>}
             {debouncedSearch && <span>· “{debouncedSearch}”</span>}
             {data?.autoEnriched && <span>· New match cached</span>}
@@ -875,12 +878,24 @@ const SpecPage = () => {
                 </button>
               </StateCard>
             ) : isLoading && !data ? (
-              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3" aria-hidden="true">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <div
                     key={i}
-                    className="h-[190px] animate-pulse rounded-[28px] bg-surface-container sm:h-[420px]"
-                  />
+                    className="flex flex-col rounded-[22px] bg-surface-container p-3 sm:rounded-[28px] sm:p-4"
+                  >
+                    <div className="aspect-[4/3] w-full animate-pulse rounded-[16px] bg-surface-container-high sm:rounded-[20px]" />
+                    <div className="mt-3 animate-pulse space-y-2 px-1 sm:mt-4">
+                      <div className="h-3 w-1/3 rounded-full bg-surface-container-high" />
+                      <div className="h-4 w-4/5 rounded-full bg-surface-container-high" />
+                      <div className="h-3 w-3/5 rounded-full bg-surface-container-high sm:hidden" />
+                    </div>
+                    <div className="mt-3 hidden animate-pulse space-y-0 px-1 sm:block">
+                      <div className="h-10 border-t border-outline-variant/30" />
+                      <div className="h-10 border-t border-outline-variant/30" />
+                      <div className="h-10 border-t border-outline-variant/30" />
+                    </div>
+                  </div>
                 ))}
               </div>
             ) : filteredDevices.length > 0 ? (
@@ -958,7 +973,7 @@ const SpecPage = () => {
                     aria-label={`Remove ${d.matched_device} from compare`}
                     title={`Remove ${d.matched_device}`}
                     className={cn(
-                      "relative -ml-2 h-10 w-10 overflow-hidden rounded-full border-2 border-surface-container-highest bg-white first:ml-0",
+                      "relative -ml-2 h-11 w-11 overflow-hidden rounded-full border-2 border-surface-container-highest bg-white transition-transform duration-200 ease-out hover:scale-105 active:scale-95 motion-reduce:hover:scale-100 motion-reduce:active:scale-100 first:ml-0",
                       FOCUS
                     )}
                     style={{ zIndex: 10 - i }}
@@ -985,7 +1000,7 @@ const SpecPage = () => {
                   onClick={() => setCompareList([])}
                   aria-label="Clear compare"
                   className={cn(
-                    "flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-error/10 hover:text-error",
+                    "flex h-11 w-11 items-center justify-center rounded-full text-on-surface-variant transition-[background-color,color,transform] duration-200 ease-out hover:bg-error/10 hover:text-error active:scale-95 motion-reduce:active:scale-100",
                     FOCUS
                   )}
                 >
@@ -994,7 +1009,7 @@ const SpecPage = () => {
                 <button
                   onClick={() => compareList.length >= 2 && setCompareOpen(true)}
                   disabled={compareList.length < 2}
-                  className={cn(BTN_FILLED, "h-10 px-5")}
+                  className={cn(BTN_FILLED, "h-11 px-5")}
                 >
                   <ArrowLeftRight size={15} />
                   Compare

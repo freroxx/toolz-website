@@ -53,7 +53,10 @@ export function DetailsSection() {
       <div className="grid gap-10 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-16">
         <ExpressiveReveal>
           <div className="lg:sticky lg:top-24 lg:self-start">
-            <h2 id="details-heading" className="text-3xl font-extrabold tracking-tight text-on-surface">
+            <h2
+              id="details-heading"
+              className="text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl"
+            >
               Built like an app, not a demo.
             </h2>
             <p className="mt-3 max-w-sm text-base leading-relaxed text-on-surface-variant">
@@ -67,23 +70,30 @@ export function DetailsSection() {
           {DETAILS.map((item, idx) => (
             <ExpressiveReveal key={item.title} delay={Math.min(idx * 0.04, 0.2)}>
               <div
-                className="flex gap-4 py-5 first:pt-1"
+                className={`flex gap-4 sm:gap-5 ${
+                  idx === 0
+                    ? "pb-5 pt-1 sm:pb-6"
+                    : idx === DETAILS.length - 1
+                      ? "pb-1 pt-5 sm:pt-6"
+                      : "py-5 sm:py-6"
+                }`}
                 style={{
                   borderBottom:
                     idx < DETAILS.length - 1
-                      ? "1px solid hsl(var(--md-outline-variant) / 0.35)"
+                      ? "1px solid hsl(var(--md-outline-variant) / 0.3)"
                       : undefined,
                 }}
               >
                 <span
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-primary-ink"
-                  style={{ background: "hsl(var(--md-primary-container) / 0.55)" }}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-surface-container-high text-primary-ink sm:h-11 sm:w-11"
                 >
                   <Symbol name={item.icon} size={20} filled />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-[15px] font-bold text-on-surface">{item.title}</h3>
-                  <p className="mt-1 max-w-xl text-sm leading-relaxed text-on-surface-variant">
+                  <h3 className="text-base font-bold leading-snug tracking-[-0.01em] text-on-surface">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1.5 max-w-xl text-sm leading-6 text-on-surface-variant">
                     {item.detail}
                   </p>
                 </div>

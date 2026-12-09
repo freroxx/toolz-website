@@ -75,6 +75,17 @@ npm run dev
 
 The local development server runs at `http://localhost:5173`.
 
+### App manifest sync
+
+Tool catalog data, legal docs, logo, and curated screenshots sync from the Toolz app repo into `src/generated/` and `public/app/`:
+
+```bash
+bun run sync:app    # sync from ../toolz locally, or from GitHub raw in CI
+bun run sync:check  # fail if committed generated files drift from the app repo
+```
+
+Curated screenshots in `public/app/shots/` come from the app repo's fastlane screenshots (5, 7, 10, 16, 17, 18) and are resized to 540px wide when ImageMagick or ffmpeg is available, otherwise copied as-is.
+
 ### Build & Production Preview
 
 ```bash

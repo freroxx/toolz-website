@@ -16,11 +16,11 @@ function argbToCss(n: number | null | undefined): string {
 }
 
 function argbToHex(n: number | null | undefined): string {
-  if (n == null) return '—';
+  if (n == null) return 'None';
   return `#${(n & 0xffffff).toString(16).toUpperCase().padStart(6, '0')}`;
 }
 
-/** Mirrors skinFingerprint() in api/skins.ts — identical looks share a key. */
+/** Mirrors skinFingerprint() in api/skins.ts: identical looks share a key. */
 function skinFingerprint(s: SkinItem): string {
   const shape = String(s.iconShape || 'HEXAGON').toUpperCase();
   const canon = shape === 'HEXAGON' ? 'OCTAGON' : shape === 'PILL' ? 'CIRCLE' : shape;
@@ -43,19 +43,19 @@ function skinFingerprint(s: SkinItem): string {
 
 function Chip({ children, tone = 'default' }: { children: React.ReactNode; tone?: 'default' | 'green' | 'amber' | 'blue' }) {
   const tones: Record<string, string> = {
-    default: 'bg-white/10 text-muted-foreground',
-    green: 'bg-emerald-500/15 text-emerald-300',
-    amber: 'bg-amber-500/15 text-amber-200',
-    blue: 'bg-sky-500/15 text-sky-300',
+    default: 'bg-[hsl(var(--md-surface-container-high))] text-[hsl(var(--md-on-surface-variant))]',
+    green: 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]',
+    amber: 'bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]',
+    blue: 'bg-[hsl(var(--md-primary-container))] text-[hsl(var(--md-on-primary-container))]',
   };
-  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${tones[tone]}`}>{children}</span>;
+  return <span className={`max-w-full break-words rounded-full px-2 py-0.5 text-[11px] font-semibold leading-tight ${tones[tone]}`}>{children}</span>;
 }
 
 function Swatch({ color, label }: { color: string; label: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5" title={label}>
-      <span className="h-5 w-5 rounded-full border border-white/20" style={{ background: color }} />
-      <span className="font-mono text-[11px] text-muted-foreground">{label}</span>
+    <span className="inline-flex min-w-0 items-center gap-1.5" title={label}>
+      <span className="h-5 w-5 shrink-0 rounded-full border border-[hsl(var(--md-outline-variant)/0.7)]" style={{ background: color }} />
+      <span className="font-mono text-[11px] tabular-nums text-[hsl(var(--md-on-surface-variant))]">{label}</span>
     </span>
   );
 }
@@ -95,7 +95,7 @@ function SkinIconPreview({ skin }: { skin: SkinItem }) {
 function ConfigRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-2 py-1">
-      <span className="w-20 shrink-0 pt-0.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{label}</span>
+      <span className="w-16 shrink-0 pt-0.5 text-[11px] font-semibold leading-tight text-[hsl(var(--md-on-surface-variant))] sm:w-20">{label}</span>
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-xs">{children}</span>
     </div>
   );
@@ -139,7 +139,7 @@ export default function AdminSkins() {
   if (skins.restoring) {
     return (
       <div className="mx-auto flex min-h-[70vh] w-full max-w-md items-center justify-center px-4">
-        <p className="text-sm text-muted-foreground">Checking session…</p>
+        <p role="status" className="text-sm text-[hsl(var(--md-on-surface-variant))]">Checking session. If this takes more than a few seconds, reload the page and sign in again.</p>
       </div>
     );
   }
@@ -167,53 +167,53 @@ export default function AdminSkins() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 py-8">
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight">Toolz Skins Admin</h1>
-          <p className="text-sm text-muted-foreground">
+    <div className="mx-auto w-full min-w-0 max-w-6xl px-3 py-5 sm:px-4 sm:py-8">
+      <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-3 sm:mb-6">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-[26px]">Toolz Skins Admin</h1>
+          <p className="mt-0.5 text-[13px] tabular-nums leading-snug text-[hsl(var(--md-on-surface-variant))]">
             {skins.items.filter((i) => i.status === 'published').length} published · {skins.items.filter((i) => i.status === 'draft').length} drafts · community submits land here as drafts
           </p>
         </div>
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button variant="outline" className="rounded-full" onClick={() => window.open('/api/skins', '_blank')}>Public JSON</Button>
-          <Button variant="outline" className="rounded-full" onClick={() => window.open('/admin/news', '_self')}>News admin</Button>
-          <Button variant="ghost" className="rounded-full" onClick={() => skins.refresh().catch((e) => setErr(e instanceof Error ? e.message : 'Refresh failed'))}>Refresh</Button>
+        <div className="flex w-full flex-wrap gap-2 min-[640px]:ml-auto min-[640px]:w-auto">
+          <Button variant="outline" size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => window.open('/api/skins', '_blank')}>Public JSON</Button>
+          <Button variant="outline" size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => window.open('/admin/news', '_self')}>News admin</Button>
+          <Button variant="ghost" size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => skins.refresh().catch((e) => setErr(e instanceof Error ? e.message : 'Refresh failed'))}>Refresh</Button>
         </div>
       </div>
 
-      {err && <div className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">{err}</div>}
+      {err && <div role="alert" className="mb-4 break-words rounded-xl bg-[hsl(var(--md-error-container))] px-4 py-3 text-[13px] font-semibold leading-snug text-[hsl(var(--md-on-error-container))]">{err} Check the connection, then try the action again.</div>}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-4 flex min-w-0 flex-wrap items-center gap-2">
         {(['all', 'published', 'draft', 'archived'] as const).map((t) => (
-          <Button key={t} size="sm" variant={tab === t ? 'default' : 'outline'} className="rounded-full capitalize" onClick={() => setTab(t)}>
-            {t}
+          <Button key={t} size="sm" variant={tab === t ? 'default' : 'outline'} aria-pressed={tab === t} className="min-h-11 rounded-xl font-semibold capitalize sm:min-h-9" onClick={() => setTab(t)}>
+            {t === 'draft' ? 'Drafts' : t}
           </Button>
         ))}
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name/author…" className="max-w-xs rounded-full" />
-        <span className="text-xs text-muted-foreground">{filtered.length}/{skins.items.length}</span>
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or author…" className="min-h-11 w-full min-w-0 max-w-xs flex-1 rounded-xl sm:min-h-10 sm:flex-none" />
+        <span className="text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]">{filtered.length}/{skins.items.length}</span>
       </div>
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid min-w-0 gap-3 md:grid-cols-2">
         {filtered.map((s: SkinItem) => (
-          <div key={s.id} className="rounded-3xl border border-white/10 p-4">
-            <div className="flex items-center gap-3">
+          <div key={s.id} className="min-w-0 rounded-2xl border border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-low))] p-3.5 sm:p-4">
+            <div className="flex min-w-0 items-center gap-3">
               <SkinIconPreview skin={s} />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-bold">{s.name}</div>
-                <div className="truncate text-xs text-muted-foreground">
+                <div className="truncate text-[15px] font-bold leading-snug" title={s.name}>{s.name}</div>
+                <div className="truncate text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]" title={`${s.author || 'community'} · ${s.iconPresetId}`}>
                   by {s.author || 'community'} · {s.iconPresetId} · {new Date(s.updatedAt || s.createdAt || '').toLocaleDateString()}
                 </div>
               </div>
-              <span className="flex flex-col items-end gap-1">
-                <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${s.status === 'published' ? 'bg-emerald-500/15 text-emerald-300' : s.status === 'draft' ? 'bg-amber-500/15 text-amber-200' : 'bg-white/10 text-muted-foreground'}`}>
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className={`rounded-full px-2 py-1 text-[11px] font-semibold capitalize leading-tight ${s.status === 'published' ? 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]' : s.status === 'draft' ? 'bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]' : 'bg-[hsl(var(--md-surface-container-high))] text-[hsl(var(--md-on-surface-variant))]'}`}>
                   {s.status}
                 </span>
-                {duplicates.has(s.id) && <Chip tone="amber">duplicate look</Chip>}
+                {duplicates.has(s.id) && <Chip tone="amber">Duplicate look</Chip>}
               </span>
             </div>
 
-            <div className="mt-3 divide-y divide-white/5 rounded-2xl bg-black/20 px-3 py-1">
+            <div className="mt-3 min-w-0 divide-y divide-[hsl(var(--md-outline-variant)/0.4)] rounded-xl bg-[hsl(var(--md-surface-container-lowest))] px-3 py-1">
               <ConfigRow label="Theme">
                 <Chip tone="blue">{s.themeMode.toLowerCase()}</Chip>
                 <Chip>{s.dynamicColor ? 'dynamic colors' : 'custom colors'}</Chip>
@@ -221,7 +221,7 @@ export default function AdminSkins() {
               </ConfigRow>
               <ConfigRow label="Colors">
                 {s.dynamicColor ? (
-                  <span className="text-muted-foreground">follows wallpaper</span>
+                  <span className="text-[hsl(var(--md-on-surface-variant))]">Follows wallpaper</span>
                 ) : (
                   <>
                     <Swatch color={argbToCss(s.primary)} label={argbToHex(s.primary)} />
@@ -241,31 +241,50 @@ export default function AdminSkins() {
               </ConfigRow>
             </div>
 
-            <div className="mt-3 flex items-center gap-2">
-              <span className="ml-auto flex gap-2">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="ml-auto flex flex-wrap gap-2">
                 {s.status !== 'published' && (
-                  <Button size="sm" className="rounded-full" onClick={() => setStatus('publish', s.id)}>Approve</Button>
+                  <Button size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => setStatus('publish', s.id)}>Approve</Button>
                 )}
                 {s.status === 'published' && (
-                  <Button size="sm" variant="outline" className="rounded-full" onClick={() => setStatus('unpublish', s.id)}>Unpublish</Button>
+                  <Button size="sm" variant="outline" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => setStatus('unpublish', s.id)}>Unpublish</Button>
                 )}
                 {s.status !== 'archived' && (
-                  <Button size="sm" variant="ghost" className="rounded-full" onClick={() => setStatus('archive', s.id)}>Archive</Button>
+                  <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => setStatus('archive', s.id)}>Archive</Button>
                 )}
-                <Button size="sm" variant="destructive" className="rounded-full" onClick={() => { if (confirm(`Delete ${s.name}?`)) setStatus('delete', s.id); }}>Delete</Button>
+                <Button size="sm" variant="destructive" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => { if (confirm(`Delete ${s.name}?`)) setStatus('delete', s.id); }}>Delete</Button>
               </span>
             </div>
-            <details className="mt-2">
-              <summary className="cursor-pointer text-[11px] font-bold text-muted-foreground">Raw JSON</summary>
-              <pre className="mt-1 max-h-32 overflow-auto rounded-2xl bg-black/30 p-3 text-[11px] text-muted-foreground">{JSON.stringify(s, null, 2)}</pre>
+            <details className="mt-2 min-w-0">
+              <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg px-1 text-[11px] font-semibold text-[hsl(var(--md-on-surface-variant))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-9">Raw JSON</summary>
+              <pre className="mt-1 max-h-32 min-w-0 overflow-auto overscroll-contain rounded-xl bg-[hsl(var(--md-surface-container-lowest))] p-3 text-[11px] leading-snug text-[hsl(var(--md-on-surface-variant))]">{JSON.stringify(s, null, 2)}</pre>
             </details>
           </div>
         ))}
       </div>
 
-      {filtered.length === 0 && (
-        <div className="mt-10 rounded-3xl border border-dashed border-white/15 p-10 text-center text-sm text-muted-foreground">
-          No skins here yet. Community submits from the app appear as drafts. The app always ships 6 legacy presets offline.
+      {skins.loading && skins.items.length === 0 && (
+        <p role="status" className="px-2 py-10 text-center text-[13px] text-[hsl(var(--md-on-surface-variant))]">Loading skins. If nothing appears, choose Refresh above.</p>
+      )}
+
+      {filtered.length === 0 && !skins.loading && (
+        <div className="mt-6 rounded-2xl border border-dashed border-[hsl(var(--md-outline-variant)/0.7)] bg-[hsl(var(--md-surface-container-low))] p-6 text-center sm:mt-10 sm:p-10">
+          {q ? (
+            <>
+              <p className="text-[15px] font-bold">No matches for “{q.slice(0, 60)}”</p>
+              <p className="mx-auto mt-1 max-w-md text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">No skin name or author matches that search in this view. Clear the search or pick another tab above.</p>
+            </>
+          ) : skins.items.length === 0 ? (
+            <>
+              <p className="text-[15px] font-bold">No skins here yet</p>
+              <p className="mx-auto mt-1 max-w-md text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">Community submits from the app appear here as drafts. The app always ships 6 legacy presets offline.</p>
+            </>
+          ) : (
+            <>
+              <p className="text-[15px] font-bold">Nothing {tab === 'draft' ? 'drafted' : tab} right now</p>
+              <p className="mx-auto mt-1 max-w-md text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">There are skins in other states. Pick another tab above to see them.</p>
+            </>
+          )}
         </div>
       )}
     </div>

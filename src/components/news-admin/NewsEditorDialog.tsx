@@ -165,12 +165,12 @@ export function NewsEditorDialog({
     setForm((f) => ({ ...f, [k]: v }));
   };
 
-  // A custom action label is the text of the app popup's CTA button — it only
+  // A custom action label is the text of the app popup's CTA button: it only
   // exists when there is an Action URL. The server would silently drop the
   // label otherwise; make that rule plain instead of losing the text.
   const actionProblem = (f: Form): string | null =>
     (f.actionLabel ?? '').trim() && !(f.actionUrl ?? '').trim()
-      ? 'Action label needs an Action URL — the label is the text of the popup button. Without a URL the card shows "Got it" and the label is dropped.'
+      ? 'Action label needs an Action URL: the label is the text of the popup button. Without a URL the card shows "Got it" and the label is dropped. Add a URL or clear the label, then save again.'
       : null;
 
   const setPriority = (p: Form['priority']) => {
@@ -256,7 +256,7 @@ export function NewsEditorDialog({
       await onSave(next);
       setDirty(false);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Save failed');
+      setErr(`${e instanceof Error ? e.message : 'Save failed'}. Your edits are still here: fix the problem and try saving again.`);
     }
   };
 
@@ -270,10 +270,10 @@ export function NewsEditorDialog({
 
   const statusCaption =
     form.status === 'published'
-      ? 'Published → on /news within ~1 min (if time window is open)'
+      ? 'Published: on /news within about 1 min if the time window is open.'
       : form.status === 'draft'
-        ? 'Draft → invisible everywhere until published'
-        : 'Archived → history only, no popup';
+        ? 'Draft: invisible everywhere until published.'
+        : 'Archived: history only, no popup.';
 
   const isNew = !initial || !initial.id;
 
@@ -282,24 +282,25 @@ export function NewsEditorDialog({
   const preview = (
     <>
       <div
-        className={`rounded-xl px-4 py-3 text-sm font-bold ${
+        role="status"
+        className={`break-words rounded-xl px-4 py-3 text-[13px] font-bold leading-snug ${
           verdict.live
             ? 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]'
             : 'bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]'
         }`}
       >
         {verdict.live
-          ? `● Live now — appears on /news within ~1 min${form.publishAt ? ` (since ${describeWhen(form.publishAt)})` : ''}`
-          : `○ Not live: ${verdict.reason}`}
+          ? `Live now: appears on /news within about 1 min${form.publishAt ? ` (since ${describeWhen(form.publishAt)})` : ''}.`
+          : `Not live: ${verdict.reason}. Check the status and time window, then save again.`}
       </div>
       <div>
-        <Label className="mb-2 block text-xs uppercase tracking-widest text-[hsl(var(--md-on-surface-variant))]">Popup (what the app shows)</Label>
+        <Label className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Popup (what the app shows)</Label>
         <NewsPreviewCard item={form} />
       </div>
       <div>
-        <Label className="mb-2 block text-xs uppercase tracking-widest text-[hsl(var(--md-on-surface-variant))]">Website article (what /news shows)</Label>
-        <div className="rounded-2xl border border-[hsl(var(--md-outline-variant))] p-5">
-          <div className="mb-2 text-lg font-extrabold">{form.title || 'Title preview'}</div>
+        <Label className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Website article (what /news shows)</Label>
+        <div className="min-w-0 break-words rounded-2xl border border-[hsl(var(--md-outline-variant)/0.7)] bg-[hsl(var(--md-surface-container-lowest))] p-4 sm:p-5">
+          <div className="mb-2 break-words text-lg font-extrabold">{form.title || 'Title preview'}</div>
           <NewsBody body={form.body || 'Body preview…'} />
         </div>
       </div>
@@ -311,23 +312,25 @@ export function NewsEditorDialog({
       {/* Fixed-height rows: header / status strip / scrollable body / pinned
           actions. The form scrolls between them, so save errors and discard
           confirmation stay visible no matter how deep the user has scrolled. */}
-      <DialogContent className="max-h-[90vh] grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-5xl sm:rounded-3xl">
-        <DialogHeader className="px-6 pb-3 pt-6">
-          <DialogTitle className="pr-8 text-xl font-extrabold">{isNew ? 'New announcement' : 'Edit announcement'}</DialogTitle>
+      <DialogContent className="grid-rows-[auto_auto_minmax(0,1fr)_auto] max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-5xl sm:rounded-3xl">
+        <DialogHeader className="px-4 pb-3 pt-5 text-left sm:px-6 sm:pt-6">
+          <DialogTitle className="pr-10 text-lg font-extrabold sm:text-xl">{isNew ? 'New announcement' : 'Edit announcement'}</DialogTitle>
         </DialogHeader>
 
         {/* Status + priority share one strip: the two setup choices are visible
             up front without a full column each. Status is a joined segmented
             control, priority chips reuse the /news container colors. */}
-        <div className="flex flex-wrap items-start gap-x-8 gap-y-3 px-6 pb-1">
-          <div>
-            <Label className="mb-2 block text-xs uppercase tracking-widest text-[hsl(var(--md-on-surface-variant))]">Status</Label>
-            <div className="flex overflow-hidden rounded-xl border border-[hsl(var(--md-outline-variant))]">
+        <div className="flex flex-wrap items-start gap-x-8 gap-y-3 px-4 pb-1 sm:px-6">
+          <div className="min-w-0 max-w-full">
+            <Label className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Status</Label>
+            <div className="flex max-w-full overflow-hidden rounded-xl border border-[hsl(var(--md-outline-variant))]">
               {(['draft', 'published', 'archived'] as const).map((s) => (
                 <button
                   key={s}
+                  type="button"
+                  aria-pressed={form.status === s}
                   onClick={() => set('status', s)}
-                  className={`h-10 flex-1 border-l border-[hsl(var(--md-outline-variant))] px-5 text-sm font-bold capitalize first:border-l-0 transition-colors ${
+                  className={`h-10 min-h-11 min-w-0 flex-1 border-l border-[hsl(var(--md-outline-variant))] px-3 text-sm font-bold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--md-primary))] first:border-l-0 sm:min-h-10 sm:px-5 ${
                     form.status === s
                       ? 'bg-primary text-primary-foreground'
                       : 'text-[hsl(var(--md-on-surface-variant))] hover:bg-[hsl(var(--md-surface-container-low))]'
@@ -339,15 +342,17 @@ export function NewsEditorDialog({
             </div>
             <p className="mt-1 text-xs text-[hsl(var(--md-on-surface-variant))]">{statusCaption}</p>
           </div>
-          <div>
-            <Label className="mb-2 block text-xs uppercase tracking-widest text-[hsl(var(--md-on-surface-variant))]">Priority</Label>
+          <div className="min-w-0">
+            <Label className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Priority</Label>
             <div className="flex flex-wrap gap-1.5">
               {(['info', 'feature', 'fix', 'promo', 'critical'] as const).map((p) => (
                 <button
                   key={p}
+                  type="button"
+                  aria-pressed={form.priority === p}
                   onClick={() => setPriority(p)}
                   style={form.priority === p ? newsPriorityChipStyle(p) : undefined}
-                  className={`rounded-xl border px-3.5 py-2 text-sm font-bold capitalize transition-colors ${
+                  className={`min-h-11 rounded-xl border px-3.5 py-2 text-sm font-bold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--md-surface))] sm:min-h-0 ${
                     form.priority === p
                       ? 'border-transparent'
                       : 'border-[hsl(var(--md-outline-variant))] text-[hsl(var(--md-on-surface-variant))] hover:bg-[hsl(var(--md-surface-container-low))]'
@@ -358,16 +363,16 @@ export function NewsEditorDialog({
               ))}
             </div>
             {form.priority === 'critical' && (
-              <p className="mt-1 text-xs text-[hsl(var(--md-error))]">Critical bypasses user toggles — use sparingly.</p>
+              <p className="mt-1 text-xs text-[hsl(var(--md-error))]">Critical bypasses user toggles: use sparingly.</p>
             )}
           </div>
         </div>
 
         {/* Scrollable body: the form on the left, the live preview pinned on
-            the right on large screens — write and see the result without
+            the right on large screens: write and see the result without
             switching to a preview tab. On phones the preview stacks below. */}
-        <div className="min-h-0 overflow-y-auto px-6 pb-3 pt-4">
-          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-7">
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-3 pt-4 sm:px-6">
+          <div className="min-w-0 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-7">
             <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)}>
               <TabsList className="sticky top-0 z-10 rounded-xl">
                 <TabsTrigger value="content" className="rounded-xl">Content{tabErrors.content ? ` (${tabErrors.content})` : ''}</TabsTrigger>
@@ -377,10 +382,10 @@ export function NewsEditorDialog({
 
               <TabsContent value="content" className="grid gap-4 pt-4">
                 <div>
-                  <Label className="mb-2 block text-xs uppercase tracking-widest text-[hsl(var(--md-on-surface-variant))]">Template</Label>
+                  <Label className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Template</Label>
                   <div className="flex flex-wrap gap-2">
                     {TEMPLATES.map((t) => (
-                      <Button key={t.name} variant="outline" size="sm" className="rounded-xl" onClick={() => applyTemplate(t)}>
+                      <Button key={t.name} variant="outline" size="sm" className="min-h-11 rounded-xl sm:min-h-9" onClick={() => applyTemplate(t)}>
                         {t.name}
                       </Button>
                     ))}
@@ -389,7 +394,7 @@ export function NewsEditorDialog({
                 </div>
                 <div className="grid gap-2">
                   <Label>Title ({form.title.length}/120)</Label>
-                  <Input autoFocus value={form.title} maxLength={120} onChange={(e) => set('title', e.target.value)} placeholder="What's new in 1.2" className="rounded-xl" />
+                  <Input autoFocus value={form.title} maxLength={120} onChange={(e) => set('title', e.target.value)} placeholder="What's new in 1.2" className="min-w-0 rounded-xl" />
                 </div>
                 <div className="grid gap-2">
                   <Label>Body ({form.body.length}/2000, markdown, no HTML)</Label>
@@ -404,21 +409,21 @@ export function NewsEditorDialog({
                       { l: 'Quote', fn: () => insertAtCursor('', '', '> ') },
                       { l: 'Code', fn: () => insertAtCursor('```\n', '\n```') },
                     ].map((b) => (
-                      <Button key={b.l} variant="ghost" size="sm" className="rounded-xl px-3 font-mono" onClick={b.fn}>
+                      <Button key={b.l} variant="ghost" size="sm" className="min-h-11 rounded-xl px-3 font-mono sm:min-h-9" onClick={b.fn}>
                         {b.l}
                       </Button>
                     ))}
                   </div>
-                  <Textarea ref={bodyRef} value={form.body} maxLength={2000} rows={10} onChange={(e) => set('body', e.target.value)} placeholder="## Highlights&#10;&#10;- **Faster** downloads&#10;- [Changelog](https://…)" className="rounded-xl font-mono text-sm" />
+                  <Textarea ref={bodyRef} value={form.body} maxLength={2000} rows={10} onChange={(e) => set('body', e.target.value)} placeholder="## Highlights&#10;&#10;- **Faster** downloads&#10;- [Changelog](https://…)" className="min-w-0 rounded-xl font-mono text-sm" />
                   <p className="text-xs text-[hsl(var(--md-on-surface-variant))]">Renders on popup, history, /news and admin preview: headings, bold/italic/code, links, lists, quotes, code blocks, tables.</p>
                 </div>
                 <div className="grid gap-2">
                   <Label>Image (upload to imgbb, or paste URL)</Label>
-                  <div className="flex gap-2">
-                    <Input value={form.imageUrl ?? ''} onChange={(e) => set('imageUrl', e.target.value || null)} placeholder="https://…" className="rounded-xl" />
+                  <div className="flex min-w-0 gap-2">
+                    <Input value={form.imageUrl ?? ''} onChange={(e) => set('imageUrl', e.target.value || null)} placeholder="https://…" className="min-w-0 flex-1 rounded-xl" />
                     <Button
                       variant="outline"
-                      className="shrink-0 rounded-xl"
+                      className="min-h-11 shrink-0 rounded-xl sm:min-h-10"
                       disabled={uploading}
                       onClick={() => fileRef.current?.click()}
                     >
@@ -452,60 +457,60 @@ export function NewsEditorDialog({
                   )}
                   <p className="text-xs text-[hsl(var(--md-on-surface-variant))]">Images are downscaled in-browser (max 1600px, JPEG) then hosted on imgbb.</p>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="grid gap-2">
+                <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                  <div className="grid min-w-0 gap-2">
                     <Label>Action label ({(form.actionLabel ?? '').length}/50)</Label>
-                    <Input value={form.actionLabel ?? ''} maxLength={50} onChange={(e) => set('actionLabel', e.target.value || null)} placeholder="Try it" className="rounded-xl" />
+                    <Input value={form.actionLabel ?? ''} maxLength={50} onChange={(e) => set('actionLabel', e.target.value || null)} placeholder="Try it" className="min-w-0 rounded-xl" />
                   </div>
-                  <div className="grid gap-2">
+                  <div className="grid min-w-0 gap-2">
                     <Label>Action URL</Label>
-                    <Input value={form.actionUrl ?? ''} onChange={(e) => set('actionUrl', e.target.value || null)} placeholder="https://… (discord, vercel, etc.), toolz://… or discord://…" className="rounded-xl" />
+                    <Input value={form.actionUrl ?? ''} onChange={(e) => set('actionUrl', e.target.value || null)} placeholder="https://… (discord, vercel, etc.), toolz://… or discord://…" className="min-w-0 rounded-xl" />
                   </div>
                   {(form.actionLabel ?? '').trim() && !(form.actionUrl ?? '').trim() ? (
-                    <p className="col-span-2 text-xs font-semibold text-[hsl(var(--md-on-tertiary-container))]">
-                      Action label needs an Action URL — the label is the text of the popup button. Without a URL the card shows “Got it” and the label is dropped.
+                    <p className="break-words text-xs font-semibold leading-snug text-[hsl(var(--md-on-tertiary-container))] sm:col-span-2">
+                      Action label needs an Action URL: the label is the text of the popup button. Without a URL the card shows “Got it” and the label is dropped.
                     </p>
                   ) : null}
                 </div>
               </TabsContent>
 
               <TabsContent value="targeting" className="grid gap-4 pt-4">
-                <Button variant="outline" className="w-fit rounded-xl" onClick={() => { setDirty(true); setForm((f) => ({ ...f, minAppVersion: null, maxAppVersion: null, onlyVersions: [], excludedVersions: [] })); }}>
+                <Button variant="outline" className="min-h-11 w-fit rounded-xl sm:min-h-10" onClick={() => { setDirty(true); setForm((f) => ({ ...f, minAppVersion: null, maxAppVersion: null, onlyVersions: [], excludedVersions: [] })); }}>
                   Reset to everyone
                 </Button>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="grid gap-2">
+                <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                  <div className="grid min-w-0 gap-2">
                     <Label>Min version (optional)</Label>
-                    <Input value={form.minAppVersion ?? ''} onChange={(e) => set('minAppVersion', e.target.value || null)} placeholder="1.1.0" className="rounded-xl" />
+                    <Input value={form.minAppVersion ?? ''} onChange={(e) => set('minAppVersion', e.target.value || null)} placeholder="1.1.0" className="min-w-0 rounded-xl" />
                   </div>
-                  <div className="grid gap-2">
+                  <div className="grid min-w-0 gap-2">
                     <Label>Max version (optional)</Label>
-                    <Input value={form.maxAppVersion ?? ''} onChange={(e) => set('maxAppVersion', e.target.value || null)} placeholder="1.9.9" className="rounded-xl" />
+                    <Input value={form.maxAppVersion ?? ''} onChange={(e) => set('maxAppVersion', e.target.value || null)} placeholder="1.9.9" className="min-w-0 rounded-xl" />
                   </div>
                 </div>
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-2">
                   <Label>Only versions (comma separated, empty = all)</Label>
-                  <div className="flex gap-2">
-                    <Input value={(form.onlyVersions ?? []).join(', ')} onChange={(e) => set('onlyVersions', e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} placeholder="1.1.6, 1.2.0" className="rounded-xl" />
-                    <Button variant="outline" className="shrink-0 rounded-xl" onClick={() => set('onlyVersions', latestVersion ? [latestVersion] : [])}>
+                  <div className="flex min-w-0 gap-2">
+                    <Input value={(form.onlyVersions ?? []).join(', ')} onChange={(e) => set('onlyVersions', e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} placeholder="1.1.6, 1.2.0" className="min-w-0 flex-1 rounded-xl" />
+                    <Button variant="outline" className="min-h-11 shrink-0 rounded-xl sm:min-h-10" onClick={() => set('onlyVersions', latestVersion ? [latestVersion] : [])}>
                       Latest ({latestVersion})
                     </Button>
                   </div>
                 </div>
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-2">
                   <Label>Excluded versions (comma separated)</Label>
-                  <Input value={(form.excludedVersions ?? []).join(', ')} onChange={(e) => set('excludedVersions', e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} placeholder="1.1.5-beta" className="rounded-xl" />
+                  <Input value={(form.excludedVersions ?? []).join(', ')} onChange={(e) => set('excludedVersions', e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} placeholder="1.1.5-beta" className="min-w-0 rounded-xl" />
                 </div>
-                <div className="rounded-xl border border-[hsl(var(--md-outline-variant))] p-4 text-sm">
+                <div className="min-w-0 rounded-xl border border-[hsl(var(--md-outline-variant)/0.7)] bg-[hsl(var(--md-surface-container-low))] p-4 text-[13px]">
                   <div className="mb-2 font-bold">Who sees this</div>
-                  <p className="text-[hsl(var(--md-on-surface-variant))]">
+                  <p className="break-words text-[hsl(var(--md-on-surface-variant))]">
                     {describeTargeting({ ...form, onlyVersions: form.onlyVersions ?? [], excludedVersions: form.excludedVersions ?? [] })}
                   </p>
-                  <div className="mt-3 flex items-center gap-2">
-                    <Input value={simVersion} onChange={(e) => setSimVersion(e.target.value)} placeholder="Test version, e.g. 1.1.6" className="max-w-[200px] rounded-xl" />
+                  <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+                    <Input value={simVersion} onChange={(e) => setSimVersion(e.target.value)} placeholder="Test version, e.g. 1.1.6" className="min-h-11 min-w-0 max-w-[200px] flex-1 rounded-xl sm:min-h-10" />
                     {simResult !== null && (
-                      <span className={`font-bold ${simResult ? 'text-[hsl(var(--md-on-secondary-container))]' : 'text-[hsl(var(--md-error))]'}`}>
-                        {simResult ? '✓ sees it' : '✕ hidden'}
+                      <span role="status" className={`font-bold ${simResult ? 'text-[hsl(var(--md-on-secondary-container))]' : 'text-[hsl(var(--md-error))]'}`}>
+                        {simResult ? 'Sees it' : 'Hidden for this version'}
                       </span>
                     )}
                   </div>
@@ -514,15 +519,17 @@ export function NewsEditorDialog({
 
               <TabsContent value="behavior" className="grid gap-4 pt-4">
                 <div>
-                  <Label className="mb-2 block text-xs uppercase tracking-widest text-[hsl(var(--md-on-surface-variant))]">Recurrence preset</Label>
+                  <Label className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Recurrence preset</Label>
                   <div className="flex flex-wrap gap-2">
                     {FREQUENCY_PRESETS.map((p) => {
                       const active = form.frequency === p.frequency && (p.frequency !== 'interval' || form.intervalHours === p.intervalHours);
                       return (
                         <button
                           key={p.name}
+                          type="button"
+                          aria-pressed={active}
                           onClick={() => { setDirty(true); setForm((f) => ({ ...f, frequency: p.frequency, intervalHours: p.intervalHours, maxImpressions: p.maxImpressions })); }}
-                          className={`rounded-xl border px-4 py-2 text-sm font-bold transition-all active:scale-95 ${active ? 'bg-primary text-primary-foreground' : 'border-[hsl(var(--md-outline-variant))] text-[hsl(var(--md-on-surface-variant))]'}`}
+                          className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--md-surface))] sm:min-h-0 ${active ? 'border-transparent bg-primary text-primary-foreground' : 'border-[hsl(var(--md-outline-variant)/0.7)] text-[hsl(var(--md-on-surface-variant))] hover:bg-[hsl(var(--md-surface-container-low))]'}`}
                         >
                           {p.name}
                         </button>
@@ -530,24 +537,24 @@ export function NewsEditorDialog({
                     })}
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="grid gap-2">
+                <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                  <div className="grid min-w-0 gap-2">
                     <Label>Frequency</Label>
-                    <select value={form.frequency} onChange={(e) => set('frequency', e.target.value as Form['frequency'])} className="h-10 rounded-xl border border-input bg-background px-3 text-sm">
+                    <select value={form.frequency} onChange={(e) => set('frequency', e.target.value as Form['frequency'])} className="h-10 min-h-11 min-w-0 rounded-xl border border-[hsl(var(--md-outline-variant)/0.7)] bg-[hsl(var(--md-surface-container-high))] px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-10">
                       {newsFrequencies.map((f) => <option key={f} value={f}>{f}</option>)}
                     </select>
                   </div>
-                  <div className="grid gap-2">
+                  <div className="grid min-w-0 gap-2">
                     <Label>Every N hours</Label>
-                    <Input type="number" min={1} max={720} value={form.intervalHours ?? ''} onChange={(e) => set('intervalHours', e.target.value ? Number(e.target.value) : null)} className="rounded-xl" />
+                    <Input type="number" min={1} max={720} value={form.intervalHours ?? ''} onChange={(e) => set('intervalHours', e.target.value ? Number(e.target.value) : null)} className="min-w-0 rounded-xl" />
                   </div>
                 </div>
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-2">
                   <Label>Max impressions per device (empty = unlimited)</Label>
-                  <Input type="number" min={1} max={100} value={form.maxImpressions ?? ''} onChange={(e) => set('maxImpressions', e.target.value ? Number(e.target.value) : null)} className="rounded-xl" />
+                  <Input type="number" min={1} max={100} value={form.maxImpressions ?? ''} onChange={(e) => set('maxImpressions', e.target.value ? Number(e.target.value) : null)} className="min-w-0 rounded-xl" />
                 </div>
                 <div>
-                  <Label className="mb-2 block text-xs uppercase tracking-widest text-[hsl(var(--md-on-surface-variant))]">Disappear after (auto-delete from devices)</Label>
+                  <Label className="mb-2 block text-[13px] font-semibold text-[hsl(var(--md-on-surface-variant))]">Disappear after (auto-delete from devices)</Label>
                   <div className="flex flex-wrap gap-2">
                     {[
                       { l: 'Never', hours: null as number | null },
@@ -558,6 +565,7 @@ export function NewsEditorDialog({
                     ].map((b) => (
                       <button
                         key={b.l}
+                        type="button"
                         onClick={() => {
                           setDirty(true);
                           if (b.hours === null) {
@@ -568,7 +576,7 @@ export function NewsEditorDialog({
                             setForm((f) => ({ ...f, disappearing: true, expiresAt: new Date(base + (b.hours as number) * 3_600_000).toISOString() }));
                           }
                         }}
-                        className={`rounded-xl border px-4 py-2 text-sm font-bold transition-all active:scale-95 ${(b.hours === null ? !form.disappearing : form.disappearing) ? 'bg-primary text-primary-foreground' : 'border-[hsl(var(--md-outline-variant))] text-[hsl(var(--md-on-surface-variant))]'}`}
+                        className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--md-surface))] sm:min-h-0 ${(b.hours === null ? !form.disappearing : form.disappearing) ? 'border-transparent bg-primary text-primary-foreground' : 'border-[hsl(var(--md-outline-variant)/0.7)] text-[hsl(var(--md-on-surface-variant))] hover:bg-[hsl(var(--md-surface-container-low))]'}`}
                       >
                         {b.l}
                       </button>
@@ -580,21 +588,21 @@ export function NewsEditorDialog({
                       : 'Stays in history after expiring (unless "Keep in history" is off).'}
                   </p>
                 </div>
-                <div className="grid grid-cols-2 gap-3 text-sm font-medium">
+                <div className="grid min-w-0 gap-3 text-sm font-medium min-[520px]:grid-cols-2">
                   {(['pinned', 'dismissible', 'showInHistory', 'notify'] as const).map((k) => (
-                    <label key={k} className="flex items-center justify-between rounded-xl border border-[hsl(var(--md-outline-variant))] px-4 py-3">
-                      <span>{k === 'notify' ? 'Post notification' : k === 'dismissible' ? 'Allow dismiss' : k === 'showInHistory' ? 'Keep in history' : 'Pin to top'}</span>
+                    <label key={k} className="flex min-h-11 min-w-0 items-center justify-between gap-3 rounded-xl border border-[hsl(var(--md-outline-variant)/0.7)] bg-[hsl(var(--md-surface-container-low))] px-4 py-3">
+                      <span className="min-w-0">{k === 'notify' ? 'Post notification' : k === 'dismissible' ? 'Allow dismiss' : k === 'showInHistory' ? 'Keep in history' : 'Pin to top'}</span>
                       <Switch checked={!!form[k]} onCheckedChange={(v) => set(k, v as Form[typeof k])} />
                     </label>
                   ))}
-                  <div className="col-span-2 rounded-xl border border-[hsl(var(--md-outline-variant))] px-4 py-3 text-sm text-[hsl(var(--md-on-surface-variant))]">
+                  <div className="rounded-xl border border-[hsl(var(--md-outline-variant)/0.7)] px-4 py-3 text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))] min-[520px]:col-span-2">
                     Blocking dialog is automatic for critical priority (requiresAction).
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="grid gap-2">
+                <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                  <div className="grid min-w-0 gap-2">
                     <Label>Publish at (empty = now, your local time)</Label>
-                    <Input type="datetime-local" value={toLocal(form.publishAt ?? null)} onChange={(e) => set('publishAt', fromLocal(e.target.value))} className="rounded-xl" />
+                    <Input type="datetime-local" value={toLocal(form.publishAt ?? null)} onChange={(e) => set('publishAt', fromLocal(e.target.value))} className="min-w-0 rounded-xl" />
                     {form.publishAt && (
                       <p className="text-xs text-[hsl(var(--md-on-surface-variant))]" title={form.publishAt}>
                         = {new Date(form.publishAt).toLocaleString()} local · stored as UTC
@@ -607,13 +615,13 @@ export function NewsEditorDialog({
                         { l: 'Tomorrow 9:00', fn: () => set('publishAt', atMidnightPlus(1)) },
                         { l: '+7d', fn: () => set('publishAt', atMidnightPlus(7)) },
                       ].map((b) => (
-                        <Button key={b.l} variant="ghost" size="sm" className="rounded-xl px-3" onClick={b.fn}>{b.l}</Button>
+                        <Button key={b.l} variant="ghost" size="sm" className="min-h-11 rounded-xl px-3 sm:min-h-9" onClick={b.fn}>{b.l}</Button>
                       ))}
                     </div>
                   </div>
-                  <div className="grid gap-2">
+                  <div className="grid min-w-0 gap-2">
                     <Label>Expires at (empty = never, your local time)</Label>
-                    <Input type="datetime-local" value={toLocal(form.expiresAt ?? null)} onChange={(e) => set('expiresAt', fromLocal(e.target.value))} className="rounded-xl" />
+                    <Input type="datetime-local" value={toLocal(form.expiresAt ?? null)} onChange={(e) => set('expiresAt', fromLocal(e.target.value))} className="min-w-0 rounded-xl" />
                     {form.expiresAt && (
                       <p className="text-xs text-[hsl(var(--md-on-surface-variant))]" title={form.expiresAt}>
                         = {new Date(form.expiresAt).toLocaleString()} local · stored as UTC
@@ -625,7 +633,7 @@ export function NewsEditorDialog({
                         { l: '+7d', fn: () => set('expiresAt', atMidnightPlus(7)) },
                         { l: '+30d', fn: () => set('expiresAt', atMidnightPlus(30)) },
                       ].map((b) => (
-                        <Button key={b.l} variant="ghost" size="sm" className="rounded-xl px-3" onClick={b.fn}>{b.l}</Button>
+                        <Button key={b.l} variant="ghost" size="sm" className="min-h-11 rounded-xl px-3 sm:min-h-9" onClick={b.fn}>{b.l}</Button>
                       ))}
                     </div>
                   </div>
@@ -645,29 +653,29 @@ export function NewsEditorDialog({
         </div>
 
         {/* Pinned footer: save errors and the discard warning live above the
-            actions, inside the fixed grid row — they stay on screen without
+            actions, inside the fixed grid row: they stay on screen without
             any sticky-scroll tricks. */}
-        <div className="border-t border-[hsl(var(--md-outline-variant)/0.6)] px-6 pt-3">
+        <div className="border-t border-[hsl(var(--md-outline-variant)/0.6)] px-4 pt-3 sm:px-6">
           {err && (
-            <div className="rounded-xl bg-[hsl(var(--md-error-container))] px-4 py-3 text-sm font-semibold text-[hsl(var(--md-on-error-container))]">
+            <div role="alert" className="max-h-28 overflow-y-auto break-words rounded-xl bg-[hsl(var(--md-error-container))] px-4 py-3 text-[13px] font-semibold leading-snug text-[hsl(var(--md-on-error-container))]">
               {err}
             </div>
           )}
           {confirmDiscard ? (
-            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[hsl(var(--md-tertiary-container))] px-4 py-3 text-sm font-semibold text-[hsl(var(--md-on-tertiary-container))]">
-              Discard unsaved changes?
-              <span className="ml-auto flex gap-2">
-                <Button variant="outline" size="sm" className="rounded-xl" onClick={() => setConfirmDiscard(false)}>Keep editing</Button>
-                <Button variant="destructive" size="sm" className="rounded-xl" onClick={onClose}>Discard</Button>
+            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-[hsl(var(--md-tertiary-container))] px-4 py-3 text-[13px] font-semibold leading-snug text-[hsl(var(--md-on-tertiary-container))]">
+              Discard unsaved changes? Your edits will be lost.
+              <span className="ml-auto flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" className="min-h-11 rounded-xl sm:min-h-9" onClick={() => setConfirmDiscard(false)}>Keep editing</Button>
+                <Button variant="destructive" size="sm" className="min-h-11 rounded-xl sm:min-h-9" onClick={onClose}>Discard</Button>
               </span>
             </div>
           ) : null}
-          <div className="flex flex-wrap justify-end gap-2 py-4">
-            <Button variant="outline" className="rounded-xl" onClick={tryClose}>Cancel</Button>
+          <div className="flex flex-wrap justify-end gap-2 py-3 sm:py-4 max-sm:[&>*]:flex-1">
+            <Button variant="outline" className="min-h-11 rounded-xl sm:min-h-10" onClick={tryClose}>Cancel</Button>
             {(!initial || !initial.id || initial.status !== 'published') && (
               <Button
                 variant="secondary"
-                className="rounded-xl font-bold"
+                className="min-h-11 rounded-xl font-bold sm:min-h-10"
                 disabled={saving}
                 onClick={() => saveWith({ status: 'draft' })}
               >
@@ -677,7 +685,7 @@ export function NewsEditorDialog({
             {initial?.id && initial.status === 'published' && (
               <Button
                 variant="secondary"
-                className="rounded-xl font-bold"
+                className="min-h-11 rounded-xl font-bold sm:min-h-10"
                 disabled={saving}
                 onClick={() => saveWith({ status: 'draft' })}
               >
@@ -685,7 +693,7 @@ export function NewsEditorDialog({
               </Button>
             )}
             <Button
-              className="rounded-xl font-bold"
+              className="min-h-11 rounded-xl font-bold sm:min-h-10"
               disabled={saving}
               onClick={() => saveWith(isNew ? { status: 'published', publishAt: null } : {})}
             >

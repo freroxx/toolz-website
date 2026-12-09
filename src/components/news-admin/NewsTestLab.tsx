@@ -38,37 +38,39 @@ export function NewsTestLab({
   }, [item, version]);
 
   return (
-    <Card className="rounded-2xl">
-      <CardHeader>
-        <CardTitle className="text-base font-extrabold">Test lab — dry run, no writes</CardTitle>
-        <p className="text-xs text-[hsl(var(--md-on-surface-variant))]">Pick an item + app version. Local rules answer instantly; server check is authoritative.</p>
+    <Card className="min-w-0 rounded-2xl border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-low))]">
+      <CardHeader className="p-4 pb-3 sm:p-5 sm:pb-3">
+        <CardTitle className="text-base font-extrabold">Test lab: dry run, no writes</CardTitle>
+        <p className="mt-1 text-xs leading-snug text-[hsl(var(--md-on-surface-variant))]">Pick an item and app version. Local rules answer instantly; the server check is authoritative.</p>
       </CardHeader>
-      <CardContent className="grid gap-3 text-sm">
-        <div className="grid gap-2 md:grid-cols-2">
-          <div className="grid gap-2">
-            <Label>Item</Label>
+      <CardContent className="grid gap-3 px-4 pb-4 text-[13px] sm:px-5 sm:pb-5">
+        <div className="grid min-w-0 gap-3 md:grid-cols-2">
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="testlab-item">Item</Label>
             <select
+              id="testlab-item"
               value={itemId}
               onChange={(e) => { setItemId(e.target.value); setServerResult(null); }}
-              className="h-10 rounded-2xl border border-input bg-background px-3 text-sm"
+              className="h-10 min-h-11 min-w-0 rounded-xl border border-[hsl(var(--md-outline-variant)/0.7)] bg-[hsl(var(--md-surface-container-high))] px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-10"
             >
-              <option value="">Select…</option>
+              <option value="">Select an item…</option>
               {items.map((n) => (
                 <option key={n.id} value={n.id}>{n.title.slice(0, 60)} · {n.status}</option>
               ))}
             </select>
           </div>
-          <div className="grid gap-2">
-            <Label>App version</Label>
-            <Input value={version} onChange={(e) => { setVersion(e.target.value); setServerResult(null); }} placeholder="1.1.6" className="rounded-xl" />
+          <div className="grid min-w-0 gap-2">
+            <Label htmlFor="testlab-version">App version</Label>
+            <Input id="testlab-version" value={version} onChange={(e) => { setVersion(e.target.value); setServerResult(null); }} placeholder="1.1.6" className="min-h-11 min-w-0 rounded-xl sm:min-h-10" />
           </div>
         </div>
+        {!item && <p className="text-[hsl(var(--md-on-surface-variant))]">No item selected yet. Choose an item above to see whether that version would see it, then confirm with the server if you need the authoritative answer.</p>}
         {item && local && (
           <>
             <div className="flex flex-wrap gap-2">
               <Badge variant="outline" className="rounded-full">{describeTargeting(item)}</Badge>
               <Badge className={`rounded-full border-transparent ${local.live ? 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]' : 'bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]'}`}>
-                {local.live ? 'WOULD SEE' : 'HIDDEN'}
+                {local.live ? 'Would see' : 'Hidden'}
               </Badge>
               {!local.verdict.live && <Badge variant="outline" className="rounded-full">{local.verdict.reason}</Badge>}
               {!local.eligible && <Badge variant="outline" className="rounded-full">version-blocked</Badge>}
@@ -84,16 +86,16 @@ export function NewsTestLab({
               <Button
                 size="sm"
                 variant="outline"
-                className="rounded-xl"
+                className="min-h-11 rounded-xl sm:min-h-9"
                 disabled={checking}
                 onClick={async () => {
                   setChecking(true);
                   setServerResult(null);
                   try {
                     const r = await onSimulate(item, version.trim() || '0.0.0');
-                    setServerResult(r.live ? `Server: LIVE (${r.verdict ?? 'live'})` : `Server: hidden — ${(r.reasons ?? []).join('; ') || r.verdict}`);
+                    setServerResult(r.live ? `Server: live (${r.verdict ?? 'live'}).` : `Server: hidden, ${(r.reasons ?? []).join('; ') || r.verdict}.`);
                   } catch (e) {
-                    setServerResult(e instanceof Error ? e.message : 'Server check failed');
+                    setServerResult(`Server check failed: ${e instanceof Error ? e.message : 'unknown error'}. Try Confirm with server again.`);
                   } finally {
                     setChecking(false);
                   }
@@ -101,7 +103,7 @@ export function NewsTestLab({
               >
                 {checking ? 'Checking…' : 'Confirm with server'}
               </Button>
-              {serverResult && <p className="mt-2 text-xs text-[hsl(var(--md-on-surface-variant))]">{serverResult}</p>}
+              {serverResult && <p role="status" className="mt-2 break-words text-xs leading-snug text-[hsl(var(--md-on-surface-variant))]">{serverResult}</p>}
             </div>
           </>
         )}

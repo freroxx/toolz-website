@@ -1,6 +1,8 @@
 import rawManifest from "@/generated/app-manifest.json";
 import { appManifestSchema, type AppManifest, type ManifestCategory, type ManifestTool } from "@/lib/app-manifest.schema";
 
+export { androidVersionLabel } from "@/lib/release";
+
 export const appManifest: AppManifest = appManifestSchema.parse(rawManifest);
 
 export interface Tool {

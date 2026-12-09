@@ -7,14 +7,30 @@ on:
     - cron: "17 4 * * *"
   workflow_dispatch: {}
 
+# Serialize sync runs so overlapping dispatches cannot race each other's pushes.
+concurrency:
+  group: sync-app
+  cancel-in-progress: false
+
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+      # ubuntu-latest ships neither ImageMagick nor ffmpeg, which the sync
+      # script uses to resize curated screenshots. Best effort: if this
+      # fails, the script falls back to copying the original screenshots.
+      - name: Install ImageMagick (for screenshot resizing)
+        continue-on-error: true
+        run: |
+          if ! command -v magick >/dev/null && ! command -v convert >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq imagemagick
+          fi
       - run: bun install --frozen-lockfile
       - name: Sync from toolz repo
         env:
@@ -28,4 +44,10 @@ jobs:
           git config user.name "toolz-bot"
           git config user.email "bot@toolz.local"
           git add src/generated public/app
-          git diff --cached --quiet || (git commit -m "chore(sync): app manifest $(date -u +%F)" && git push)
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "chore(sync): app manifest $(date -u +%F)"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push

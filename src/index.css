@@ -211,6 +211,9 @@
 
   html {
     scroll-behavior: smooth;
+    /* Reserve the scrollbar gutter so scroll locks (dialogs) never shift layout. */
+    scrollbar-gutter: stable;
+    overscroll-behavior-y: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     -webkit-tap-highlight-color: transparent;
@@ -282,8 +285,8 @@
   }
 
   ::selection {
-    background-color: hsl(var(--md-primary) / 0.3);
-    color: hsl(var(--md-on-surface));
+    background-color: hsl(var(--md-secondary-container));
+    color: hsl(var(--md-on-secondary-container));
   }
 }
 
@@ -332,8 +335,15 @@
     border-radius: inherit;
   }
   .m3-btn-filled:hover::before { background: hsl(var(--md-on-primary) / 0.08); }
+  .m3-btn-filled:active::before { background: hsl(var(--md-on-primary) / 0.12); }
   .m3-btn-filled:active { transform: scale(0.94); }
   .m3-btn-filled:hover { box-shadow: 0 1px 2px hsl(var(--md-shadow) / 0.3), 0 1px 3px 1px hsl(var(--md-shadow) / 0.15); }
+  .m3-btn-filled:disabled {
+    background: hsl(var(--md-on-surface) / 0.12);
+    color: hsl(var(--md-on-surface) / 0.38);
+    box-shadow: none;
+    cursor: not-allowed;
+  }
 
   /* Tonal Button */
   .m3-btn-tonal {
@@ -360,11 +370,29 @@
     white-space: nowrap;
     user-select: none;
   }
+  .m3-btn-tonal::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: hsl(var(--md-on-secondary-container) / 0);
+    transition: background var(--md-duration-short4) var(--md-easing-standard);
+    border-radius: inherit;
+  }
+  .m3-btn-tonal:hover::before { background: hsl(var(--md-on-secondary-container) / 0.08); }
+  .m3-btn-tonal:active::before { background: hsl(var(--md-on-secondary-container) / 0.12); }
   .m3-btn-tonal:hover {
     box-shadow: 0 1px 3px hsl(var(--md-shadow) / 0.25), 0 2px 4px 1px hsl(var(--md-shadow) / 0.12);
     transform: translateY(-1px);
   }
   .m3-btn-tonal:active { transform: scale(0.94); }
+  .m3-btn-tonal:disabled {
+    background: hsl(var(--md-on-surface) / 0.12);
+    color: hsl(var(--md-on-surface) / 0.38);
+    box-shadow: none;
+    transform: none;
+    cursor: not-allowed;
+  }
+  .m3-btn-tonal:disabled::before { background: transparent; }
 
   /* Outlined Button */
   .m3-btn-outlined {
@@ -397,7 +425,14 @@
     border-color: hsl(var(--md-primary));
     transform: translateY(-1px);
   }
-  .m3-btn-outlined:active { transform: scale(0.94); }
+  .m3-btn-outlined:active { background: hsl(var(--md-primary) / 0.12); transform: scale(0.94); }
+  .m3-btn-outlined:disabled {
+    color: hsl(var(--md-on-surface) / 0.38);
+    border-color: hsl(var(--md-on-surface) / 0.12);
+    background: transparent;
+    transform: none;
+    cursor: not-allowed;
+  }
 
   /* Extended FAB */
   .m3-fab-extended {
@@ -521,111 +556,119 @@
     color: hsl(var(--md-on-secondary-container));
   }
 
-  /* Display typography - strictly M3 */
+  /* Type scale: M3 size/line-height/tracking tokens. Display sizes stay
+     fluid (clamp) for the web and add wdth emphasis via font-stretch;
+     only the wdth axis is listed so font-weight still applies. */
   .m3-display-large {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: clamp(48px, 8vw, 96px);
     font-weight: 700;
     line-height: 1.05;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.022em;
+    font-stretch: 112%;
+    font-variation-settings: "wdth" 112;
   }
   .m3-display-medium {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: clamp(36px, 6vw, 64px);
     font-weight: 700;
     line-height: 1.1;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
+    font-stretch: 110%;
+    font-variation-settings: "wdth" 110;
   }
   .m3-display-small {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: clamp(28px, 4vw, 48px);
     font-weight: 600;
     line-height: 1.15;
-    letter-spacing: 0;
+    letter-spacing: -0.01em;
+    font-stretch: 108%;
+    font-variation-settings: "wdth" 108;
   }
   .m3-headline-large {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 32px;
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: 0;
-  }
-  .m3-headline-medium {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
-    font-size: 28px;
     font-weight: 600;
     line-height: 1.25;
     letter-spacing: 0;
   }
+  .m3-headline-medium {
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.286;
+    letter-spacing: 0;
+  }
   .m3-headline-small {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 24px;
     font-weight: 600;
-    line-height: 1.33;
+    line-height: 1.333;
     letter-spacing: 0;
   }
   .m3-title-large {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 22px;
-    font-weight: 600;
-    line-height: 1.3;
+    font-weight: 500;
+    line-height: 1.273;
     letter-spacing: 0;
   }
   .m3-title-medium {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 16px;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 1.5;
-    letter-spacing: 0.01em;
+    letter-spacing: 0.006em;
   }
   .m3-title-small {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 14px;
-    font-weight: 600;
-    line-height: 1.4;
-    letter-spacing: 0.01em;
+    font-weight: 500;
+    line-height: 1.429;
+    letter-spacing: 0.007em;
   }
   .m3-body-large {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
-    font-size: 18px;
-    font-weight: 400;
-    line-height: 1.6;
-    letter-spacing: 0.02em;
-  }
-  .m3-body-medium {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 16px;
     font-weight: 400;
-    line-height: 1.6;
-    letter-spacing: 0.01em;
+    line-height: 1.5;
+    letter-spacing: 0.031em;
   }
-  .m3-body-small {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+  .m3-body-medium {
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 14px;
     font-weight: 400;
-    line-height: 1.5;
-    letter-spacing: 0.01em;
+    line-height: 1.429;
+    letter-spacing: 0.018em;
+  }
+  .m3-body-small {
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.333;
+    letter-spacing: 0.033em;
   }
   .m3-label-large {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 14px;
     font-weight: 500;
-    line-height: 1.43;
-    letter-spacing: 0.01em;
+    line-height: 1.429;
+    letter-spacing: 0.007em;
   }
   .m3-label-medium {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 12px;
     font-weight: 500;
-    line-height: 1.33;
-    letter-spacing: 0.04em;
+    line-height: 1.333;
+    letter-spacing: 0.042em;
   }
   .m3-label-small {
-    font-family: 'Roboto Flex', system-ui, sans-serif;
+    font-family: 'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif;
     font-size: 11px;
     font-weight: 500;
-    line-height: 1.45;
-    letter-spacing: 0.04em;
+    line-height: 1.455;
+    letter-spacing: 0.045em;
   }
 
   /* Gradient text utility */
@@ -720,22 +763,21 @@
 
   /* M3 Expressive Scrollbar - Enhanced */
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: hsl(var(--md-outline-variant) / 0.2);
+    background: hsl(var(--md-outline-variant) / 0.35);
     border-radius: 20px;
-    border: 3px solid transparent;
+    border: 2px solid transparent;
     background-clip: content-box;
-    transition: background 0.3s ease;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--md-primary) / 0.4);
-    border: 2px solid transparent;
+    background: hsl(var(--md-primary) / 0.55);
+    border: 1px solid transparent;
     background-clip: content-box;
   }
 
@@ -770,6 +812,14 @@
   }
   .m3-transition-standard {
     transition: all var(--md-duration-medium2) var(--md-easing-standard);
+  }
+
+  /* Tailwind's font-display utility (fontFamily.display) only sets the family.
+     This later utilities-layer rule adds modest wdth emphasis; it sets no
+     family/weight, so tracking and weight utilities are unaffected. */
+  .font-display {
+    font-stretch: 108%;
+    font-variation-settings: "wdth" 108;
   }
 
   /* M3 Expressive press bounce — applies the spring-back cubic-bezier on :active */
@@ -809,7 +859,7 @@
 }
 
 @keyframes m3-slide-in-up {
-  from { transform: translateY(24px); opacity: 0; }
+  from { transform: translateY(32px); opacity: 0; }
   to   { transform: translateY(0); opacity: 1; }
 }
 

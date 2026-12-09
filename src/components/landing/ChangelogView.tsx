@@ -4,10 +4,10 @@ import { ExternalLink } from "lucide-react";
 import { SPRING_STANDARD } from "@/lib/motion";
 
 // ---------------------------------------------------------------------------
-// Changelog markdown — matches the actual format of Toolz's GitHub release
+// Changelog markdown: matches the actual format of Toolz's GitHub release
 // bodies: `>` section headers wrapping a bold label, `**- Label :** a, b, c`
 // pseudo-bullet lines with comma-separated sub-items, plain bold/italic
-// paragraphs, and raw URLs. GitHub-flavored, not generic markdown — no
+// paragraphs, and raw URLs. GitHub-flavored, not generic markdown: no
 // `#`-headers or `[text](url)` links appear in practice, so those aren't
 // force-fit; the parser matches what the source actually produces.
 // ---------------------------------------------------------------------------
@@ -36,7 +36,7 @@ function tokenizeInline(text: string): InlineNode[] {
   // non-word boundaries on both sides so it never fires inside identifiers
   // like "Professional_Day8792".
   // Italic content may itself contain underscores (e.g. "_Professional_Day8792_"),
-  // so the body is `.+?` rather than `[^_]+?` — only the outer pair needs
+  // so the body is `.+?` rather than `[^_]+?`: only the outer pair needs
   // non-word boundaries to avoid matching inside bare identifiers.
   const pattern = /(\*\*(.+?)\*\*)|(\bhttps?:\/\/[^\s]+\b)|(?<![\w])_(.+?)_(?![\w])/g;
   let lastIndex = 0;
@@ -79,7 +79,7 @@ const renderUrlsOnly = (text: string, keyPrefix: string): React.ReactNode => {
         href={part}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-primary-ink underline decoration-primary/30 underline-offset-2 hover:decoration-primary transition-colors inline-flex items-center gap-1"
+        className="inline-flex max-w-full items-center gap-1 break-all rounded-sm text-primary-ink underline decoration-primary/30 underline-offset-2 transition-colors hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         {part.replace(/^https?:\/\/(www\.)?/, "").split("/").slice(0, 2).join("/")}
         <ExternalLink size={11} className="opacity-70 shrink-0" />
@@ -113,7 +113,7 @@ const renderTokens = (tokens: InlineNode[], keyPrefix: string): React.ReactNode 
             href={token.content}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary-ink font-bold inline-flex items-center gap-1 underline decoration-primary/30 underline-offset-2 hover:decoration-primary transition-colors"
+            className="inline-flex max-w-full items-center gap-1 break-all rounded-sm font-bold text-primary-ink underline decoration-primary/30 underline-offset-2 transition-colors hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {token.content.replace(/^https?:\/\/(www\.)?/, "").split("/").slice(0, 2).join("/")}
             <ExternalLink size={12} className="opacity-70 shrink-0" />
@@ -169,7 +169,7 @@ function parseChangelog(raw: string): ChangelogBlock[] {
       continue;
     }
 
-    // Plain paragraph — bold/italic/links handled inline at render time
+    // Plain paragraph; bold/italic/links handled inline at render time
     ensureCurrent().freeText.push(trimmed);
   }
 
@@ -198,41 +198,65 @@ function splitTopLevel(text: string, delim: string): string[] {
   return parts;
 }
 
-const ChangelogView = ({ raw }: { raw: string }) => {
-  const blocks = useMemo(() => parseChangelog(raw), [raw]);
+// Callers historically passed the same markdown under three prop names
+// (`raw`, `body`, `markdown`); accept all three so no caller silently
+// renders nothing. `raw` wins when several are present.
+const ChangelogView = ({
+  raw,
+  body,
+  markdown,
+}: {
+  raw?: string;
+  body?: string;
+  markdown?: string;
+}) => {
+  const source = raw ?? body ?? markdown ?? "";
+  const blocks = useMemo(() => parseChangelog(source), [source]);
 
   if (blocks.length === 0) return null;
 
   return (
-    <div className="space-y-5 sm:space-y-8">
+    <div className="space-y-6 sm:space-y-8">
       {blocks.map((block, bi) => (
-        <motion.div
+        <motion.section
           key={bi}
           initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ ...SPRING_STANDARD, delay: bi * 0.06 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-40px" }}
+          transition={{ ...SPRING_STANDARD, delay: Math.min(bi, 3) * 0.05 }}
           className="space-y-3 sm:space-y-4"
         >
           {block.label && (
-            <h4 className="m3-label-large font-bold uppercase tracking-[0.12em] text-on-surface-variant">
-              {block.label}
+            <h4 className="flex items-start gap-2.5 font-display text-[15px] font-bold leading-snug text-on-surface">
+              <span
+                aria-hidden="true"
+                className="mt-[5px] h-2 w-2 shrink-0 rounded-[3px] bg-primary"
+              />
+              <span className="min-w-0">{block.label}</span>
             </h4>
           )}
 
           {block.items.length > 0 && (
             <div className="grid gap-2.5 sm:gap-3">
               {block.items.map((item, ii) => (
-                <div key={ii} className="rounded-[20px] bg-surface-container p-4 sm:p-5">
-                  <div className="m3-label-large mb-2 font-bold text-primary-ink">
+                <div
+                  key={ii}
+                  className="rounded-[20px] border border-outline-variant/40 bg-surface-container p-4 sm:p-5"
+                >
+                  <div className="mb-2 text-sm font-semibold leading-snug text-on-surface">
                     {item.label}
                   </div>
                   <ul className="space-y-1.5 sm:space-y-2">
                     {item.parts.map((part, pi) => (
-                      <li key={pi} className="flex gap-2 sm:gap-2.5 text-[13px] sm:text-sm text-on-surface-variant leading-snug">
-                        <span className="mt-1.5 shrink-0">
-                          <span className="block h-1.5 w-1.5 rounded-full bg-primary" />
-                        </span>
-                        <span>{renderInline(part, `${bi}-${ii}-${pi}`)}</span>
+                      <li
+                        key={pi}
+                        className="flex gap-2.5 text-[13px] leading-relaxed text-on-surface-variant sm:text-sm"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="mt-[8px] block h-1.5 w-1.5 shrink-0 rounded-full bg-on-surface-variant/60"
+                        />
+                        <span className="min-w-0">{renderInline(part, `${bi}-${ii}-${pi}`)}</span>
                       </li>
                     ))}
                   </ul>
@@ -242,11 +266,11 @@ const ChangelogView = ({ raw }: { raw: string }) => {
           )}
 
           {block.freeText.map((line, li) => (
-            <p key={li} className="text-[13px] sm:text-sm text-on-surface leading-relaxed">
+            <p key={li} className="text-[13px] leading-relaxed text-on-surface sm:text-sm">
               {renderInline(line, `${bi}-free-${li}`)}
             </p>
           ))}
-        </motion.div>
+        </motion.section>
       ))}
     </div>
   );

@@ -1,6 +1,7 @@
 import { useLocation } from "react-router-dom";
 import Seo, { SITE_URL, type SeoProps } from "./Seo";
 import { appManifest } from "@/lib/tools-catalog";
+import { androidVersionLabel } from "@/lib/release";
 
 type RouteMeta = Omit<SeoProps, "path" | "jsonLd"> & {
   schema?: Record<string, unknown>;
@@ -9,12 +10,11 @@ type RouteMeta = Omit<SeoProps, "path" | "jsonLd"> & {
 const ROUTES: Record<string, RouteMeta> = {
   "/": {
     title: "Toolz: One home, all your tools.",
-    description: `Toolz is a free, open-source Android utility suite: ${appManifest.toolCount} tools on the dashboard in one APK. Offline-first, encrypted vaults, no ads, no tracking.`,
+    description: `Toolz is a free, open-source Android utility suite: ${appManifest.toolCount} tools on the dashboard in one APK. Local-first, encrypted vaults, no ads, no tracking.`,
   },
   "/downloads": {
     title: "Download Toolz for Android: releases and builds",
-    description:
-      "Download the latest Toolz APK for Android 8.0+. Browse every release, architecture-specific builds, and release notes. Free, open source, no tracking.",
+    description: `Download the latest Toolz APK for ${androidVersionLabel(appManifest.app.minSdk)}. Browse every release, architecture-specific builds, and release notes. Free, open source, no tracking.`,
   },
   "/spec": {
     title: "Phone specs catalog: search and compare devices | Toolz",

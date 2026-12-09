@@ -58,7 +58,7 @@ export function ToolDrawerCatalog() {
         <div>
           <h2
             id="catalog-heading"
-            className="text-3xl font-extrabold tracking-tight text-on-surface sm:text-4xl"
+            className="text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl"
           >
             {totalTools} tools, one dashboard.
           </h2>
@@ -75,24 +75,26 @@ export function ToolDrawerCatalog() {
           <div
             role="tablist"
             aria-label="Filter tools by category"
-            className="fade-edge-x -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-2"
+            className="fade-edge-x scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-2"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeCategory === "all"}
               onClick={() => chooseCategory("all")}
-              className="min-h-[40px] shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition-colors"
-              style={{
-                background:
-                  activeCategory === "all"
-                    ? "hsl(var(--md-primary))"
-                    : "hsl(var(--md-surface-container))",
-                color:
-                  activeCategory === "all"
-                    ? "hsl(var(--md-on-primary))"
-                    : "hsl(var(--md-on-surface-variant))",
-              }}
+              className={`min-h-[44px] shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold leading-5 transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-offset-[-3px] ${
+                activeCategory === "all"
+                  ? ""
+                  : "bg-surface-container text-on-surface-variant hover:bg-surface-container-high active:bg-surface-container-highest"
+              }`}
+              style={
+                activeCategory === "all"
+                  ? {
+                      background: "hsl(var(--md-primary))",
+                      color: "hsl(var(--md-on-primary))",
+                    }
+                  : undefined
+              }
             >
               All ({totalTools})
             </button>
@@ -105,15 +107,19 @@ export function ToolDrawerCatalog() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => chooseCategory(cat.id)}
-                  className="min-h-[40px] shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors"
-                  style={{
-                    background: active
-                      ? "hsl(var(--md-primary))"
-                      : "hsl(var(--md-surface-container))",
-                    color: active
-                      ? "hsl(var(--md-on-primary))"
-                      : "hsl(var(--md-on-surface-variant))",
-                  }}
+                  className={`min-h-[44px] shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold leading-5 transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-offset-[-3px] ${
+                    active
+                      ? ""
+                      : "bg-surface-container text-on-surface-variant hover:bg-surface-container-high active:bg-surface-container-highest"
+                  }`}
+                  style={
+                    active
+                      ? {
+                          background: "hsl(var(--md-primary))",
+                          color: "hsl(var(--md-on-primary))",
+                        }
+                      : undefined
+                  }
                 >
                   {cat.name}
                 </button>
@@ -126,27 +132,30 @@ export function ToolDrawerCatalog() {
               Search {totalTools} tools
             </label>
             <div
-              className="flex min-h-[44px] items-center gap-2 rounded-full px-4"
+              className="group flex min-h-[48px] items-center gap-2 rounded-full bg-surface-container-high px-4 transition-[background-color,box-shadow] duration-150 focus-within:bg-surface-container-highest focus-within:shadow-[0_0_0_2px_hsl(var(--md-outline))]"
               style={{
-                background: "hsl(var(--md-surface-container-high))",
                 border: "1px solid hsl(var(--md-outline-variant) / 0.45)",
               }}
             >
-              <Symbol name="search" size={18} className="text-on-surface-variant" />
+              <Symbol
+                name="search"
+                size={18}
+                className="text-on-surface-variant transition-colors group-focus-within:text-on-surface"
+              />
               <input
                 id="tool-catalog-search"
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={`Search ${totalTools} tools...`}
-                className="w-full bg-transparent text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none"
+                className="min-w-0 w-full bg-transparent text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery("")}
                   aria-label="Clear search"
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-on-surface-variant hover:bg-surface-container-highest"
+                  className="-mr-3 grid h-11 w-11 shrink-0 place-items-center rounded-full text-on-surface-variant transition-[background-color,color,transform] duration-150 hover:bg-surface-container-highest hover:text-on-surface active:scale-90"
                 >
                   <Symbol name="close" size={16} />
                 </button>
@@ -156,7 +165,10 @@ export function ToolDrawerCatalog() {
         </div>
       </ExpressiveReveal>
 
-      <p className="mt-5 text-sm text-on-surface-variant" aria-live="polite">
+      <p
+        className="mt-4 text-[13px] leading-5 tabular-nums text-on-surface-variant"
+        aria-live="polite"
+      >
         Showing {filtered.length} of {totalTools} tools
         {activeCategory !== "all" &&
           ` in ${categories.find((c) => c.id === activeCategory)?.name ?? activeCategory}`}
@@ -167,10 +179,18 @@ export function ToolDrawerCatalog() {
       <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="grid grid-cols-1 content-start gap-2 pr-1 sm:max-h-[520px] sm:grid-cols-2 sm:overflow-y-auto sm:[mask-image:linear-gradient(to_bottom,transparent_0,#000_16px,#000_calc(100%-16px),transparent_100%)] sm:[-webkit-mask-image:linear-gradient(to_bottom,transparent_0,#000_16px,#000_calc(100%-16px),transparent_100%)]">
           {filtered.length === 0 ? (
-            <div className="col-span-full rounded-[20px] border border-dashed py-10 text-center" style={{ borderColor: "hsl(var(--md-outline-variant) / 0.6)" }}>
-              <Symbol name="search_off" size={30} className="text-on-surface-variant" />
-              <p className="mt-2 text-sm font-semibold text-on-surface">
+            <div
+              className="col-span-full rounded-[20px] border border-dashed px-6 py-10 text-center"
+              style={{ borderColor: "hsl(var(--md-outline-variant) / 0.6)" }}
+            >
+              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-surface-container-high text-on-surface-variant">
+                <Symbol name="search_off" size={24} />
+              </span>
+              <p className="mt-3 text-sm font-semibold text-on-surface">
                 No matching tools for &ldquo;{query}&rdquo;
+              </p>
+              <p className="mt-1 text-sm text-on-surface-variant">
+                Try a different search or category.
               </p>
               <button
                 type="button"
@@ -178,7 +198,7 @@ export function ToolDrawerCatalog() {
                   setQuery("");
                   chooseCategory("all");
                 }}
-                className="mt-3 min-h-[40px] rounded-full px-4 py-1.5 text-xs font-bold"
+                className="mt-4 min-h-[44px] rounded-full px-4 py-2 text-[13px] font-semibold leading-5 transition-transform duration-150 active:scale-[0.97] focus-visible:outline-offset-[-3px]"
                 style={{
                   background: "hsl(var(--md-primary-container))",
                   color: "hsl(var(--md-on-primary-container))",
@@ -196,15 +216,19 @@ export function ToolDrawerCatalog() {
                   type="button"
                   aria-pressed={selected}
                   onClick={() => chooseTool(tool.slug)}
-                  className="flex min-h-[56px] items-center gap-3 rounded-[16px] px-3.5 py-2.5 text-left transition-colors hover:bg-surface-container-high"
-                  style={{
-                    background: selected
-                      ? "hsl(var(--md-primary-container))"
-                      : "hsl(var(--md-surface-container))",
-                    color: selected
-                      ? "hsl(var(--md-on-primary-container))"
-                      : "hsl(var(--md-on-surface))",
-                  }}
+                  className={`flex min-h-[56px] min-w-0 items-center gap-3 px-3.5 py-2.5 text-left transition-[background-color,color,transform,border-radius] duration-150 active:scale-[0.99] focus-visible:outline-offset-[-3px] ${
+                    selected
+                      ? "rounded-[20px]"
+                      : "rounded-[16px] bg-surface-container text-on-surface hover:bg-surface-container-high active:bg-surface-container-highest"
+                  }`}
+                  style={
+                    selected
+                      ? {
+                          background: "hsl(var(--md-primary-container))",
+                          color: "hsl(var(--md-on-primary-container))",
+                        }
+                      : undefined
+                  }
                 >
                   <span
                     className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px]"
@@ -216,11 +240,17 @@ export function ToolDrawerCatalog() {
                     <Symbol name={tool.icon} size={18} filled={selected} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold">{tool.name}</div>
-                    <div className="truncate text-xs opacity-75">{tool.categoryName}</div>
+                    <div className="truncate text-sm font-semibold tracking-[-0.01em]">
+                      {tool.name}
+                    </div>
+                    <div className="mt-0.5 truncate text-xs leading-4 opacity-75">
+                      {tool.categoryName}
+                    </div>
                   </div>
                   {tool.beta && (
-                    <span className="shrink-0 text-[10px] font-bold text-on-surface-variant">BETA</span>
+                    <span className="shrink-0 text-[11px] font-semibold leading-4 opacity-70">
+                      Beta
+                    </span>
                   )}
                 </button>
               );
@@ -242,7 +272,7 @@ export function ToolDrawerCatalog() {
             <div>
               <div className="flex items-center gap-3">
                 <span
-                  className="grid h-12 w-12 shrink-0 place-items-center rounded-[14px]"
+                  className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px]"
                   style={{
                     background: `${selectedTool.accent}22`,
                     color: selectedTool.accent,
@@ -251,22 +281,27 @@ export function ToolDrawerCatalog() {
                   <Symbol name={selectedTool.icon} size={24} filled />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="truncate text-base font-bold text-on-surface">
+                  <h3 className="truncate text-lg font-bold leading-snug tracking-tight text-on-surface">
                     {selectedTool.name}
                   </h3>
-                  <p className="text-xs text-on-surface-variant">
+                  <p className="mt-0.5 text-[13px] leading-5 text-on-surface-variant">
                     {selectedTool.categoryName}
                   </p>
                 </div>
               </div>
 
-              <p className="mt-4 text-sm leading-relaxed text-on-surface-variant">
+              <p className="mt-4 text-[15px] leading-6 text-on-surface-variant">
                 {selectedTool.desc}
               </p>
 
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div
+                className="mt-5 flex flex-wrap gap-2 pt-4"
+                style={{
+                  borderTop: "1px solid hsl(var(--md-outline-variant) / 0.35)",
+                }}
+              >
                 <span
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold leading-4"
                   style={{
                     background: "hsl(var(--md-surface-container-high))",
                     color: "hsl(var(--md-on-surface))",
@@ -277,7 +312,7 @@ export function ToolDrawerCatalog() {
                 </span>
                 {selectedTool.beta && (
                   <span
-                    className="rounded-full px-3 py-1 text-xs font-semibold"
+                    className="inline-flex min-h-[32px] items-center rounded-full px-3 py-1.5 text-xs font-semibold leading-4"
                     style={{
                       background: "hsl(var(--md-tertiary-container))",
                       color: "hsl(var(--md-on-tertiary-container))",

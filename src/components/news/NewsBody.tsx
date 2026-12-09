@@ -16,15 +16,14 @@ function Inline({ text }: { text: string }) {
   const pushText = (s: string) => {
     if (s) parts.push(<span key={`t${k++}`}>{s}</span>);
   };
-  /** toolz:// deep links and unsafe schemes render inert — a browser tab
+  /** toolz:// deep links and unsafe schemes render inert: a browser tab
    *  can't honor them, and unknown schemes are an XSS vector. */
   const renderLink = (label: React.ReactNode, url: string, key: string) => {
     if (url.startsWith("toolz://") || url.startsWith("toolz:")) {
       return (
         <span
           key={key}
-          className="underline break-all cursor-default"
-          style={{ color: "hsl(var(--md-on-surface-variant))" }}
+          className="break-all cursor-default text-on-surface-variant underline decoration-outline-variant underline-offset-[3px]"
           title="Opens inside the Toolz app"
         >
           {label}
@@ -39,7 +38,7 @@ function Inline({ text }: { text: string }) {
       );
     }
     return (
-      <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="underline break-all" style={{ color: "hsl(var(--md-primary-ink))" }}>
+      <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="break-all rounded-sm font-medium text-primary-ink underline decoration-primary/40 underline-offset-[3px] transition-colors hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         {label}
       </a>
     );
@@ -53,7 +52,7 @@ function Inline({ text }: { text: string }) {
       parts.push(renderLink(m[4], m[4], `l${k++}`));
     } else if (m[5]) {
       parts.push(
-        <code key={`c${k++}`} className="px-1.5 py-0.5 rounded-md text-[0.9em]" style={{ background: "hsl(var(--md-surface-container-highest))" }}>
+        <code key={`c${k++}`} className="rounded-md bg-surface-container-highest px-1.5 py-0.5 font-mono text-[0.85em] [overflow-wrap:anywhere]">
           {m[5]}
         </code>,
       );
@@ -87,7 +86,7 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
       }
       i++;
       blocks.push(
-        <pre key={`b${k++}`} className="rounded-2xl p-4 overflow-x-auto text-sm" style={{ background: "hsl(var(--md-surface-container-highest))" }}>
+        <pre key={`b${k++}`} className="overflow-x-auto rounded-[16px] border border-outline-variant/50 bg-surface-container-highest p-4 font-mono text-[13px] leading-relaxed text-on-surface">
           <code>{code.join("\n")}</code>
         </pre>,
       );
@@ -95,7 +94,7 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
     }
     // Horizontal rule
     if (/^[-*_]{3,}$/.test(t)) {
-      blocks.push(<hr key={`b${k++}`} className="my-2" style={{ borderColor: "hsl(var(--md-outline-variant))" }} />);
+      blocks.push(<hr key={`b${k++}`} className="my-1 border-outline-variant/60" />);
       i++;
       continue;
     }
@@ -103,7 +102,7 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
     const h = /^(#{1,3})\s+(.*)/.exec(t);
     if (h) {
       const level = h[1].length;
-      const cls = level === 1 ? "m3-headline-small font-bold" : level === 2 ? "m3-title-large font-bold" : "m3-title-medium font-bold";
+      const cls = level === 1 ? "m3-headline-small font-bold leading-snug text-on-surface" : level === 2 ? "m3-title-large font-bold leading-snug text-on-surface" : "m3-title-medium font-bold leading-snug text-on-surface";
       blocks.push(<div key={`b${k++}`} className={cls}><Inline text={h[2]} /></div>);
       i++;
       continue;
@@ -111,7 +110,7 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
     // Blockquote
     if (t.startsWith(">")) {
       blocks.push(
-        <blockquote key={`b${k++}`} className="pl-4 py-1 rounded-r-xl" style={{ borderLeft: "3px solid hsl(var(--md-primary))", background: "hsl(var(--md-surface-container))" }}>
+        <blockquote key={`b${k++}`} className="rounded-r-[16px] border-l-[3px] border-primary bg-surface-container px-4 py-3 leading-relaxed text-on-surface-variant">
           <Inline text={t.replace(/^>\s?/, "")} />
         </blockquote>,
       );
@@ -126,11 +125,11 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
         i++;
       }
       blocks.push(
-        <ul key={`b${k++}`} className="grid gap-1.5 pl-1">
+        <ul key={`b${k++}`} className="grid gap-1.5 pl-0.5">
           {items.map((it, j) => (
-            <li key={j} className="flex gap-2">
-              <span style={{ color: "hsl(var(--md-primary-ink))" }}>•</span>
-              <span><Inline text={it} /></span>
+            <li key={j} className="flex gap-2.5 leading-relaxed">
+              <span aria-hidden="true" className="mt-[0.6em] h-1.5 w-1.5 shrink-0 rounded-full bg-on-surface-variant/70" />
+              <span className="min-w-0"><Inline text={it} /></span>
             </li>
           ))}
         </ul>,
@@ -145,11 +144,11 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
         i++;
       }
       blocks.push(
-        <ol key={`b${k++}`} className="grid gap-1.5 pl-1" style={{ listStyle: "none" }}>
+        <ol key={`b${k++}`} className="grid gap-1.5 pl-0.5" style={{ listStyle: "none" }}>
           {items.map((it, j) => (
-            <li key={j} className="flex gap-2">
-              <span className="font-bold" style={{ color: "hsl(var(--md-primary-ink))" }}>{j + 1}.</span>
-              <span><Inline text={it} /></span>
+            <li key={j} className="flex gap-2.5 leading-relaxed">
+              <span className="shrink-0 font-semibold tabular-nums text-on-surface-variant">{j + 1}.</span>
+              <span className="min-w-0"><Inline text={it} /></span>
             </li>
           ))}
         </ol>,
@@ -161,7 +160,7 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
       continue;
     }
     blocks.push(
-      <p key={`b${k++}`}>
+      <p key={`b${k++}`} className="leading-relaxed">
         <Inline text={t} />
       </p>,
     );

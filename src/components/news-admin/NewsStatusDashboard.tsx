@@ -79,18 +79,18 @@ export function NewsStatusDashboard({
   };
 
   return (
-    <Card className="rounded-2xl">
-      <CardHeader className="flex flex-row flex-wrap items-center gap-3">
-        <div>
-          <CardTitle className="text-base font-extrabold">Status + backups</CardTitle>
-          <p className="text-xs text-[hsl(var(--md-on-surface-variant))]">Last 50 feed changes (from audit trail) + full JSON backup.</p>
+    <Card className="min-w-0 rounded-2xl border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-low))]">
+      <CardHeader className="flex flex-row flex-wrap items-center gap-3 p-4 pb-3 sm:p-5 sm:pb-3">
+        <div className="min-w-0 basis-full">
+          <CardTitle className="text-base font-extrabold">Status and backups</CardTitle>
+          <p className="mt-1 text-xs leading-snug text-[hsl(var(--md-on-surface-variant))]">Last 50 feed changes from the audit trail, plus a full JSON backup.</p>
         </div>
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" className="rounded-xl" disabled={loading} onClick={load}>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" className="min-h-11 rounded-xl sm:min-h-9" disabled={loading} onClick={load}>
             {loading ? 'Loading…' : history.length ? 'Refresh history' : 'Load history'}
           </Button>
-          <Button size="sm" variant="outline" className="rounded-xl" onClick={download}>Export backup</Button>
-          <Button size="sm" variant="outline" className="rounded-xl" asChild>
+          <Button size="sm" variant="outline" className="min-h-11 rounded-xl sm:min-h-9" onClick={download}>Export backup</Button>
+          <Button size="sm" variant="outline" className="min-h-11 rounded-xl sm:min-h-9" asChild>
             <label className="cursor-pointer">
               Import
               <input
@@ -107,20 +107,21 @@ export function NewsStatusDashboard({
           </Button>
         </div>
       </CardHeader>
-      {(err || note || history.length > 0) && (
-        <CardContent className="grid gap-2 text-sm">
-          {err && <div className="rounded-xl border border-transparent bg-[hsl(var(--md-error-container))] px-4 py-3 font-semibold text-[hsl(var(--md-on-error-container))]">{err}</div>}
-          {note && <div className="rounded-xl border border-transparent bg-[hsl(var(--md-secondary-container))] px-4 py-3 font-semibold text-[hsl(var(--md-on-secondary-container))]">{note}</div>}
+      <CardContent className="grid gap-2 px-4 pb-4 text-[13px] sm:px-5 sm:pb-5">
+          {err && <div role="alert" className="break-words rounded-xl border border-transparent bg-[hsl(var(--md-error-container))] px-4 py-3 font-semibold leading-snug text-[hsl(var(--md-on-error-container))]">{err} Try the history or backup action again.</div>}
+          {note && <div role="status" className="break-words rounded-xl border border-transparent bg-[hsl(var(--md-secondary-container))] px-4 py-3 font-semibold leading-snug text-[hsl(var(--md-on-secondary-container))]">{note}</div>}
+          {loading && history.length === 0 && <p role="status" className="text-xs text-[hsl(var(--md-on-surface-variant))]">Loading history from the audit trail. Entries appear here when the load finishes.</p>}
+          <div className="grid max-h-64 min-w-0 gap-0 overflow-y-auto overscroll-contain pr-1">
           {history.map((h, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2 border-b border-[hsl(var(--md-outline-variant)/0.6)] py-1.5 text-xs last:border-0">
-              <Badge variant="outline" className="rounded-full">{String(h.action ?? '?')}</Badge>
+              <Badge variant="outline" className="rounded-full">{String(h.action ?? 'Unknown action')}</Badge>
               <span className="min-w-0 flex-1 truncate font-medium">{String(h.title ?? h.id ?? '')}</span>
-              <span className="font-mono text-[hsl(var(--md-on-surface-variant))]">{String(h.ts ?? '').slice(0, 16).replace('T', ' ')}</span>
+              <span className="font-mono tabular-nums text-[hsl(var(--md-on-surface-variant))]">{String(h.ts ?? '').slice(0, 16).replace('T', ' ')}</span>
             </div>
           ))}
-          {history.length === 0 && !loading && <p className="text-xs text-[hsl(var(--md-on-surface-variant))]">No feed changes yet — publish something and it appears here.</p>}
-        </CardContent>
-      )}
+          </div>
+          {history.length === 0 && !loading && <p className="text-xs leading-snug text-[hsl(var(--md-on-surface-variant))]">No feed changes recorded yet. Publish, edit or delete an item and the change appears here, or choose Refresh history to reload.</p>}
+      </CardContent>
     </Card>
   );
 }

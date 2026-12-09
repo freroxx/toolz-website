@@ -8,7 +8,8 @@ interface Props {
   className?: string;
 }
 
-const CHIP_SPRING = { type: "spring", damping: 16, stiffness: 400 } as const;
+// App ExpressiveFilterChip scale spring: zeta 0.6 at StiffnessMediumLow (400).
+const CHIP_SPRING = { type: "spring", damping: 24, stiffness: 400, mass: 1 } as const;
 
 /**
  * Port of ExpressiveButtons.kt ExpressiveFilterChip.

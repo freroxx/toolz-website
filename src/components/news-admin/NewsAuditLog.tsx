@@ -61,7 +61,7 @@ export function NewsAuditLog({ audit }: { audit: unknown[] }) {
     [audit, filter],
   );
 
-  if (!audit.length) return <p className="text-sm text-[hsl(var(--md-on-surface-variant))]">No admin activity yet.</p>;
+  if (!audit.length) return <p className="text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">No admin activity yet. Logins, publishes and edits will appear here once they happen. If you expected entries, refresh the page and check again.</p>;
 
   return (
     <div className="grid gap-3">
@@ -69,21 +69,23 @@ export function NewsAuditLog({ audit }: { audit: unknown[] }) {
         {FILTERS.map((f) => (
           <button
             key={f.id}
+            type="button"
+            aria-pressed={filter === f.id}
             onClick={() => setFilter(f.id)}
-            className={`rounded-xl border px-4 py-1.5 text-xs font-bold transition-all active:scale-95 ${filter === f.id ? 'bg-primary text-primary-foreground' : 'border-[hsl(var(--md-outline-variant))] text-[hsl(var(--md-on-surface-variant))]'}`}
+            className={`min-h-11 rounded-xl border px-3.5 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--md-surface))] sm:min-h-9 ${filter === f.id ? 'border-transparent bg-primary text-primary-foreground' : 'border-[hsl(var(--md-outline-variant)/0.7)] text-[hsl(var(--md-on-surface-variant))] hover:bg-[hsl(var(--md-surface-container-low))]'}`}
           >
             {f.label}
           </button>
         ))}
-        <span className="ml-auto self-center text-xs text-[hsl(var(--md-on-surface-variant))]">
+        <span className="ml-auto self-center text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]">
           {entries.length} of {(audit as unknown[]).length}
         </span>
       </div>
       {entries.length === 0 ? (
-        <p className="text-sm text-[hsl(var(--md-on-surface-variant))]">Nothing matches this filter.</p>
+        <p className="text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">Nothing matches this filter. Pick All above to see every entry.</p>
       ) : (
-        <Card className="rounded-2xl">
-          <CardContent className="grid gap-1 p-3">
+        <Card className="min-w-0 rounded-2xl border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-low))]">
+          <CardContent className="grid max-h-[28rem] gap-1 overflow-y-auto overscroll-contain p-2.5 sm:p-3">
             {entries.map((a, i) => {
               const key = `${a.ts ?? ''}-${i}`;
               const open = openId === key;
@@ -91,19 +93,21 @@ export function NewsAuditLog({ audit }: { audit: unknown[] }) {
               return (
                 <div key={key}>
                   <button
+                    type="button"
+                    aria-expanded={open}
                     onClick={() => setOpenId(open ? null : key)}
-                    className="flex w-full flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors hover:bg-[hsl(var(--md-surface-container))]"
+                    className="flex min-h-11 w-full flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] transition-colors hover:bg-[hsl(var(--md-surface-container))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--md-primary))]"
                   >
                     <Badge className={`rounded-full ${style}`}>{a.action ?? '?'}</Badge>
                     <span className="min-w-0 flex-1 truncate font-medium">
-                      {a.title || <span className="font-mono text-xs text-[hsl(var(--md-on-surface-variant))]">{a.id ?? '—'}</span>}
+                      {a.title || <span className="font-mono text-xs text-[hsl(var(--md-on-surface-variant))]">{a.id ?? 'No id recorded'}</span>}
                     </span>
                     <span className="text-xs text-[hsl(var(--md-on-surface-variant))]" title={fullDate(a.ts)}>
                       {relativeTime(a.ts)}
                     </span>
                   </button>
                   {open && (
-                    <div className="mx-3 mb-2 grid gap-1 rounded-xl border border-[hsl(var(--md-outline-variant)/0.6)] bg-[hsl(var(--md-surface-container-lowest))] p-3 font-mono text-xs text-[hsl(var(--md-on-surface-variant))]">
+                    <div className="mx-3 mb-2 grid min-w-0 gap-1 break-all rounded-xl border border-[hsl(var(--md-outline-variant)/0.6)] bg-[hsl(var(--md-surface-container-lowest))] p-3 font-mono text-xs text-[hsl(var(--md-on-surface-variant))]">
                       {a.title && <div>title: {a.title}</div>}
                       {a.id && <div>id: {a.id}</div>}
                       {a.ip && <div>actor: {a.ip} (hashed)</div>}

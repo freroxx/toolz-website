@@ -10,7 +10,7 @@ export function ColophonFooter() {
       className="mt-8 border-t"
       style={{
         background: "hsl(var(--md-surface-container-lowest))",
-        borderColor: "hsl(var(--md-outline-variant) / 0.5)",
+        borderColor: "hsl(var(--md-outline-variant) / 0.35)",
       }}
     >
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between">
@@ -22,19 +22,19 @@ export function ColophonFooter() {
           </div>
         </div>
 
-        <nav aria-label="Footer links" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-on-surface-variant">
-          <Link to="/downloads" className="hover:text-on-surface no-underline">Downloads</Link>
-          <Link to="/spec" className="hover:text-on-surface no-underline">Phone specs</Link>
-          <Link to="/news" className="hover:text-on-surface no-underline">News</Link>
-          <Link to="/privacy" className="hover:text-on-surface no-underline">Privacy</Link>
-          <Link to="/security" className="hover:text-on-surface no-underline">Security</Link>
-          <a href="https://github.com/freroxx/toolz" target="_blank" rel="noopener noreferrer" className="hover:text-on-surface no-underline">
+        <nav aria-label="Footer links" className="flex flex-wrap items-center gap-x-1 gap-y-1 text-xs font-medium text-on-surface-variant">
+          <Link to="/downloads" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Downloads</Link>
+          <Link to="/spec" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Phone specs</Link>
+          <Link to="/news" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">News</Link>
+          <Link to="/privacy" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Privacy</Link>
+          <Link to="/security" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Security</Link>
+          <a href="https://github.com/freroxx/toolz" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">
             GitHub
           </a>
-          <a href="https://discord.gg/aAswRUerwh" target="_blank" rel="noopener noreferrer" className="hover:text-on-surface no-underline">
+          <a href="https://discord.gg/aAswRUerwh" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">
             Discord
           </a>
-          <a href="/api/news-rss" className="hover:text-on-surface no-underline">
+          <a href="/api/news-rss" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">
             RSS
           </a>
         </nav>

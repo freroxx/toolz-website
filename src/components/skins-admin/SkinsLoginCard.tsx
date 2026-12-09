@@ -3,7 +3,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
 
 export function SkinsLoginCard({ onLogin, loading }: { onLogin: (pw: string) => Promise<void>; loading: boolean }) {
   const [pw, setPw] = useState('');
@@ -11,15 +10,14 @@ export function SkinsLoginCard({ onLogin, loading }: { onLogin: (pw: string) => 
   const [show, setShow] = useState(false);
 
   return (
-    <div className="mx-auto flex min-h-[70vh] w-full max-w-md items-center px-4">
-      <Card className="w-full rounded-[32px] border-white/10">
-        <CardHeader className="text-center">
-          <Badge className="mx-auto mb-2 w-fit rounded-full" variant="secondary">Material 3 Admin</Badge>
-          <CardTitle className="text-2xl font-extrabold tracking-tight">Toolz Skins Admin</CardTitle>
-          <CardDescription>Password is verified server-side against SKINS_ADMIN_PASSWORD (set it on Vercel). 5 failures lock the IP for 15 minutes.</CardDescription>
+    <div className="mx-auto flex min-h-[70vh] w-full min-w-0 max-w-md items-center px-3 py-6 sm:px-4">
+      <Card className="w-full min-w-0 rounded-3xl border-[hsl(var(--md-outline-variant)/0.6)] bg-[hsl(var(--md-surface-container-low))]">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-xl font-extrabold tracking-tight sm:text-2xl">Toolz Skins Admin</CardTitle>
+          <CardDescription className="text-[13px] leading-snug">Password is verified server-side against SKINS_ADMIN_PASSWORD (set it on Vercel). 5 failures lock the IP for 15 minutes.</CardDescription>
         </CardHeader>
         <CardContent>
-          {err && <div className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">{err}</div>}
+          {err && <div className="mb-4 break-words rounded-xl bg-[hsl(var(--md-error-container))] px-4 py-3 text-[13px] font-semibold leading-snug text-[hsl(var(--md-on-error-container))]" role="alert">{err}</div>}
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -43,14 +41,14 @@ export function SkinsLoginCard({ onLogin, loading }: { onLogin: (pw: string) => 
                   placeholder="SKINS_ADMIN_PASSWORD"
                   autoFocus
                   required
-                  className="rounded-2xl"
+                  className="min-h-11 min-w-0 flex-1 rounded-xl"
                 />
-                <Button type="button" variant="outline" className="rounded-full" onClick={() => setShow((s) => !s)}>
+                <Button type="button" variant="outline" aria-pressed={show} className="min-h-11 shrink-0 rounded-xl px-4" onClick={() => setShow((s) => !s)}>
                   {show ? 'Hide' : 'Show'}
                 </Button>
               </div>
             </div>
-            <Button type="submit" disabled={loading || !pw} className="h-12 rounded-full text-base font-bold">
+            <Button type="submit" disabled={loading || !pw} className="h-12 rounded-xl text-base font-bold">
               {loading ? 'Unlocking…' : 'Unlock skins admin'}
             </Button>
           </form>

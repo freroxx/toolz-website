@@ -122,13 +122,14 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
 
   return (
     <section className="relative overflow-hidden pb-16 pt-8 sm:pt-12 lg:pb-24 lg:pt-16">
-      {/* Expressive atmospheric tonal backdrop */}
+      {/* Single faint tonal wash behind the pitch. One accent, kept subtle
+          so the surfaces and the mock carry the hierarchy. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 -top-24 h-[520px] opacity-60"
+        className="pointer-events-none absolute inset-x-0 -top-24 h-[480px] opacity-50"
         style={{
           background:
-            "radial-gradient(60% 70% at 22% 18%, hsl(var(--md-primary) / 0.16), transparent 70%), radial-gradient(50% 60% at 82% 28%, hsl(var(--app-primary) / 0.15), transparent 70%)",
+            "radial-gradient(55% 65% at 24% 16%, hsl(var(--md-primary) / 0.08), transparent 70%)",
         }}
       />
 
@@ -142,7 +143,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
             transition={DASH_MOTION.spatial}
             className="min-w-0"
           >
-            <h1 className="text-balance text-4xl font-extrabold tracking-tight text-on-surface sm:text-5xl lg:text-[3.6rem] lg:leading-[1.04]">
+            <h1 className="text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-on-surface sm:text-5xl sm:leading-[1.05] lg:text-[3.6rem] lg:leading-[1.04]">
               Your device, fully orchestrated.
             </h1>
 
@@ -159,7 +160,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                 onClick={onOpenDownload}
                 whileTap={{ scale: 0.96 }}
                 transition={DASH_MOTION.fast}
-                className="inline-flex min-h-[52px] items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold"
+                className="inline-flex min-h-[52px] items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
                 style={{
                   background: "hsl(var(--md-primary))",
                   color: "hsl(var(--md-on-primary))",
@@ -173,7 +174,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                 href="#catalog"
                 whileTap={{ scale: 0.97 }}
                 transition={DASH_MOTION.fast}
-                className="inline-flex min-h-[52px] items-center gap-2 rounded-[24px] px-6 py-3.5 text-sm font-semibold no-underline"
+                className="inline-flex min-h-[52px] items-center gap-2 rounded-[24px] px-6 py-3.5 text-sm font-semibold no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.05]"
                 style={{
                   background: "hsl(var(--md-surface-container-high))",
                   color: "hsl(var(--md-on-surface))",
@@ -196,18 +197,18 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
           >
             {/* Outer Device Frame */}
             <div
-              className="relative overflow-hidden rounded-[32px] border p-4 transition-colors duration-300 sm:p-5"
+              className="relative overflow-hidden rounded-[28px] border p-4 transition-colors duration-300 sm:p-5"
               style={{
                 background: palette.surface,
                 color: palette.onSurface,
                 borderColor: palette.border,
-                boxShadow: "0 18px 44px -18px hsl(0 0% 0% / 0.5)",
+                boxShadow: "0 20px 44px -22px hsl(0 0% 0% / 0.45)",
               }}
             >
               {/* Android status bar */}
               <div
                 aria-hidden="true"
-                className="flex items-center justify-between pb-3 text-[11px] font-semibold"
+                className="flex items-center justify-between pb-3 text-[11px] font-semibold leading-none tracking-wide"
                 style={{ color: palette.onSurfaceMuted }}
               >
                 <span className="tabular-nums">
@@ -250,7 +251,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                         type="button"
                         onClick={() => setPaletteId(p.id)}
                         aria-pressed={active}
-                        className="relative min-h-[32px] rounded-full px-3 py-1 text-xs font-semibold transition-colors"
+                        className="relative min-h-[40px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-[color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
                         style={{
                           color: active ? palette.onPrimary : palette.onSurfaceMuted,
                         }}
@@ -263,7 +264,10 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                             style={{ background: palette.primary }}
                           />
                         )}
-                        <span className="relative z-10">{p.label}</span>
+                        <span className="relative z-10 inline-flex items-center gap-1">
+                          {active && <Symbol name="check" size={13} />}
+                          {p.label}
+                        </span>
                       </button>
                     );
                   })}
@@ -285,7 +289,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                       role="tab"
                       aria-selected={active}
                       onClick={() => handleSelectCategory(cat.id)}
-                      className="relative min-h-[38px] shrink-0 rounded-[20px] px-3.5 py-1.5 text-xs font-semibold transition-colors"
+                      className="relative min-h-[44px] shrink-0 rounded-[20px] px-4 py-2 text-xs font-semibold transition-[color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
                       style={{
                         color: active ? palette.onPrimary : palette.onSurfaceMuted,
                         background: active ? "transparent" : palette.surfaceHigh,
@@ -321,12 +325,11 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                         initial={{ opacity: 0, scale: 0.92 }}
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.92 }}
-                        whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.95 }}
                         transition={DASH_MOTION.fast}
                         type="button"
                         onClick={() => setSelectedTool(tool)}
-                        className="flex min-h-[82px] flex-col items-start justify-between p-3.5 text-left transition-colors"
+                        className="flex min-h-[82px] min-w-0 flex-col items-start justify-between p-3.5 text-left transition-[border-radius,background-color,color,filter] duration-200 ease-out active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
                         style={{
                           borderRadius: selected ? "24px" : "16px",
                           background: selected ? palette.primary : palette.surfaceHigh,
@@ -381,7 +384,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                       border: `1px solid ${palette.border}`,
                     }}
                   >
-                    <div className="flex items-start gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
                       <span
                         className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-[14px]"
                         style={{
@@ -391,7 +394,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                       >
                         <Symbol name={selectedTool.icon} size={22} filled />
                       </span>
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-bold">{selectedTool.name}</span>
                           <span
