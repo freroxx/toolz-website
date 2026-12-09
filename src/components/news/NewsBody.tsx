@@ -38,7 +38,7 @@ export function Inline({ text }: { text: string }) {
       );
     }
     return (
-      <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="break-all rounded-sm font-medium text-primary-ink underline decoration-primary/40 underline-offset-[3px] transition-[color,text-decoration-color] duration-150 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+      <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="break-all rounded-sm font-medium text-primary-ink underline decoration-primary/40 underline-offset-[3px] transition-[color,text-decoration-color] duration-150 hover:decoration-2 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         {label}
       </a>
     );
@@ -98,7 +98,7 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
     }
     // Horizontal rule
     if (/^[-*_]{3,}$/.test(t)) {
-      blocks.push(<hr key={`b${k++}`} className="my-1 border-outline-variant/60" />);
+      blocks.push(<hr key={`b${k++}`} className="border-outline-variant/60" />);
       i++;
       continue;
     }
@@ -164,7 +164,7 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
       continue;
     }
     blocks.push(
-      <p key={`b${k++}`} className="leading-relaxed break-words">
+      <p key={`b${k++}`} className="leading-relaxed break-words text-pretty">
         <Inline text={t} />
       </p>,
     );

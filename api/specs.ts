@@ -21,10 +21,12 @@ import { sanitizeDeviceToken } from './_lib/validate.js';
  *     - Priority scoring: exact matches stop early with 2000+ score
  *
  *  3. Spec Page Scraper (Cheerio + Direct Fetch + ScraperAPI Proxy Fallback)
- *  4. Permanent Redis Caching (no TTL) for instant subsequent responses
+ *  4. Redis caching for instant responses (specs:url permanent, url_map 30d TTL)
  */
 
 const TOTAL_BUDGET_MS = 25_000;
+const MAX_FETCH_BYTES = 5 * 1024 * 1024;
+const URL_MAP_TTL_SEC = 30 * 86400;
 const DEFAULT_QUICKSEARCH_URL = 'https://www.gsmarena.com/quicksearch-82698.jpg';
 const REDIS_CATALOG_KEY = 'cache:gsm_quicksearch_catalog';
 const REDIS_QUICKSEARCH_URL_KEY = 'gsm:quicksearch_url';
@@ -144,6 +146,41 @@ function isTurnstile(html: string): boolean {
 
 type FetchResult = { text: string | null; status: number | null; turnstile?: boolean };
 
+/**
+ * Stream a response body with a hard byte cap. Returns null when the body
+ * exceeds the cap (or has no readable stream), so callers fail with their
+ * existing generic errors instead of buffering an unbounded upstream body.
+ */
+async function readCappedText(resp: Response, maxBytes = MAX_FETCH_BYTES): Promise<string | null> {
+  const len = Number(resp.headers?.get?.('content-length') || '');
+  if (Number.isFinite(len) && len > maxBytes) return null;
+  if (!resp.body || typeof resp.body.getReader !== 'function') return null;
+  const reader = resp.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  } finally {
+    try { reader.releaseLock(); } catch { /* lock may be released on cancel */ }
+  }
+  const buf = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { buf.set(c, off); off += c.byteLength; }
+  return new TextDecoder('utf-8').decode(buf);
+}
+
 async function fetchHtml(
   targetUrl: string,
   signal: AbortSignal | null = null,
@@ -184,7 +221,8 @@ async function fetchHtml(
       }
 
       const resp = await fetch(url, { headers, signal: combinedSignal });
-      const text = await resp.text();
+      const text = await readCappedText(resp);
+      if (text === null) return { text: null, status: resp.status };
 
       if (!resp.ok) return { text: null, status: resp.status };
       if (isTurnstile(text)) return { text, status: resp.status, turnstile: true };
@@ -278,7 +316,9 @@ async function getRawCatalog(redis: Redis | null): Promise<any | null> {
     });
     if (!resp.ok) return null;
 
-    const data = await resp.json();
+    const raw = await readCappedText(resp);
+    if (raw === null) return null;
+    const data = JSON.parse(raw);
     if (redis && data) {
       await redis.set(REDIS_CATALOG_KEY, JSON.stringify(data)).catch(() => {});
     }
@@ -579,7 +619,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     // Bound and sanitize the lookup token: it becomes a Redis key suffix
-    // (url_map:*, lock:specs:*) cached permanently, so unbounded/arbitrary
+    // (url_map:*, lock:specs:*) cached long-term, so unbounded/arbitrary
     // input is a cache-pollution vector. Same rules as /api/spec.
     const sanitizedModel = sanitizeDeviceToken(rawQuery);
     if (sanitizedModel === null) {
@@ -679,7 +719,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const cached = await redis.get<any>(`specs:url:${deviceId}`);
           if (cached) {
             const payload = typeof cached === 'string' ? JSON.parse(cached) : cached;
-            await redis.set(`url_map:${cleanInput.toLowerCase()}`, targetDeviceUrl).catch(() => {});
+            await redis.set(`url_map:${cleanInput.toLowerCase()}`, targetDeviceUrl, { ex: URL_MAP_TTL_SEC }).catch(() => {});
             return res.status(200).json({ ...payload, timing_ms: Date.now() - startTime, cached: true });
           }
         }
@@ -710,7 +750,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         cached: false,
       };
 
-      // ── Tier 5: Redis Storage (Permanent — Infinite TTL) ──────────────────
+      // -- Tier 5: Redis Storage (specs:url permanent, url_map 30d TTL) -----
       if (redis) {
         const deviceId = getDeviceId(targetDeviceUrl);
         const pipe = redis.pipeline();
@@ -719,9 +759,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           pipe.set(`specs:url:${deviceId}`, JSON.stringify(payload));
         }
 
-        pipe.set(`url_map:${cleanInput.toLowerCase()}`, targetDeviceUrl);
+        pipe.set(`url_map:${cleanInput.toLowerCase()}`, targetDeviceUrl, { ex: URL_MAP_TTL_SEC });
         if (finalDeviceName.toLowerCase() !== cleanInput.toLowerCase()) {
-          pipe.set(`url_map:${finalDeviceName.toLowerCase()}`, targetDeviceUrl);
+          pipe.set(`url_map:${finalDeviceName.toLowerCase()}`, targetDeviceUrl, { ex: URL_MAP_TTL_SEC });
         }
 
         await pipe.exec().catch(e => console.error('[Cache] Pipeline write failed:', e));

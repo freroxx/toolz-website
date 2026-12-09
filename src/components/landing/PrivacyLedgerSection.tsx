@@ -62,7 +62,7 @@ export function PrivacyLedgerSection() {
             </h2>
             <p className="mt-2 max-w-2xl text-pretty text-sm leading-relaxed text-on-surface-variant sm:text-base">
               Features connect when you open them. Two scheduled exceptions run in the background:
-              Toolz News sync and signed update checks, both down below. Everything else stays
+              Toolz News sync and signed update checks, both listed below. Everything else stays
               encrypted on your phone.
             </p>
           </div>
@@ -97,13 +97,13 @@ export function PrivacyLedgerSection() {
                 Runs <span className="tabular-nums">100%</span> on-device
               </span>
             </h3>
-            <ul className="mt-4 space-y-2.5">
+            <ul className="mt-4 space-y-3">
               {ON_DEVICE_FACTS.map((item) => (
                 <li
                   key={item.title}
-                  className="rounded-[20px] bg-surface-container px-4 py-4 sm:px-[18px]"
+                  className="rounded-[20px] bg-surface-container px-4 py-4 sm:px-5"
                 >
-                  <div className="text-sm font-bold leading-snug tracking-[-0.01em] text-on-surface">
+                  <div className="text-balance text-sm font-bold leading-snug tracking-[-0.01em] text-on-surface">
                     {item.title}
                   </div>
                   <p className="mt-1.5 text-pretty text-[13px] leading-relaxed text-on-surface-variant">
@@ -124,13 +124,13 @@ export function PrivacyLedgerSection() {
               <Symbol name="wifi" size={20} className="text-primary-ink" />
               <span>Connects only on tap</span>
             </h3>
-            <ul className="mt-4 space-y-2.5">
+            <ul className="mt-4 space-y-3">
               {ON_TAP_FACTS.map((item) => (
                 <li
                   key={item.title}
-                  className="rounded-[20px] bg-surface-container px-4 py-4 sm:px-[18px]"
+                  className="rounded-[20px] bg-surface-container px-4 py-4 sm:px-5"
                 >
-                  <div className="text-sm font-bold leading-snug tracking-[-0.01em] text-on-surface">
+                  <div className="text-balance text-sm font-bold leading-snug tracking-[-0.01em] text-on-surface">
                     {item.title}
                   </div>
                   <p className="mt-1.5 text-pretty text-[13px] leading-relaxed text-on-surface-variant">

@@ -126,7 +126,7 @@ export function NewsStatusDashboard({
           <div className="grid max-h-64 min-w-0 gap-0 overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]">
           {history.map((h, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2 border-b border-[hsl(var(--md-outline-variant)/0.6)] py-1.5 text-xs last:border-0">
-              <Badge variant="outline" className="rounded-full">{String(h.action ?? 'Unknown action')}</Badge>
+              <Badge variant="outline" className="rounded-full capitalize">{String(h.action ?? 'Unknown action')}</Badge>
               <span className="min-w-0 flex-1 truncate font-medium">{String(h.title ?? h.id ?? '')}</span>
               <span className="font-mono tabular-nums text-[hsl(var(--md-on-surface-variant))]">{String(h.ts ?? '').slice(0, 16).replace('T', ' ')}</span>
             </div>

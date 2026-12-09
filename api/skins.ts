@@ -70,7 +70,7 @@ export function skinFingerprint(s: any): string {
 async function rateLimited(redis: any, ip: string, key: string, limit = 60): Promise<boolean> {
   try {
     const minute = new Date().toISOString().slice(0, 16);
-    const k = `skins:rl:${key}:${ip}:${minute}`;
+    const k = `skins:rl:${key}:${bucketIp(ip)}:${minute}`;
     const n = await redis.incr(k);
     if (n === 1) await redis.expire(k, 90).catch(() => {});
     return n > limit;
@@ -176,6 +176,7 @@ function validateSkinAdmin(d: any): { errors: string[]; clean: any } {
 /** Admin ops. Routed by ?action=. */
 async function handleAdmin(req: VercelRequest, res: VercelResponse, action: string, redis: any) {
   const ip = clientIp(req);
+  const bucket = bucketIp(ip);
   const SECRET = process.env.SKINS_ADMIN_PASSWORD || '';
 
   // Ban check BEFORE login (mirrors news-admin). Previously this ran after
@@ -183,7 +184,7 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse, action: stri
   // correct guess succeeded despite the lockout — unlimited brute force.
   if (process.env.NODE_ENV !== 'development') {
     try {
-      const banned = await redis.get(`skinsban:${ip}`);
+      const banned = await redis.get(`skinsban:${bucket}`);
       if (banned) return res.status(403).json({ error: 'IP locked for 15 minutes after failed attempts.' });
     } catch { /* ignore */ }
   }
@@ -191,7 +192,10 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse, action: stri
   // Login (no session needed).
   if (action === 'login' && req.method === 'POST') {
     if ((req.query.pw as string) !== undefined || (req.query.password as string) !== undefined) return res.status(400).json({ error: 'Password in URL is rejected. Use JSON body.' });
-    if (!SECRET) return res.status(500).json({ error: 'Skins admin not configured. Set SKINS_ADMIN_PASSWORD on Vercel.' });
+    if (!SECRET) {
+      console.error('[skins] SKINS_ADMIN_PASSWORD missing');
+      return res.status(500).json({ error: 'Server configuration incomplete' });
+    }
     const pw = String((typeof req.body === 'string' ? safeParse(req.body) : req.body)?.password ?? '');
     if (!pw) return res.status(400).json({ error: 'Password required.' });
     let ok = false;
@@ -200,13 +204,13 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse, action: stri
     } catch { ok = false; }
     if (!ok) {
       try {
-        const fails = await redis.incr(`skinsfails:${ip}`);
-        if (fails === 1) await redis.expire(`skinsfails:${ip}`, 900);
-        if (fails >= 5) await redis.set(`skinsban:${ip}`, '1', { ex: 900 });
+        const fails = await redis.incr(`skinsfails:${bucket}`);
+        if (fails === 1) await redis.expire(`skinsfails:${bucket}`, 900);
+        if (fails >= 5) await redis.set(`skinsban:${bucket}`, '1', { ex: 900 });
       } catch { /* ignore */ }
       return res.status(401).json({ error: 'Invalid password.' });
     }
-    try { await redis.del(`skinsfails:${ip}`); } catch { /* ignore */ }
+    try { await redis.del(`skinsfails:${bucket}`); } catch { /* ignore */ }
     const tokenId = crypto.randomBytes(32).toString('hex');
     const mac = crypto.createHmac('sha256', SECRET).update(tokenId).digest('hex');
     const csrf = crypto.randomBytes(16).toString('hex');
@@ -315,7 +319,7 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse, action: stri
   return res.status(400).json({ error: `Unknown action ${action}` });
 }
 
-import { applyPublicCors, clientIp, guardAdminOrigin } from './_lib/http.js';
+import { applyPublicCors, bucketIp, clientIp, guardAdminOrigin } from './_lib/http.js';
 import { timingSafeEqualStr } from './_lib/auth.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -323,7 +327,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (adminAction) {
     if (guardAdminOrigin(req, res)) return;
     if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN || !process.env.SKINS_ADMIN_PASSWORD) {
-      return res.status(500).json({ error: 'Missing config. Set UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN and SKINS_ADMIN_PASSWORD on Vercel.' });
+      console.error('[skins] missing config: UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, SKINS_ADMIN_PASSWORD');
+      return res.status(500).json({ error: 'Server configuration incomplete' });
     }
     const redis = Redis.fromEnv();
     try {
@@ -350,6 +355,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const redis = Redis.fromEnv();
         const ids = statusQuery.split(',').map((s) => cleanStr(s, 64)).filter(Boolean).slice(0, 50);
         if (ids.length === 0) return res.status(200).json({ statuses: [], removed: [] });
+        // Same fail-open limiter as submit (local helper returns false on
+        // Redis errors). Over the limit, answer with the degraded shape
+        // this branch already uses instead of probing further ids.
+        if (await rateLimited(redis, clientIp(req), 'status', 60)) {
+          res.setHeader('Retry-After', '60');
+          return res.status(200).json({ statuses: [], removed: [], degraded: true });
+        }
         const pipe = redis.pipeline();
         for (const id of ids) pipe.get(`skins:item:${id}`);
         const raw = await pipe.exec();

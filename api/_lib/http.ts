@@ -13,6 +13,48 @@ export function clientIp(req: VercelRequest): string {
   return parts.length > 0 ? parts[parts.length - 1] : 'unknown';
 }
 
+/**
+ * Reduce an IPv6 address to its /64 prefix for rate-limit and auth-failure
+ * keys only. Most clients rotate addresses inside one /64, so keying on the
+ * full address lets an attacker reset their budget per address. Tradeoff:
+ * unrelated users who share a /64 (same ISP segment) also share one budget.
+ * IPv4 and unparseable values pass through unchanged, so IPv4 keying and
+ * the clientIp resolution order above are unaffected.
+ */
+export function bucketIp(ip: string): string {
+  let s = String(ip || '').trim().toLowerCase();
+  if (!s || s === 'unknown') return s || 'unknown';
+  if (s.startsWith('[') && s.includes(']')) s = s.slice(1, s.indexOf(']'));
+  const zone = s.indexOf('%');
+  if (zone >= 0) s = s.slice(0, zone);
+  if (!s.includes(':')) return s;
+  // IPv4-mapped IPv6 keeps plain IPv4 keying.
+  const mapped = s.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (mapped) return mapped[1];
+  // Expand an embedded IPv4 tail (e.g. 64:ff9b::1.2.3.4) into two groups.
+  const v4 = s.match(/(\d{1,3}(?:\.\d{1,3}){3})$/);
+  if (v4 && s.includes(':')) {
+    const octets = v4[1].split('.').map(Number);
+    if (octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return String(ip).trim();
+    const hi = ((octets[0] << 8) | octets[1]).toString(16);
+    const lo = ((octets[2] << 8) | octets[3]).toString(16);
+    s = `${s.slice(0, s.length - v4[1].length)}${hi}:${lo}`;
+  }
+  if (s.includes(':::') || (s.startsWith(':') && !s.startsWith('::')) || (s.endsWith(':') && !s.endsWith('::'))) {
+    return String(ip).trim();
+  }
+  const halves = s.split('::');
+  if (halves.length > 2) return String(ip).trim();
+  const head = halves[0] ? halves[0].split(':').filter(Boolean) : [];
+  const rest = halves.length === 2 && halves[1] ? halves[1].split(':').filter(Boolean) : [];
+  const missing = 8 - head.length - rest.length;
+  if (missing < 0 || (halves.length === 1 && missing !== 0)) return String(ip).trim();
+  const groups = [...head, ...Array(Math.max(missing, 0)).fill('0'), ...rest];
+  if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return String(ip).trim();
+  const prefix = groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16));
+  return `${prefix.join(':')}::/64`;
+}
+
 export function sendJson(
   res: VercelResponse,
   status: number,

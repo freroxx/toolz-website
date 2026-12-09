@@ -15,7 +15,11 @@ describe('News Action URL validation (urlOk)', () => {
     expect(urlOk('https://frerox.vercel.app', DEFAULT_HOSTS)).toBeNull();
     expect(urlOk('https://downloadz.vercel.app', DEFAULT_HOSTS)).toBeNull();
     expect(urlOk('https://toolz-app.vercel.app', DEFAULT_HOSTS)).toBeNull();
-    expect(urlOk('https://any-custom-subdomain.vercel.app/path', DEFAULT_HOSTS)).toBeNull();
+  });
+
+  it('rejects arbitrary *.vercel.app subdomains (no bare vercel.app allowance)', () => {
+    expect(urlOk('https://any-custom-subdomain.vercel.app/path', DEFAULT_HOSTS)).toContain('host not allowlisted');
+    expect(urlOk('https://evil.vercel.app/phishing', DEFAULT_HOSTS)).toContain('host not allowlisted');
   });
 
   it('allows toolz:// deep links', () => {

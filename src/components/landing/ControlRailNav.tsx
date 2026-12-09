@@ -18,6 +18,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Downloads", to: "/downloads", icon: "download" },
   { label: "Specs", to: "/spec", icon: "smartphone" },
   { label: "News", to: "/news", icon: "newspaper" },
+  { label: "Docs", to: "/docs", icon: "menu_book" },
   { label: "Security", to: "/security", icon: "verified_user" },
 ];
 
@@ -105,7 +106,7 @@ export function ControlRailNav() {
           {/* Desktop Control Rail */}
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-1 rounded-[32px] p-1.5 md:flex"
+            className="hidden items-center gap-1 rounded-[32px] p-1.5 lg:flex"
             style={{
               background: "hsl(var(--md-surface-container))",
               border: "1px solid hsl(var(--md-outline-variant) / 0.45)",
@@ -163,7 +164,7 @@ export function ControlRailNav() {
               aria-expanded={mobileOpen}
               aria-controls="mobile-control-drawer"
               aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="grid h-11 w-11 place-items-center rounded-[16px] bg-surface-container text-on-surface transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high md:hidden"
+              className="grid h-11 w-11 place-items-center rounded-[16px] bg-surface-container text-on-surface transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high lg:hidden"
             >
               <Symbol name={mobileOpen ? "close" : "menu"} size={22} />
             </m.button>
@@ -180,7 +181,7 @@ export function ControlRailNav() {
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
               transition={DASH_MOTION.settled}
-              className="overflow-hidden border-t px-4 py-3 md:hidden"
+              className="overflow-hidden border-t px-4 py-3 lg:hidden"
               style={{
                 background: "hsl(var(--md-surface-container-low))",
                 borderColor: "hsl(var(--md-outline-variant) / 0.4)",

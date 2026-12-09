@@ -4,7 +4,7 @@ import { useLatestRelease } from "@/hooks/use-latest-release";
 import { formatApkSize } from "@/lib/release";
 import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
-import { DASH_MOTION } from "@/lib/motion";
+import { PRESS_SPRING } from "@/lib/motion";
 
 interface StartHereSectionProps {
   onOpenDownload: () => void;
@@ -42,7 +42,7 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
         >
           <h2
             id="start-here-heading"
-            className="text-3xl font-extrabold leading-tight tracking-tight text-on-surface"
+            className="font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface"
           >
             New to Toolz? Install in a minute.
           </h2>
@@ -56,8 +56,8 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
                 aria-hidden="true"
                 className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-base font-extrabold"
                 style={{
-                  background: "hsl(var(--md-surface-container-high))",
-                  color: "hsl(var(--md-on-surface))",
+                  background: "hsl(var(--md-primary))",
+                  color: "hsl(var(--md-on-primary))",
                 }}
               >
                 1
@@ -71,7 +71,11 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
                   Tap Download below. The dialog picks the build matched to this device, and you
                   can switch architecture there if you need to.
                 </p>
-                <p className="mt-2.5 flex min-w-0 flex-wrap items-center gap-1.5 text-xs font-semibold text-on-surface">
+                <p
+                  aria-live="polite"
+                  className="mt-3 inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-[16px] px-3 py-2 text-xs font-semibold text-on-surface"
+                  style={{ background: "hsl(var(--md-surface-container-high))" }}
+                >
                   <Symbol name="smartphone" size={16} className="shrink-0 text-primary-ink" />
                   <span className="min-w-0 [overflow-wrap:anywhere]">{detectedLine}</span>
                 </p>
@@ -129,7 +133,7 @@ export function StartHereSection({ onOpenDownload }: StartHereSectionProps) {
               type="button"
               onClick={onOpenDownload}
               whileTap={{ scale: 0.96 }}
-              transition={DASH_MOTION.fast}
+              transition={PRESS_SPRING}
               className="inline-flex min-h-[52px] items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
               style={{
                 background: "hsl(var(--md-primary))",

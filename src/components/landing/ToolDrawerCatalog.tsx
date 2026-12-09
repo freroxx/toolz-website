@@ -1,7 +1,20 @@
-import { useMemo, useRef, useState } from "react";
-import { allTools, categories, totalTools, type Tool } from "@/lib/tools-catalog";
+import { useMemo, useRef, useState, type MouseEvent } from "react";
+import { m, useReducedMotion } from "framer-motion";
+import { allTools, categories, totalTools } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
+import { DASH_MOTION } from "@/lib/motion";
+
+function matchesToolQuery(
+  tool: { name: string; desc: string; categoryName: string },
+  q: string,
+) {
+  return (
+    tool.name.toLowerCase().includes(q) ||
+    tool.desc.toLowerCase().includes(q) ||
+    tool.categoryName.toLowerCase().includes(q)
+  );
+}
 
 /**
  * The full tool directory, always visible: search, category filters, the
@@ -13,6 +26,7 @@ export function ToolDrawerCatalog() {
   const [query, setQuery] = useState<string>("");
   const [selectedSlug, setSelectedSlug] = useState<string | null>(() => allTools[0]?.slug ?? null);
   const inspectorRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -21,31 +35,34 @@ export function ToolDrawerCatalog() {
         return false;
       }
       if (!q) return true;
-      return (
-        tool.name.toLowerCase().includes(q) ||
-        tool.desc.toLowerCase().includes(q) ||
-        tool.categoryName.toLowerCase().includes(q)
-      );
+      return matchesToolQuery(tool, q);
     });
   }, [activeCategory, query]);
 
-  const selectedTool: (Tool & { categoryName: string }) | null = useMemo(() => {
-    if (!selectedSlug) return null;
-    return allTools.find((t) => t.slug === selectedSlug) ?? null;
-  }, [selectedSlug]);
-
-  const chooseCategory = (catId: string) => {
+  // Pick the first tool visible under the new category and the current
+  // search, so an explicit filter click never stores a hidden selection.
+  // The override lets Reset clear the query and the selection together.
+  const chooseCategory = (catId: string, queryOverride?: string) => {
     setActiveCategory(catId);
-    const first = allTools.find((t) => catId === "all" || t.categoryId === catId);
-    if (first) setSelectedSlug(first.slug);
+    const q = (queryOverride ?? query).trim().toLowerCase();
+    const first = allTools.find((tool) => {
+      if (catId !== "all" && tool.categoryId !== catId) return false;
+      if (!q) return true;
+      return matchesToolQuery(tool, q);
+    });
+    setSelectedSlug(first?.slug ?? null);
   };
 
   // The inspector follows the first visible result when a search or filter
-  // hides the picked tool, so the preview never contradicts the list.
-  const inspectorTool = filtered.find((t) => t.slug === selectedSlug) ?? filtered[0] ?? selectedTool;
+  // hides the picked tool, so the preview never contradicts the list. An
+  // empty result set previews nothing rather than a stale pick.
+  const inspectorTool = filtered.find((t) => t.slug === selectedSlug) ?? filtered[0] ?? null;
 
-  const chooseTool = (slug: string) => {
+  const chooseTool = (slug: string, event: MouseEvent<HTMLButtonElement>) => {
     setSelectedSlug(slug);
+    // Keyboard activation reports detail 0: keep focus and scroll position
+    // in the list instead of travelling to the inspector mid-tabbing.
+    if (event.detail === 0) return;
     // On small screens the inspector sits below the list; align it to the
     // top (scroll-mt clears the header) so the tap lands intentionally.
     if (window.matchMedia("(max-width: 1023px)").matches) {
@@ -91,7 +108,7 @@ export function ToolDrawerCatalog() {
               type="button"
               aria-pressed={activeCategory === "all"}
               onClick={() => chooseCategory("all")}
-              className={`min-h-[44px] shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold leading-5 transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-offset-[-3px] ${
+              className={`min-h-[44px] shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold leading-5 tabular-nums transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-offset-[-3px] ${
                 activeCategory === "all"
                   ? ""
                   : "bg-surface-container text-on-surface-variant hover:bg-surface-container-high active:bg-surface-container-highest"
@@ -158,7 +175,7 @@ export function ToolDrawerCatalog() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={`Search ${totalTools} tools…`}
-                className="min-w-0 w-full bg-transparent text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none"
+                className="min-w-0 w-full bg-transparent text-base text-on-surface placeholder:text-on-surface-variant focus:outline-none sm:text-sm"
               />
               {query && (
                 <button
@@ -207,7 +224,7 @@ export function ToolDrawerCatalog() {
                 type="button"
                 onClick={() => {
                   setQuery("");
-                  chooseCategory("all");
+                  chooseCategory("all", "");
                 }}
                 className="mt-4 min-h-[44px] rounded-full px-4 py-2 text-[13px] font-semibold leading-5 transition-transform duration-150 active:scale-[0.97] focus-visible:outline-offset-[-3px]"
                 style={{
@@ -226,7 +243,7 @@ export function ToolDrawerCatalog() {
                   key={tool.slug}
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => chooseTool(tool.slug)}
+                  onClick={(event) => chooseTool(tool.slug, event)}
                   className={`flex min-h-[56px] min-w-0 items-center gap-3 px-3.5 py-2.5 text-left transition-[background-color,color,transform,border-radius] duration-150 active:scale-[0.99] focus-visible:outline-offset-[-3px] ${
                     selected
                       ? "rounded-[20px]"
@@ -259,7 +276,13 @@ export function ToolDrawerCatalog() {
                     </div>
                   </div>
                   {tool.beta && (
-                    <span className="shrink-0 text-[11px] font-semibold leading-4 opacity-70">
+                    <span
+                      className="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold leading-4"
+                      style={{
+                        background: "hsl(var(--md-tertiary-container))",
+                        color: "hsl(var(--md-on-tertiary-container))",
+                      }}
+                    >
                       Beta
                     </span>
                   )}
@@ -280,7 +303,12 @@ export function ToolDrawerCatalog() {
           aria-live="polite"
         >
           {inspectorTool ? (
-            <div>
+            <m.div
+              key={inspectorTool.slug}
+              initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ y: DASH_MOTION.fast, opacity: DASH_MOTION.fastEffects }}
+            >
               <div className="flex items-center gap-3">
                 <span
                   className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px]"
@@ -301,7 +329,7 @@ export function ToolDrawerCatalog() {
                 </div>
               </div>
 
-              <p className="mt-4 text-[15px] leading-6 text-on-surface-variant">
+              <p className="mt-4 text-pretty text-[15px] leading-6 text-on-surface-variant">
                 {inspectorTool.desc}
               </p>
 
@@ -342,11 +370,22 @@ export function ToolDrawerCatalog() {
                   ? "Connects to the network only when you use it."
                   : "Works entirely on your phone, no connection needed."}
               </p>
-            </div>
+            </m.div>
           ) : (
-            <p className="text-sm text-on-surface-variant">
-              Select any tool to inspect its description and network behaviour.
-            </p>
+            <m.div
+              key="empty"
+              initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ y: DASH_MOTION.fast, opacity: DASH_MOTION.fastEffects }}
+            >
+              <span className="grid h-12 w-12 place-items-center rounded-full bg-surface-container-high text-on-surface-variant">
+                <Symbol name="search_off" size={24} />
+              </span>
+              <p className="mt-3 text-sm font-semibold text-on-surface">No tool to preview</p>
+              <p className="mt-1 text-pretty text-sm leading-relaxed text-on-surface-variant">
+                Try a different search or category and a matching tool appears here.
+              </p>
+            </m.div>
           )}
         </div>
       </div>

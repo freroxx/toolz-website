@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowUpRight, ChevronDown, Loader2, Plus, RefreshCw, Search } from 'lucide-react';
 import { m as motion, AnimatePresence } from 'framer-motion';
+import { ENTRANCE_SPRING } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useNewsAdmin } from '@/hooks/useNewsAdmin';
@@ -16,9 +17,8 @@ import { NewsTestLab } from '@/components/news-admin/NewsTestLab';
 import { NewsStatusDashboard } from '@/components/news-admin/NewsStatusDashboard';
 import { appManifest } from '@/lib/tools-catalog';
 
-/* Shared M3 expressive motion: springs tuned like the landing page, one
-   entrance gesture: nothing loops, nothing bounces for decoration. */
-const GESTURE = { type: 'spring', stiffness: 260, damping: 26 } as const;
+/* Shared M3 expressive motion: lib/motion ENTRANCE_SPRING, tuned like the
+   landing page, one entrance gesture: nothing loops for decoration. */
 
 /**
  * M3 collapsible disclosure for the audit trail. <h2><button> is the proper
@@ -39,7 +39,7 @@ function AuditSection({ count, children }: { count: number; children: ReactNode 
             aria-hidden="true"
           />
           <span className="font-extrabold">Audit log</span>
-          <span className="rounded-md bg-[hsl(var(--md-surface-container-high))] px-1.5 py-0.5 text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]">{count}</span>
+          <span className="rounded-full bg-[hsl(var(--md-surface-container-high))] px-2 py-0.5 text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]">{count}</span>
           {!open && (
             <span className="ml-auto hidden text-xs text-[hsl(var(--md-on-surface-variant))] sm:inline">Login, publish and edit history: last 90 days</span>
           )}
@@ -66,9 +66,9 @@ function Notice({ tone = 'info', children }: { tone?: 'ok' | 'warn' | 'error' | 
     <motion.div
       initial={{ opacity: 0, y: -6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={GESTURE}
+      transition={ENTRANCE_SPRING}
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`mb-3 break-words rounded-xl border px-3.5 py-2.5 text-[13px] font-semibold leading-snug sm:px-4 ${styles[tone]}`}
+      className={`mb-3 break-words rounded-xl border px-4 py-3 text-[13px] font-semibold leading-snug ${styles[tone]}`}
     >
       {children}
     </motion.div>
@@ -197,7 +197,7 @@ export default function AdminNews() {
 
   if (restoring) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4">
+      <div className="mx-auto flex min-h-[70vh] w-full max-w-md items-center justify-center px-4">
         <div className="flex max-w-sm flex-col items-center gap-3 text-center">
           <Loader2 className="h-6 w-6 animate-spin text-[hsl(var(--md-primary))]" aria-hidden="true" />
           <p role="status" className="text-sm leading-snug text-[hsl(var(--md-on-surface-variant))]">Checking session. If this takes more than a few seconds, reload the page and sign in again.</p>
@@ -308,7 +308,7 @@ export default function AdminNews() {
               onClick={() => setTab(t.id)}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ ...GESTURE, delay: Math.min(i * 0.04, 0.28) }}
+              transition={{ ...ENTRANCE_SPRING, delay: Math.min(i * 0.04, 0.28) }}
               whileTap={{ scale: 0.97 }}
               className={`min-h-11 min-w-0 rounded-xl border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--md-surface))] sm:rounded-2xl sm:p-3 ${
                 active
@@ -334,6 +334,7 @@ export default function AdminNews() {
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
+              aria-label="Search announcements"
               placeholder="Search title/body… (/ focuses)"
               className="min-h-11 w-full min-w-0 rounded-xl border-[hsl(var(--md-outline-variant)/0.6)] bg-[hsl(var(--md-surface-container-low))] pl-9 sm:min-h-10"
             />
@@ -364,16 +365,16 @@ export default function AdminNews() {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
-              transition={GESTURE}
+              transition={ENTRANCE_SPRING}
               className="overflow-hidden"
             >
               <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[hsl(var(--md-outline-variant)/0.5)] pt-2.5 text-sm">
                 <span className="font-bold tabular-nums">{selected.size} selected</span>
                 <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-10" onClick={() => setSelected(new Set(filtered.map((n) => n.id)))}>Select shown</Button>
                 <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-10" onClick={() => setSelected(new Set())}>Clear</Button>
-                <span className="flex flex-wrap gap-2 max-sm:w-full sm:ml-auto">
+                <span className="grid grid-cols-2 gap-2 max-sm:w-full sm:flex sm:flex-wrap sm:ml-auto">
                   {(['publish', 'unpublish', 'archive', 'delete'] as const).map((a) => (
-                    <Button key={a} size="sm" variant={a === 'publish' ? 'default' : a === 'delete' ? 'destructive' : 'outline'} className="min-h-11 flex-1 rounded-xl font-semibold capitalize sm:min-h-10 sm:flex-none" disabled={bulkBusy} onClick={() => runBulk(a)}>
+                    <Button key={a} size="sm" variant={a === 'publish' ? 'default' : a === 'delete' ? 'destructive' : 'outline'} className="min-h-11 rounded-xl font-semibold capitalize sm:min-h-10" disabled={bulkBusy} onClick={() => runBulk(a)}>
                       {bulkBusy ? 'Working…' : a}
                     </Button>
                   ))}

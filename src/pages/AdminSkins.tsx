@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
 import { m as motion } from 'framer-motion';
 import { ENTRANCE_SPRING } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
@@ -72,7 +72,7 @@ function SkinIconPreview({ skin }: { skin: SkinItem }) {
   const disc = skin.iconFg != null ? argbToCss(skin.iconFg) : p.disc;
   const rim = skin.iconStroke != null ? argbToCss(skin.iconStroke) : p.rim;
   return (
-    <svg viewBox="0 0 48 48" className="h-12 w-12 shrink-0">
+    <svg viewBox="0 0 48 48" className="h-12 w-12 shrink-0" aria-hidden="true">
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0%" stopColor={bg} />
@@ -176,7 +176,7 @@ export default function AdminSkins() {
     <div className="mx-auto w-full min-w-0 max-w-6xl px-3 py-5 sm:px-4 sm:py-8">
       <div className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-3 sm:mb-6">
         <div className="min-w-0">
-          <h1 className="text-2xl font-extrabold tracking-tight sm:text-[26px]">Toolz Skins Admin</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Toolz Skins Admin</h1>
           <p className="mt-0.5 text-[13px] tabular-nums leading-snug text-[hsl(var(--md-on-surface-variant))]">
             {skins.items.filter((i) => i.status === 'published').length} published · {skins.items.filter((i) => i.status === 'draft').length} drafts · community submits land here as drafts
           </p>
@@ -184,7 +184,7 @@ export default function AdminSkins() {
         <div className="flex w-full flex-wrap gap-2 min-[640px]:ml-auto min-[640px]:w-auto">
           <Button variant="outline" size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => window.open('/api/skins', '_blank')}>Public JSON</Button>
           <Button variant="outline" size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => window.open('/admin/news', '_self')}>News admin</Button>
-          <Button variant="ghost" size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => skins.refresh().catch((e) => setErr(e instanceof Error ? e.message : 'Refresh failed'))}>Refresh</Button>
+          <Button variant="outline" size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => skins.refresh().catch((e) => setErr(e instanceof Error ? e.message : 'Refresh failed'))}>Refresh</Button>
         </div>
       </div>
 
@@ -192,11 +192,14 @@ export default function AdminSkins() {
 
       <div className="mb-4 flex min-w-0 flex-wrap items-center gap-2">
         {(['all', 'published', 'draft', 'archived'] as const).map((t) => (
-          <Button key={t} size="sm" variant={tab === t ? 'default' : 'outline'} aria-pressed={tab === t} className="min-h-11 rounded-xl font-semibold capitalize sm:min-h-9" onClick={() => setTab(t)}>
+          <Button key={t} size="sm" variant={tab === t ? 'default' : 'outline'} aria-pressed={tab === t} className="min-h-11 rounded-xl font-semibold capitalize sm:min-h-10" onClick={() => setTab(t)}>
             {t === 'draft' ? 'Drafts' : t}
           </Button>
         ))}
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or author…" className="min-h-11 w-full min-w-0 basis-full rounded-xl sm:min-h-10 sm:w-72 sm:basis-auto sm:flex-none" />
+        <div className="relative min-w-0 basis-full sm:w-72 sm:basis-auto sm:flex-none">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[hsl(var(--md-on-surface-variant))]" aria-hidden="true" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search skins" placeholder="Search name or author…" className="min-h-11 w-full min-w-0 rounded-xl pl-9 sm:min-h-10" />
+        </div>
         <span className="text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]">{filtered.length}/{skins.items.length}</span>
       </div>
 
@@ -218,7 +221,7 @@ export default function AdminSkins() {
                 </div>
               </div>
               <span className="flex shrink-0 flex-col items-end gap-1">
-                <span className={`rounded-full px-2 py-1 text-[11px] font-semibold capitalize leading-tight ${s.status === 'published' ? 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]' : s.status === 'draft' ? 'bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]' : 'bg-[hsl(var(--md-surface-container-high))] text-[hsl(var(--md-on-surface-variant))]'}`}>
+                <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize leading-tight ${s.status === 'published' ? 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]' : s.status === 'draft' ? 'bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]' : 'bg-[hsl(var(--md-surface-container-high))] text-[hsl(var(--md-on-surface-variant))]'}`}>
                   {s.status}
                 </span>
                 {duplicates.has(s.id) && <Chip tone="amber">Duplicate look</Chip>}
@@ -254,7 +257,7 @@ export default function AdminSkins() {
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="ml-auto flex flex-wrap gap-2">
+              <span className="ml-auto flex flex-wrap justify-end gap-2">
                 {s.status !== 'published' && (
                   <Button size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => setStatus('publish', s.id)}>Approve</Button>
                 )}
@@ -268,7 +271,7 @@ export default function AdminSkins() {
               </span>
             </div>
             <details className="mt-2 min-w-0">
-              <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg px-1 text-[11px] font-semibold text-[hsl(var(--md-on-surface-variant))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-9">Raw JSON</summary>
+              <summary className="-ml-2 inline-flex min-h-11 cursor-pointer items-center rounded-lg px-2 text-xs font-semibold text-[hsl(var(--md-on-surface-variant))] transition-colors hover:text-[hsl(var(--md-on-surface))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-9">Raw JSON</summary>
               <pre className="mt-1 max-h-32 min-w-0 overflow-auto overscroll-contain rounded-xl bg-[hsl(var(--md-surface-container-lowest))] p-3 text-[11px] leading-snug text-[hsl(var(--md-on-surface-variant))] [scrollbar-gutter:stable]">{JSON.stringify(s, null, 2)}</pre>
             </details>
           </motion.div>
@@ -276,7 +279,10 @@ export default function AdminSkins() {
       </div>
 
       {skins.loading && skins.items.length === 0 && (
-        <p role="status" className="px-2 py-10 text-center text-[13px] text-[hsl(var(--md-on-surface-variant))]">Loading skins. If nothing appears, choose Refresh above.</p>
+        <p role="status" className="grid place-items-center gap-3 px-2 py-10 text-center text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">
+          <Loader2 className="h-5 w-5 animate-spin text-[hsl(var(--md-primary))]" aria-hidden="true" />
+          Loading skins. If nothing appears, choose Refresh above.
+        </p>
       )}
 
       {filtered.length === 0 && !skins.loading && (

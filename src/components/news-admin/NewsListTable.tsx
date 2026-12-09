@@ -146,7 +146,7 @@ export function NewsListTable({
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={n.status === 'published' ? 'default' : 'secondary'} className="rounded-full">{n.status}</Badge>
+                  <Badge variant={n.status === 'published' ? 'default' : n.status === 'archived' ? 'outline' : 'secondary'} className={`rounded-full capitalize ${n.status === 'archived' ? 'border-transparent bg-[hsl(var(--md-surface-container-high))] text-[hsl(var(--md-on-surface-variant))]' : ''}`}>{n.status}</Badge>
                   <Badge variant="outline" className="rounded-full border-transparent capitalize" style={newsPriorityChipStyle(n.priority)}>{n.priority}</Badge>
                   {n.pinned ? <Badge variant="outline" className="rounded-full">Pinned</Badge> : null}
                   {n.notify === false ? <Badge variant="outline" className="rounded-full">Silent</Badge> : null}
@@ -181,7 +181,7 @@ export function NewsListTable({
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-11 w-11 rounded-full px-0 sm:h-9 sm:w-9"
+                      className="ml-auto h-11 w-11 rounded-full px-0 sm:h-9 sm:w-9"
                       aria-label={`More actions for ${n.title}`}
                     >
                       <MoreVertical className="h-4 w-4" />

@@ -31,6 +31,12 @@ export function SkinStudioSection() {
       ? skins.filter((s) => s.source === "site" || s.source === "included")
       : community;
 
+  // Tile lift is a pointer affordance: touch taps get the press spring
+  // only, with no sticky hover state after finger-up.
+  const canHover =
+    typeof window !== "undefined" &&
+    window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
   return (
     <section
       id="skins"
@@ -92,12 +98,14 @@ export function SkinStudioSection() {
               {(["SYSTEM", "LIGHT", "DARK"] as const).map((mode) => {
                 const active = modePreference === mode;
                 return (
-                  <button
+                  <m.button
                     key={mode}
                     type="button"
+                    whileTap={{ scale: 0.97 }}
+                    transition={DASH_MOTION.fast}
                     onClick={() => setModePreference(mode)}
                     aria-pressed={active}
-                    className={`relative inline-flex min-h-[44px] items-center justify-center rounded-[28px] px-4 py-1 text-xs font-semibold transition-transform active:scale-[0.97] ${focusRing}`}
+                    className={`relative inline-flex min-h-[44px] items-center justify-center rounded-[28px] px-4 py-1 text-xs font-semibold ${focusRing}`}
                     style={{
                       color: active
                         ? "hsl(var(--md-on-primary))"
@@ -115,7 +123,7 @@ export function SkinStudioSection() {
                     <span className="relative z-10">
                       {mode === "SYSTEM" ? "System" : mode === "LIGHT" ? "Light" : "Dark"}
                     </span>
-                  </button>
+                  </m.button>
                 );
               })}
             </div>
@@ -151,14 +159,17 @@ export function SkinStudioSection() {
           ).map((item) => {
             const active = tab === item.id;
             return (
-              <button
+              <m.button
                 key={item.id}
                 type="button"
+                whileTap={{ scale: 0.97 }}
+                transition={DASH_MOTION.fast}
                 onClick={() => setTab(item.id)}
                 aria-pressed={active}
-                className={`relative inline-flex min-h-[44px] items-center justify-center rounded-[32px] px-4 py-1.5 text-sm font-semibold tabular-nums transition-transform active:scale-[0.97] ${focusRing}`}
+                className={`relative inline-flex min-h-[44px] items-center justify-center rounded-[32px] border px-4 py-1.5 text-sm font-semibold tabular-nums ${focusRing}`}
                 style={{
                   background: active ? "transparent" : "hsl(var(--md-surface-container-high))",
+                  borderColor: active ? "transparent" : "hsl(var(--md-outline-variant) / 0.35)",
                   color: active
                     ? "hsl(var(--md-on-primary-container))"
                     : "hsl(var(--md-on-surface-variant))",
@@ -173,7 +184,7 @@ export function SkinStudioSection() {
                   />
                 )}
                 <span className="relative z-10">{item.label}</span>
-              </button>
+              </m.button>
             );
           })}
         </div>
@@ -218,8 +229,10 @@ export function SkinStudioSection() {
             className="mt-6 flex flex-col items-center gap-3 rounded-[24px] p-8 text-center"
             style={{ background: "hsl(var(--md-surface-container-low))" }}
           >
-            <Symbol name="cloud_off" size={28} className="text-on-surface-variant" />
-            <p className="text-sm font-medium text-on-surface">
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-surface-container-high text-on-surface-variant">
+              <Symbol name="cloud_off" size={24} />
+            </span>
+            <p className="text-sm font-semibold text-on-surface">
               Could not reach the community skins feed right now.
             </p>
             <p className="-mt-1 max-w-sm text-sm text-on-surface-variant">
@@ -267,7 +280,7 @@ export function SkinStudioSection() {
                 <m.button
                   key={skin.id}
                   type="button"
-                  whileHover={{ y: -2, scale: 1.01 }}
+                  whileHover={canHover ? { y: -2, scale: 1.01 } : undefined}
                   whileTap={{ scale: 0.97 }}
                   animate={{
                     borderRadius: selected ? "26px 26px 10px 26px" : "24px",
@@ -290,7 +303,7 @@ export function SkinStudioSection() {
                 >
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity group-hover:opacity-[0.08]"
+                    className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity [@media(hover:hover)]:group-hover:opacity-[0.08]"
                     style={{ background: "hsl(var(--md-on-surface))" }}
                   />
                   <span className="relative z-10 shrink-0">
@@ -299,7 +312,16 @@ export function SkinStudioSection() {
                   <div className="relative z-10 min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="min-w-0 truncate text-sm font-bold">{skin.name}</span>
-                      {selected && <Symbol name="check_circle" size={18} filled />}
+                      {selected && (
+                        <m.span
+                          initial={{ scale: 0.5, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          transition={DASH_MOTION.fast}
+                          className="inline-flex shrink-0"
+                        >
+                          <Symbol name="check_circle" size={18} filled />
+                        </m.span>
+                      )}
                     </div>
                     <p className="mt-0.5 truncate text-xs opacity-80" title={subtitle}>
                       {subtitle}

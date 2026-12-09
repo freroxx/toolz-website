@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
@@ -7,6 +7,7 @@ import { Symbol } from "@/components/ui/Symbol";
 
 const NotFound = () => {
   const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -34,7 +35,8 @@ const NotFound = () => {
             Page not found
           </h1>
           <p className="mt-2.5 max-w-lg text-pretty text-sm leading-relaxed text-on-surface-variant sm:text-base">
-            This route does not exist. Search the {totalTools} tools below or head back home.
+            That page is not here. The link may have a typo, or the page may have moved. Search the{" "}
+            {totalTools} tools below, or jump to a section instead.
           </p>
 
           <div className="mt-6">
@@ -44,6 +46,7 @@ const NotFound = () => {
             <div className="flex h-12 items-center gap-2.5 rounded-full border border-outline-variant/60 bg-surface-container-high px-4 transition-shadow duration-200 focus-within:ring-2 focus-within:ring-primary">
               <Symbol name="search" size={20} className="shrink-0 text-on-surface-variant" />
               <input
+                ref={inputRef}
                 id="notfound-search"
                 type="search"
                 value={query}
@@ -53,14 +56,27 @@ const NotFound = () => {
                 autoComplete="off"
                 className="w-full min-w-0 bg-transparent text-[16px] text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
               />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    inputRef.current?.focus();
+                  }}
+                  aria-label="Clear search"
+                  className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container-high [@media(hover:hover)]:hover:bg-surface-container-highest [@media(hover:hover)]:hover:text-on-surface"
+                >
+                  <Symbol name="close" size={18} />
+                </button>
+              )}
             </div>
           </div>
 
-          {query.trim() && (
-            <p className="sr-only" aria-live="polite">
-              {matches.length} {matches.length === 1 ? "tool" : "tools"} shown
-            </p>
-          )}
+          <p aria-live="polite" className="mt-3 text-sm text-on-surface-variant">
+            {query.trim()
+              ? `${matches.length} ${matches.length === 1 ? "tool" : "tools"} match your search`
+              : "Start with these tools, or type to search the full catalog."}
+          </p>
 
           {matches.length > 0 ? (
             <div className="mt-5 grid gap-2 sm:grid-cols-2">
@@ -68,7 +84,7 @@ const NotFound = () => {
                 <Link
                   key={tool.slug}
                   to="/#catalog"
-                  className="flex min-h-[56px] items-center gap-3 rounded-[16px] bg-surface-container p-3 no-underline transition-[background-color,transform] duration-200 ease-out hover:bg-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container-low active:scale-[0.99] motion-reduce:active:scale-100"
+                  className="flex min-h-[56px] items-center gap-3 rounded-[16px] bg-surface-container p-3 no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container-low active:scale-[0.99] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-surface-container-high"
                 >
                   <span
                     aria-hidden="true"
@@ -93,17 +109,31 @@ const NotFound = () => {
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
               to="/"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary no-underline transition-[background-color,transform] duration-200 ease-out hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.97] motion-reduce:active:scale-100"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-primary/90"
             >
               <Symbol name="home" size={18} />
               <span>Return home</span>
             </Link>
             <Link
               to="/downloads"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out hover:bg-surface-container-highest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.97] motion-reduce:active:scale-100"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-surface-container-highest"
             >
               <Symbol name="download" size={18} />
               <span>Downloads</span>
+            </Link>
+            <Link
+              to="/spec"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-surface-container-highest"
+            >
+              <Symbol name="smartphone" size={18} />
+              <span>Phone specs</span>
+            </Link>
+            <Link
+              to="/news"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-surface-container-highest"
+            >
+              <Symbol name="rss_feed" size={18} />
+              <span>News</span>
             </Link>
           </div>
         </div>

@@ -99,7 +99,7 @@ export function NewsAuditLog({ audit }: { audit: unknown[] }) {
                     onClick={() => setOpenId(open ? null : key)}
                     className="flex min-h-11 w-full flex-wrap items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] transition-colors hover:bg-[hsl(var(--md-surface-container))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[hsl(var(--md-primary))]"
                   >
-                    <Badge className={`rounded-full ${style}`}>{a.action ?? '?'}</Badge>
+                    <Badge className={`rounded-full capitalize ${style}`}>{a.action ?? '?'}</Badge>
                     <span className="min-w-0 flex-1 truncate font-medium">
                       {a.title || <span className="font-mono text-xs text-[hsl(var(--md-on-surface-variant))]">{a.id ?? 'No id recorded'}</span>}
                     </span>

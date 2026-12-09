@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { Symbol } from "@/components/ui/Symbol";
 import { appManifest, categories, type Tool } from "@/lib/tools-catalog";
-import { DASH_MOTION } from "@/lib/motion";
+import { DASH_MOTION, PRESS_SPRING } from "@/lib/motion";
 import { useSkin } from "@/components/theme/skin-context";
 
 interface HeroDashboardTourProps {
@@ -132,7 +132,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
             transition={DASH_MOTION.spatial}
             className="min-w-0"
           >
-            <h1 className="text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-on-surface sm:text-5xl sm:leading-[1.05] lg:text-[3.6rem] lg:leading-[1.04]">
+            <h1 className="font-display text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-on-surface sm:text-5xl sm:leading-[1.05] lg:text-[3.6rem] lg:leading-[1.04]">
               Your device, fully orchestrated.
             </h1>
 
@@ -148,7 +148,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                 type="button"
                 onClick={onOpenDownload}
                 whileTap={{ scale: 0.96 }}
-                transition={DASH_MOTION.fast}
+                transition={PRESS_SPRING}
                 className="inline-flex min-h-[52px] items-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
                 style={{
                   background: "hsl(var(--md-primary))",
@@ -162,7 +162,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
               <m.a
                 href="#catalog"
                 whileTap={{ scale: 0.97 }}
-                transition={DASH_MOTION.fast}
+                transition={PRESS_SPRING}
                 className="inline-flex min-h-[52px] items-center gap-2 rounded-[24px] px-6 py-3.5 text-sm font-semibold no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.05]"
                 style={{
                   background: "hsl(var(--md-surface-container-high))",
@@ -225,31 +225,34 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                   </span>
                 </div>
 
-                {/* Animated Skin Pill Switcher */}
+                {/* Segmented skin toggle: selected segment takes the full
+                    pill shape, unselected segments stay medium. */}
                 <div
                   role="group"
                   aria-label="Preview app skin"
-                  className="flex items-center gap-1 rounded-full p-1"
-                  style={{ background: palette.surfaceHigh }}
+                  className="flex items-center gap-1"
                 >
                   {palettes.map((p) => {
                     const active = p.id === palette.id;
                     return (
-                      <button
+                      <m.button
                         key={p.id}
                         type="button"
                         onClick={() => setPaletteId(p.id)}
                         aria-pressed={active}
-                        className="relative min-h-[44px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-[color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
+                        whileTap={{ scale: 0.96 }}
+                        transition={PRESS_SPRING}
+                        className={`shape-morph-fast relative min-h-[44px] px-3.5 py-1.5 text-xs font-semibold active:brightness-95 [@media(hover:hover)]:hover:brightness-105 ${active ? "rounded-full" : "rounded-[12px]"}`}
                         style={{
+                          background: active ? "transparent" : palette.surfaceHigh,
                           color: active ? palette.onPrimary : palette.onSurfaceMuted,
                         }}
                       >
                         {active && (
                           <m.span
                             layoutId="hero-palette-pill"
-                            transition={DASH_MOTION.fast}
-                            className="absolute inset-0 rounded-full"
+                            transition={DASH_MOTION.spatial}
+                            className="absolute inset-0 rounded-full transition-[background-color] duration-200"
                             style={{ background: palette.primary }}
                           />
                         )}
@@ -257,7 +260,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                           {active && <Symbol name="check" size={13} />}
                           {p.label}
                         </span>
-                      </button>
+                      </m.button>
                     );
                   })}
                 </div>
@@ -272,12 +275,14 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                 {categories.map((cat) => {
                   const active = cat.id === activeCatId;
                   return (
-                    <button
+                    <m.button
                       key={cat.id}
                       type="button"
                       aria-pressed={active}
                       onClick={() => handleSelectCategory(cat.id)}
-                      className="relative min-h-[44px] shrink-0 rounded-[20px] px-4 py-2 text-xs font-semibold transition-[color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
+                      whileTap={{ scale: 0.96 }}
+                      transition={PRESS_SPRING}
+                      className="shape-morph-fast relative min-h-[44px] shrink-0 rounded-[20px] px-4 py-2 text-xs font-semibold active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
                       style={{
                         color: active ? palette.onPrimary : palette.onSurfaceMuted,
                         background: active ? "transparent" : palette.surfaceHigh,
@@ -286,13 +291,13 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                       {active && (
                         <m.span
                           layoutId="hero-cat-pill"
-                          transition={DASH_MOTION.fast}
-                          className="absolute inset-0 rounded-[20px]"
+                          transition={DASH_MOTION.spatial}
+                          className="absolute inset-0 rounded-[20px] transition-[background-color] duration-200"
                           style={{ background: palette.primary }}
                         />
                       )}
                       <span className="relative z-10">{cat.name}</span>
-                    </button>
+                    </m.button>
                   );
                 })}
               </div>
@@ -310,10 +315,10 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.92 }}
                         whileTap={{ scale: 0.95 }}
-                        transition={DASH_MOTION.fast}
+                        transition={PRESS_SPRING}
                         type="button"
                         onClick={() => setSelectedTool(tool)}
-                        className="flex min-h-[82px] min-w-0 flex-col items-start justify-between p-3.5 text-left transition-[border-radius,background-color,color,filter] duration-200 ease-out active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
+                        className="shape-morph-fast flex min-h-[82px] min-w-0 flex-col items-start justify-between p-3.5 text-left active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
                         style={{
                           borderRadius: selected ? "24px" : "16px",
                           background: selected ? palette.primary : palette.surfaceHigh,
@@ -358,10 +363,14 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                 {selectedTool && (
                   <m.div
                     key={selectedTool.slug}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={DASH_MOTION.fast}
+                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.99 }}
+                    transition={{
+                      y: DASH_MOTION.spatial,
+                      scale: DASH_MOTION.spatial,
+                      opacity: DASH_MOTION.effects,
+                    }}
                     className="mt-3.5 flex items-start justify-between gap-3 rounded-[24px] p-4"
                     style={{
                       background: palette.surfaceHigh,

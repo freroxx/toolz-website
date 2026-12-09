@@ -45,7 +45,14 @@ const Downloads = () => {
                   ) : isDownloadsError ? (
                     <span className="text-xl font-bold opacity-70 sm:text-2xl">Unavailable</span>
                   ) : (
-                    <DownloadCounter value={totalDownloads || 0} duration={2} />
+                    <>
+                      <span className="sr-only">
+                        {totalDownloads.toLocaleString()} total downloads
+                      </span>
+                      <span aria-hidden="true">
+                        <DownloadCounter value={totalDownloads || 0} duration={2} />
+                      </span>
+                    </>
                   )}
                 </p>
                 <p className="mt-1.5 text-sm font-medium opacity-80">
@@ -58,7 +65,7 @@ const Downloads = () => {
             href="https://github.com/freroxx/toolz/releases"
             target="_blank"
             rel="noopener noreferrer"
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full border border-outline-variant/60 bg-surface-container px-5 py-2 text-sm font-medium text-on-surface no-underline hover:bg-surface-container-high sm:self-auto ${FOCUS} ${PRESS}`}
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full border border-outline-variant/60 bg-surface-container px-5 py-2 text-sm font-medium text-on-surface no-underline sm:self-auto [@media(hover:hover)]:hover:bg-surface-container-high ${FOCUS} ${PRESS}`}
           >
             <Symbol name="open_in_new" size={18} />
             <span>GitHub Releases</span>
@@ -143,7 +150,9 @@ const Downloads = () => {
               return (
                 <article
                   key={rel.tag_name}
-                  className="rounded-[28px] border border-outline-variant/55 bg-surface-container-low p-5 sm:p-8"
+                  className={`rounded-[28px] border bg-surface-container-low p-5 sm:p-8 ${
+                    idx === 0 ? "border-primary/40" : "border-outline-variant/55"
+                  }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2.5">
@@ -161,7 +170,7 @@ const Downloads = () => {
                         </span>
                       )}
                     </div>
-                    <div className="text-[13px] tabular-nums text-on-surface-variant">
+                    <div className="text-sm tabular-nums text-on-surface-variant">
                       {publishedLabel}
                       {publishedLabel && totalHits > 0 ? " · " : ""}
                       {totalHits > 0 ? `${totalHits.toLocaleString()} downloads` : ""}
@@ -192,8 +201,8 @@ const Downloads = () => {
                             }${meta ? `, ${meta}` : ""}`}
                             className={`flex min-h-[56px] items-center justify-between gap-3 rounded-[16px] px-4 py-3 no-underline ${PRESS} ${FOCUS} ${
                               recommended
-                                ? "border border-primary/50 bg-primary-container/35 hover:bg-primary-container/50"
-                                : "border border-outline-variant/40 bg-surface-container hover:bg-surface-container-high"
+                                ? "border border-primary/50 bg-primary-container/35 [@media(hover:hover)]:hover:bg-primary-container/50"
+                                : "border border-outline-variant/40 bg-surface-container [@media(hover:hover)]:hover:bg-surface-container-high"
                             }`}
                           >
                             <div className="min-w-0">

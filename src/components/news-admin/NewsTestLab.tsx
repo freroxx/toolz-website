@@ -54,7 +54,7 @@ export function NewsTestLab({
               id="testlab-item"
               value={itemId}
               onChange={(e) => { setItemId(e.target.value); setServerResult(null); }}
-              className="h-10 min-h-11 min-w-0 rounded-xl border border-[hsl(var(--md-outline-variant)/0.7)] bg-[hsl(var(--md-surface-container-high))] px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-10"
+              className="h-10 min-h-11 min-w-0 rounded-xl border border-[hsl(var(--md-outline-variant)/0.6)] bg-[hsl(var(--md-surface-container-low))] px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-10"
             >
               <option value="">Select an item…</option>
               {items.map((n) => (

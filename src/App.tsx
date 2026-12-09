@@ -12,6 +12,8 @@ import Index from "./pages/Index";
 const Downloads = lazy(() => import("./pages/Downloads"));
 const Spec = lazy(() => import("./pages/Spec"));
 const News = lazy(() => import("./pages/News"));
+const Docs = lazy(() => import("./pages/Docs"));
+const DocPage = lazy(() => import("./pages/DocPage"));
 const LegalDocPage = lazy(() => import("./pages/LegalDocPage"));
 const AdminNews = lazy(() => import("./pages/AdminNews"));
 const AdminSkins = lazy(() => import("./pages/AdminSkins"));
@@ -109,6 +111,8 @@ const App = () => (
                   <Route path="/spec" element={<Spec />} />
                   <Route path="/specs" element={<Spec />} />
                   <Route path="/news" element={<News />} />
+                  <Route path="/docs" element={<Docs />} />
+                  <Route path="/docs/:slug" element={<DocPage />} />
                   <Route path="/security" element={<LegalDocPage kind="security" />} />
                   <Route path="/privacy" element={<LegalDocPage kind="privacy" />} />
                   <Route path="/admin/news" element={<AdminNews />} />

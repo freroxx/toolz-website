@@ -16,10 +16,10 @@ const STATUSES = ['draft', 'published', 'archived'] as const;
 const FREQS = ['once', 'every_launch', 'daily', 'weekly', 'interval'] as const;
 export const DEFAULT_HOSTS = [
   'toolz-app.vercel.app',
+  'toolz.vercel.app',
   'frerox.vercel.app',
   'downloadz.vercel.app',
   'downloads.vercel.app',
-  'vercel.app',
   'discord.com',
   'discord.gg',
   'discord.media',
@@ -90,7 +90,10 @@ export function urlOk(u: string, allowed: string[]): string | null {
   const host = parsed.hostname.toLowerCase();
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return 'IP hosts not allowed';
   if (parsed.protocol === 'https:' && allowed.length > 0) {
-    const ok = allowed.some((h) => host === h || host.endsWith(`.${h}`));
+    // Bare 'vercel.app' must never widen this to every *.vercel.app host,
+    // even if a stored config list re-introduces it. Explicit project
+    // subdomains in DEFAULT_HOSTS still pass.
+    const ok = allowed.some((h) => h !== 'vercel.app' && (host === h || host.endsWith(`.${h}`)));
     if (!ok) return `host not allowlisted (${host})`;
   }
   if (u.length > 500) return 'URL too long';
@@ -521,7 +524,8 @@ const IMAGE_ALLOWED_HOSTS = ['i.ibb.co', 'ibb.co'];
  */
 async function handleImageUpload(req: VercelRequest, res: VercelResponse) {
   if (!process.env.IMGBB_API_KEY) {
-    return res.status(500).json({ error: 'Image uploads are not configured (IMGBB_API_KEY missing).' });
+    console.error('[news-admin:image] IMGBB_API_KEY missing');
+    return res.status(500).json({ error: 'Server configuration incomplete' });
   }
 
   let b64 = String(req.body?.image ?? '');
@@ -563,8 +567,8 @@ async function handleImageUpload(req: VercelRequest, res: VercelResponse) {
       error?: { message?: string };
     } | null;
     if (!up.ok || !payload?.success || !payload.data?.display_url) {
-      const msg = payload?.error?.message || `ImgBB HTTP ${up.status}`;
-      return res.status(502).json({ error: `Image host rejected the upload: ${msg}` });
+      console.error(`[news-admin:image] upstream rejected upload: HTTP ${up.status} ${payload?.error?.message || ''}`);
+      return res.status(502).json({ error: 'Image upload failed' });
     }
     const url = payload.data.display_url;
     let host = '';
@@ -585,7 +589,7 @@ async function handleImageUpload(req: VercelRequest, res: VercelResponse) {
   }
 }
 
-import { clientIp, guardAdminOrigin } from './_lib/http.js';
+import { bucketIp, clientIp, guardAdminOrigin } from './_lib/http.js';
 import { timingSafeEqualStr } from './_lib/auth.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -597,21 +601,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const action = String(req.query.action ?? '');
   if (req.method !== 'GET' && req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
   if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN || !process.env.NEWS_ADMIN_PASSWORD) {
-    return res.status(500).json({
-      error: 'Missing Environment Configuration',
-      details: 'UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN and NEWS_ADMIN_PASSWORD are required.',
-    });
+    console.error('[news-admin] missing config: UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN, NEWS_ADMIN_PASSWORD');
+    return res.status(500).json({ error: 'Server configuration incomplete' });
   }
   const SECRET = process.env.NEWS_ADMIN_PASSWORD as string;
   const redis = Redis.fromEnv();
   const ip = clientIp(req);
+  const bucket = bucketIp(ip);
   const isLocal = process.env.NODE_ENV === 'development';
 
   try {
   // Ban check
   if (!isLocal) {
     try {
-      const banned = await redis.get(`newsban:${ip}`);
+      const banned = await redis.get(`newsban:${bucket}`);
       if (banned) return res.status(403).json({ error: 'IP locked for 15 minutes after failed attempts.' });
     } catch { /* ignore */ }
   }
@@ -624,14 +627,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const ok = crypto.timingSafeEqual(sha256(pw.trim()), sha256(SECRET.trim()));
     if (!ok) {
       try {
-        const fails = await redis.incr(`newsfails:${ip}`);
-        if (fails === 1) await redis.expire(`newsfails:${ip}`, 900);
-        if (fails >= 5) await redis.set(`newsban:${ip}`, '1', { ex: 900 });
+        const fails = await redis.incr(`newsfails:${bucket}`);
+        if (fails === 1) await redis.expire(`newsfails:${bucket}`, 900);
+        if (fails >= 5) await redis.set(`newsban:${bucket}`, '1', { ex: 900 });
       } catch { /* ignore */ }
       // Generic message: don't leak remaining attempts to attackers.
       return res.status(401).json({ error: 'Invalid password.' });
     }
-    try { await redis.del(`newsfails:${ip}`); } catch { /* ignore */ }
+    try { await redis.del(`newsfails:${bucket}`); } catch { /* ignore */ }
     const tokenId = crypto.randomBytes(32).toString('hex');
     const mac = crypto.createHmac('sha256', SECRET).update(tokenId).digest('hex');
     const csrf = crypto.randomBytes(16).toString('hex');

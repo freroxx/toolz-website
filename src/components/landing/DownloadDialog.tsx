@@ -10,7 +10,7 @@ import { useGithubDownloads } from "@/hooks/use-github-downloads";
 import { androidVersionLabel, formatApkSize } from "@/lib/release";
 import { appManifest } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
-import { DASH_MOTION } from "@/lib/motion";
+import { DASH_MOTION, PRESS_SPRING } from "@/lib/motion";
 import DownloadCounter from "@/components/landing/DownloadCounter";
 import ChangelogView from "@/components/landing/ChangelogView";
 
@@ -37,9 +37,13 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="inset-x-0 bottom-0 top-auto flex h-[92dvh] w-full max-w-xl translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-[28px] border-0 bg-transparent p-0 shadow-none focus:outline-none data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom sm:inset-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[86vh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[28px] [&>button]:hidden">
         <m.div
-          initial={{ opacity: 0, y: 20, scale: 0.98 }}
+          initial={{ opacity: 0, y: 24, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={DASH_MOTION.spatial}
+          transition={{
+            y: DASH_MOTION.spatial,
+            scale: DASH_MOTION.spatial,
+            opacity: DASH_MOTION.effects,
+          }}
           className="flex h-full w-full flex-col overflow-hidden"
           style={{
             background: "hsl(var(--md-surface-container-low))",
@@ -54,7 +58,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
           >
             <div className="min-w-0">
               <DialogTitle asChild>
-                <h2 className="text-2xl font-extrabold tracking-tight text-on-surface">
+                <h2 className="font-display text-2xl font-extrabold tracking-tight text-on-surface">
                   Download Toolz
                 </h2>
               </DialogTitle>
@@ -86,10 +90,10 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
             <m.button
               type="button"
               whileTap={{ scale: 0.9 }}
-              transition={DASH_MOTION.fast}
+              transition={PRESS_SPRING}
               onClick={() => onOpenChange(false)}
               aria-label="Close download sheet"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] bg-surface-container text-on-surface-variant transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high"
+              className="shape-morph-fast grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-container text-on-surface-variant active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high"
             >
               <Symbol name="close" size={20} />
             </m.button>
@@ -114,15 +118,16 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className="rounded-full px-3 py-1 text-xs font-bold"
+                      className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold"
                       style={{ background: "hsl(var(--md-on-primary-container) / 0.10)" }}
                     >
+                      {isMatch && <Symbol name="check" size={13} />}
                       {isMatch ? "Recommended for this device" : "Latest release build"}
                     </span>
                     <span className="text-xs font-semibold opacity-80">Signed APK</span>
                   </div>
 
-                  <p className="mt-3 text-xl font-extrabold">{primary.label}</p>
+                  <p className="font-display mt-3 text-xl font-extrabold">{primary.label}</p>
                   <p className="mt-1 text-sm opacity-85">
                     {release.abiHint(primary.abi)}
                     {primarySize ? ` · ${primarySize}` : ""}
@@ -131,8 +136,8 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                   <m.a
                     href={primary.downloadUrl}
                     whileTap={{ scale: 0.97 }}
-                    transition={DASH_MOTION.fast}
-                    className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[20px] px-5 py-3 text-sm font-bold no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
+                    transition={PRESS_SPRING}
+                    className="mt-5 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[20px] px-5 py-3.5 text-sm font-bold no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
                     style={{
                       background: "hsl(var(--md-primary))",
                       color: "hsl(var(--md-on-primary))",
@@ -152,7 +157,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                   href={release.releasesPageUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-3 rounded-[22px] p-5 no-underline"
+                  className="flex min-h-[52px] items-center gap-3 rounded-[22px] p-5 no-underline transition-[filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
                   style={{
                     background: "hsl(var(--md-surface-container))",
                     color: "hsl(var(--md-on-surface-variant))",
@@ -188,7 +193,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                           key={apk.abi}
                           href={apk.downloadUrl}
                           whileTap={{ scale: 0.97 }}
-                          transition={DASH_MOTION.fast}
+                          transition={PRESS_SPRING}
                           className="flex min-h-[52px] items-center justify-between gap-3 rounded-[18px] bg-surface-container px-4 py-3 text-on-surface no-underline transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high"
                         >
                           <div className="min-w-0">

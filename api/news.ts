@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Redis } from '@upstash/redis';
-import { clientIp } from './_lib/http.js';
+import { bucketIp, clientIp } from './_lib/http.js';
 
 /**
  * Toolz News — public feed `GET /api/news`.
@@ -135,7 +135,7 @@ async function rateLimited(redis: unknown, ip: string, limit = 120): Promise<boo
     };
     if (typeof r.incr !== 'function') return false;
     const day = new Date().toISOString().slice(0, 16);
-    const key = `news:rl:${ip}:${day}`;
+    const key = `news:rl:${bucketIp(ip)}:${day}`;
     const n = await r.incr(key);
     if (n === 1 && typeof r.expire === 'function') await r.expire(key, 90).catch(() => {});
     return n > limit;
@@ -185,7 +185,7 @@ async function handleVersion(req: VercelRequest, res: VercelResponse) {
         }
       }
     } catch { /* hint stays null */ }
-    const etag = `W/"nv${num}-${nextTransitionAt ?? 'none'}"`;
+    const etag = `W/"nv${num}-${etagSafe(nextTransitionAt ?? 'none')}"`;
     res.setHeader('ETag', etag);
     if (req.headers['if-none-match'] === etag) return res.status(304).end();
     return res.status(200).json({ v: num, nextTransitionAt });
@@ -301,7 +301,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return pb - pa;
     });
     const sliced = items.slice(0, MAX_ITEMS);
-    const etag = `W/"v${feedVersion}-${sliced.length}-${sliced[0]?.id ?? 'empty'}"`;
+    const etag = `W/"v${feedVersion}-${sliced.length}-${etagSafe(sliced[0]?.id ?? 'empty')}"`;
     res.setHeader('ETag', etag);
     if (req.headers['if-none-match'] === etag && !preview) return res.status(304).end();
     return res.status(200).json({
@@ -325,6 +325,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       degraded: true,
     });
   }
+}
+
+/** ETag values are set as headers: stored ids/timestamps must not carry quotes or CRLF. */
+function etagSafe(s: string): string {
+  return String(s).replace(/["\r\n]/g, '');
 }
 
 function safeParse(s: string): unknown {

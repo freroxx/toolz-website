@@ -77,14 +77,14 @@ The local development server runs at `http://localhost:5173`.
 
 ### App manifest sync
 
-Tool catalog data, legal docs, logo, and curated screenshots sync from the Toolz app repo into `src/generated/` and `public/app/`:
+Tool catalog data, legal docs, all markdown docs from the app repo, logo, and curated screenshots sync from the Toolz app repo into `src/generated/` and `public/app/`:
 
 ```bash
-bun run sync:app    # sync from ../toolz locally, or from GitHub raw in CI
+bun run sync:app    # sync from ../toolz locally, or from GitHub in CI
 bun run sync:check  # fail if committed generated files drift from the app repo
 ```
 
-Curated screenshots in `public/app/shots/` come from the app repo's fastlane screenshots (5, 7, 10, 16, 17, 18) and are resized to 540px wide when ImageMagick or ffmpeg is available, otherwise copied as-is.
+Markdown docs land in `src/generated/docs.json` (served at `/docs`): project docs (README, PRIVACY, SECURITY, ACCESSIBILITY, CONTRIBUTING, CODE_OF_CONDUCT) plus every other root `*.md` and `docs/*.md` as feature docs. Hidden dotfiles are excluded, and on a slug collision the root file wins over `docs/`. Curated screenshots in `public/app/shots/` come from the app repo's fastlane screenshots (5, 7, 10, 16, 17, 18) and are resized to 540px wide when ImageMagick or ffmpeg is available, otherwise copied as-is (an oversized copied original is regenerated on a later sync once a resizer exists).
 
 ### Build & Production Preview
 

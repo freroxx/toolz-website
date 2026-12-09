@@ -1,0 +1,183 @@
+import { useEffect, useMemo } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import ControlRailNav from "@/components/landing/ControlRailNav";
+import ColophonFooter from "@/components/landing/ColophonFooter";
+import { MarkdownArticle } from "@/components/docs/MarkdownArticle";
+import { Symbol } from "@/components/ui/Symbol";
+import {
+  GROUP_LABELS,
+  docHeadings,
+  getDoc,
+  stripMarkdownInline,
+  type DocHeading,
+} from "@/lib/docs";
+import { appManifest } from "@/lib/tools-catalog";
+
+const FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
+
+function TocList({ headings, idPrefix }: { headings: DocHeading[]; idPrefix: string }) {
+  return (
+    <ul className="grid gap-0.5">
+      {headings.map((heading, idx) => (
+        <li key={`${idPrefix}-${heading.id}-${idx}`}>
+          <a
+            href={`#${heading.id}`}
+            className="flex min-h-[44px] items-center rounded-[10px] px-2.5 py-1.5 text-sm leading-snug text-on-surface-variant no-underline transition-colors duration-150 hover:bg-surface-container hover:text-on-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+            style={{ paddingLeft: `${10 + Math.max(0, heading.depth - 1) * 14}px` }}
+          >
+            {stripMarkdownInline(heading.text) || heading.id}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function DocPage() {
+  const { slug = "" } = useParams();
+  const { hash } = useLocation();
+  const doc = useMemo(() => getDoc(slug), [slug]);
+  const tocHeadings = useMemo(
+    () => (doc ? docHeadings(doc).filter((h) => h.depth >= 1 && h.depth <= 3) : []),
+    [doc],
+  );
+
+  // Same-route navigation (/docs/a to /docs/b) keeps the old scroll
+  // position; reset to the top unless the URL carries a heading anchor.
+  useEffect(() => {
+    if (hash) {
+      let id = hash.slice(1);
+      try {
+        id = decodeURIComponent(id);
+      } catch {
+        id = hash.slice(1);
+      }
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ block: "start" });
+        return;
+      }
+    }
+    window.scrollTo(0, 0);
+  }, [slug, hash, doc]);
+
+  if (!doc) {
+    return (
+      <div className="min-h-screen w-full bg-surface font-sans text-on-surface">
+        <ControlRailNav />
+        <main id="main-content" className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+          <div className="rounded-[28px] border border-outline-variant/55 bg-surface-container-low p-6 text-center sm:rounded-[32px] sm:p-10">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary-container text-on-secondary-container">
+              <Symbol name="menu_book" size={22} />
+            </span>
+            <h1 className="mt-4 font-display text-3xl font-extrabold leading-tight tracking-tight text-balance text-on-surface sm:text-4xl">
+              Document not found
+            </h1>
+            <p className="mx-auto mt-2.5 max-w-md text-pretty text-sm leading-relaxed text-on-surface-variant sm:text-base">
+              No document matches &ldquo;{slug}&rdquo;. It may have been renamed, or the docs have
+              not synced yet.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link
+                to="/docs"
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary no-underline transition-[background-color,transform] duration-200 ease-out hover:bg-primary/90 active:scale-[0.97] motion-reduce:active:scale-100 ${FOCUS}`}
+              >
+                <Symbol name="menu_book" size={18} />
+                <span>Browse all docs</span>
+              </Link>
+              <Link
+                to="/"
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out hover:bg-surface-container-highest active:scale-[0.97] motion-reduce:active:scale-100 ${FOCUS}`}
+              >
+                <Symbol name="home" size={18} />
+                <span>Return home</span>
+              </Link>
+            </div>
+          </div>
+        </main>
+        <ColophonFooter />
+      </div>
+    );
+  }
+
+  const title = stripMarkdownInline(doc.title) || doc.title;
+
+  return (
+    <div className="min-h-screen w-full bg-surface font-sans text-on-surface">
+      <ControlRailNav />
+
+      <main id="main-content" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+        <Link
+          to="/docs"
+          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-sm font-medium text-on-surface-variant no-underline transition-colors hover:text-on-surface ${FOCUS}`}
+        >
+          <Symbol name="arrow_back" size={18} />
+          <span>All docs</span>
+        </Link>
+
+        <p className="mt-3 text-xs font-semibold uppercase tracking-[0.14em] text-on-surface-variant">
+          {GROUP_LABELS[doc.group]}
+        </p>
+        <h1 className="mt-1.5 max-w-[24ch] text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl">
+          {title}
+        </h1>
+
+        <div className="mt-4 inline-flex max-w-full flex-wrap items-baseline gap-x-1.5 rounded-full border border-outline-variant/50 bg-surface-container px-4 py-2 text-xs leading-relaxed text-on-surface-variant">
+          <span>Synced from</span>
+          <code className="font-mono text-[12px] font-medium text-on-surface">{doc.source}</code>
+          <span>(v{appManifest.app.versionName})</span>
+        </div>
+
+        {tocHeadings.length > 0 && (
+          <details className="mt-6 rounded-[20px] border border-outline-variant/50 bg-surface-container-low px-4 lg:hidden">
+            <summary
+              className={`flex min-h-[44px] cursor-pointer list-none items-center justify-between rounded-sm text-sm font-semibold text-on-surface [&::-webkit-details-marker]:hidden ${FOCUS}`}
+            >
+              <span>On this page</span>
+              <Symbol name="expand_more" size={20} className="text-on-surface-variant" />
+            </summary>
+            <nav aria-label="Table of contents" className="pb-3 pt-1">
+              <TocList headings={tocHeadings} idPrefix="mobile" />
+            </nav>
+          </details>
+        )}
+
+        <div className="mt-6 grid gap-10 sm:mt-8 lg:grid-cols-[minmax(0,1fr)_250px]">
+          <article className="min-w-0">
+            <MarkdownArticle markdown={doc.markdown} title={title} headings={doc.headings} />
+            {!doc.markdown.trim() && (
+              <p className="text-sm leading-relaxed text-on-surface-variant sm:text-[15px]">
+                This document has no content yet.
+              </p>
+            )}
+            <div className="mt-10 border-t border-outline-variant/50 pt-6">
+              <Link
+                to="/docs"
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-sm font-medium text-on-surface-variant no-underline transition-colors hover:text-on-surface ${FOCUS}`}
+              >
+                <Symbol name="arrow_back" size={18} />
+                <span>Back to all docs</span>
+              </Link>
+            </div>
+          </article>
+
+          {tocHeadings.length > 0 && (
+            <aside className="hidden min-w-0 lg:block" aria-label="On this page">
+              <nav className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pb-4 pr-1">
+                <h2 className="px-2.5 text-sm font-semibold text-on-surface">On this page</h2>
+                <div className="mt-2">
+                  <TocList headings={tocHeadings} idPrefix="desktop" />
+                </div>
+              </nav>
+            </aside>
+          )}
+        </div>
+      </main>
+
+      <ColophonFooter />
+    </div>
+  );
+}
+
+export default DocPage;

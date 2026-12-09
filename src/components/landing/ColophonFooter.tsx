@@ -26,6 +26,7 @@ export function ColophonFooter() {
           <Link to="/downloads" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Downloads</Link>
           <Link to="/spec" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Phone specs</Link>
           <Link to="/news" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">News</Link>
+          <Link to="/docs" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Docs</Link>
           <Link to="/privacy" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Privacy</Link>
           <Link to="/security" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Security</Link>
           <a href="https://github.com/freroxx/toolz" target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">

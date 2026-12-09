@@ -13,6 +13,33 @@ const DEFAULT_SEED_MODELS = [
   'Nothing Phone (2a)',
 ];
 
+/** Collect keys with SCAN (same pattern as news.ts scanKeys), KEYS only as fallback. */
+async function scanKeys(redis: Redis, pattern: string): Promise<string[]> {
+  const r = redis as unknown as {
+    scan?: (cursor: number, opts?: { match?: string; count?: number }) => Promise<unknown>;
+    keys?: (p: string) => Promise<string[]>;
+  };
+  if (typeof r.scan === 'function') {
+    const out: string[] = [];
+    let cursor = 0;
+    for (let i = 0; i < 1000; i++) {
+      const res = (await r.scan(cursor, { match: pattern, count: 200 })) as unknown;
+      let next = 0;
+      let batch: string[] = [];
+      if (Array.isArray(res) && res.length >= 2) {
+        next = Number(res[0]);
+        batch = (res[1] as string[]) ?? [];
+      }
+      out.push(...batch);
+      if (!Number.isFinite(next) || next === 0) break;
+      cursor = next;
+    }
+    return out;
+  }
+  if (typeof r.keys === 'function') return (await r.keys(pattern)) ?? [];
+  return [];
+}
+
 interface SpecPayload {
   search_query: string;
   search_name: string;
@@ -54,7 +81,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     if (redis) {
-      const keys = await redis.keys('specs:url:*');
+      const keys = await scanKeys(redis, 'specs:url:*');
       if (Array.isArray(keys) && keys.length > 0) {
         totalInRedis = keys.length;
         const rawPayloads = await redis.mget<unknown[]>(...keys);

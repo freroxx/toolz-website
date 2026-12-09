@@ -106,7 +106,7 @@ export function NewsFeedCheck({
           )}
           {err && <div role="alert" className="break-words rounded-xl border border-transparent bg-[hsl(var(--md-error-container))] px-4 py-3 font-semibold leading-snug text-[hsl(var(--md-on-error-container))]">{err} Try Re-check again.</div>}
           {repaired !== null && !err && (
-            <p className="text-[hsl(var(--md-on-secondary-container))]">Removed {repaired} orphan index {repaired === 1 ? 'entry' : 'entries'}.</p>
+            <p className="rounded-xl bg-[hsl(var(--md-secondary-container))] px-4 py-3 font-semibold leading-snug text-[hsl(var(--md-on-secondary-container))]">Removed {repaired} orphan index {repaired === 1 ? 'entry' : 'entries'}.</p>
           )}
           {data && (
             <>

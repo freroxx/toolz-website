@@ -80,17 +80,17 @@ export function DetailsSection() {
                 style={{
                   borderBottom:
                     idx < DETAILS.length - 1
-                      ? "1px solid hsl(var(--md-outline-variant) / 0.3)"
+                      ? "1px solid hsl(var(--md-outline-variant) / 0.35)"
                       : undefined,
                 }}
               >
                 <span
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-surface-container-high text-primary-ink sm:h-11 sm:w-11"
+                  className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-surface-container-high text-primary-ink sm:h-11 sm:w-11"
                 >
                   <Symbol name={item.icon} size={20} filled />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-base font-bold leading-snug tracking-[-0.01em] text-on-surface">
+                  <h3 className="text-balance text-base font-bold leading-snug tracking-[-0.01em] text-on-surface">
                     {item.title}
                   </h3>
                   <p className="mt-1.5 max-w-xl text-pretty text-sm leading-6 text-on-surface-variant">

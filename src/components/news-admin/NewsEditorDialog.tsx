@@ -312,9 +312,9 @@ export function NewsEditorDialog({
       {/* Fixed-height rows: header / status strip / scrollable body / pinned
           actions. The form scrolls between them, so save errors and discard
           confirmation stay visible no matter how deep the user has scrolled. */}
-      {/* The shared close button ships at icon size; widen its hit area to a
-          44px circle here without touching the shared dialog component. */}
-      <DialogContent className="grid-rows-[auto_auto_minmax(0,1fr)_auto] max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-5xl sm:rounded-3xl [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-full [&>button]:right-2 [&>button]:top-2">
+      {/* Close button: the shared dialog already ships a centered 44px
+          target, so no local override is needed here. */}
+      <DialogContent className="grid-rows-[auto_auto_minmax(0,1fr)_auto] max-h-[92dvh] w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-5xl sm:rounded-3xl">
         <DialogHeader className="px-4 pb-3 pt-5 text-left sm:px-6 sm:pt-6">
           <DialogTitle className="pr-10 text-lg font-extrabold sm:text-xl">{isNew ? 'New announcement' : 'Edit announcement'}</DialogTitle>
         </DialogHeader>
@@ -376,7 +376,7 @@ export function NewsEditorDialog({
         <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-3 pt-4 [scrollbar-gutter:stable] sm:px-6">
           <div className="min-w-0 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-7">
             <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)}>
-              <TabsList className="sticky top-0 z-10 h-11 w-full rounded-xl shadow-sm sm:h-10">
+              <TabsList className="sticky top-0 z-10 h-11 w-full rounded-xl bg-[hsl(var(--md-surface-container-high))] shadow-sm sm:h-10">
                 <TabsTrigger value="content" className="min-h-9 min-w-0 flex-1 rounded-xl sm:min-h-8">Content{tabErrors.content ? ` (${tabErrors.content})` : ''}</TabsTrigger>
                 <TabsTrigger value="targeting" className="min-h-9 min-w-0 flex-1 rounded-xl sm:min-h-8">Targeting{tabErrors.targeting ? ` (${tabErrors.targeting})` : ''}</TabsTrigger>
                 <TabsTrigger value="behavior" className="min-h-9 min-w-0 flex-1 rounded-xl sm:min-h-8">Behavior{tabErrors.behavior ? ` (${tabErrors.behavior})` : ''}</TabsTrigger>
@@ -400,7 +400,7 @@ export function NewsEditorDialog({
                 </div>
                 <div className="grid gap-2">
                   <Label htmlFor="news-editor-body">Body ({form.body.length}/2000, markdown, no HTML)</Label>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="flex flex-wrap gap-1.5">
                     {[
                       { l: 'B', fn: () => insertAtCursor('**', '**') },
                       { l: 'I', fn: () => insertAtCursor('*', '*') },
@@ -455,7 +455,7 @@ export function NewsEditorDialog({
                     />
                   </div>
                   {form.imageUrl && (
-                    <img src={form.imageUrl} alt="" loading="lazy" className="max-h-64 w-full rounded-xl object-contain" />
+                    <img src={form.imageUrl} alt="" loading="lazy" className="max-h-64 w-full rounded-xl border border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-lowest))] object-contain" />
                   )}
                   <p className="text-xs text-[hsl(var(--md-on-surface-variant))]">Images are downscaled in-browser (max 1600px, JPEG) then hosted on imgbb.</p>
                 </div>
@@ -469,7 +469,7 @@ export function NewsEditorDialog({
                     <Input id="news-editor-action-url" value={form.actionUrl ?? ''} onChange={(e) => set('actionUrl', e.target.value || null)} placeholder="https://… (discord, vercel, etc.), toolz://… or discord://…" className="min-w-0 rounded-xl" />
                   </div>
                   {(form.actionLabel ?? '').trim() && !(form.actionUrl ?? '').trim() ? (
-                    <p className="break-words text-xs font-semibold leading-snug text-[hsl(var(--md-on-tertiary-container))] sm:col-span-2">
+                    <p className="break-words rounded-xl bg-[hsl(var(--md-tertiary-container))] px-3 py-2 text-xs font-semibold leading-snug text-[hsl(var(--md-on-tertiary-container))] sm:col-span-2">
                       Action label needs an Action URL: the label is the text of the popup button. Without a URL the card shows “Got it” and the label is dropped.
                     </p>
                   ) : null}
@@ -511,7 +511,7 @@ export function NewsEditorDialog({
                   <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
                     <Input id="news-editor-sim-version" aria-label="Test version" value={simVersion} onChange={(e) => setSimVersion(e.target.value)} placeholder="Test version, e.g. 1.1.6" className="min-h-11 min-w-0 max-w-[200px] flex-1 rounded-xl sm:min-h-10" />
                     {simResult !== null && (
-                      <span role="status" className={`font-bold ${simResult ? 'text-[hsl(var(--md-on-secondary-container))]' : 'text-[hsl(var(--md-error))]'}`}>
+                      <span role="status" className={`rounded-full px-2.5 py-1 text-xs font-bold ${simResult ? 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]' : 'bg-[hsl(var(--md-error-container))] text-[hsl(var(--md-on-error-container))]'}`}>
                         {simResult ? 'Sees it' : 'Hidden for this version'}
                       </span>
                     )}
@@ -542,7 +542,7 @@ export function NewsEditorDialog({
                 <div className="grid min-w-0 gap-3 sm:grid-cols-2">
                   <div className="grid min-w-0 gap-2">
                     <Label htmlFor="news-editor-frequency">Frequency</Label>
-                    <select id="news-editor-frequency" value={form.frequency} onChange={(e) => set('frequency', e.target.value as Form['frequency'])} className="h-10 min-h-11 min-w-0 rounded-xl border border-[hsl(var(--md-outline-variant)/0.7)] bg-[hsl(var(--md-surface-container-high))] px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-10">
+                    <select id="news-editor-frequency" value={form.frequency} onChange={(e) => set('frequency', e.target.value as Form['frequency'])} className="h-10 min-h-11 min-w-0 rounded-xl border border-[hsl(var(--md-outline-variant)/0.6)] bg-[hsl(var(--md-surface-container-low))] px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-10">
                       {newsFrequencies.map((f) => <option key={f} value={f}>{f}</option>)}
                     </select>
                   </div>
@@ -603,7 +603,7 @@ export function NewsEditorDialog({
                 </div>
                 <div className="grid min-w-0 gap-3 text-sm font-medium min-[520px]:grid-cols-2">
                   {(['pinned', 'dismissible', 'showInHistory', 'notify'] as const).map((k) => (
-                    <label key={k} htmlFor={`news-editor-switch-${k}`} className="flex min-h-11 min-w-0 items-center justify-between gap-3 rounded-xl border border-[hsl(var(--md-outline-variant)/0.7)] bg-[hsl(var(--md-surface-container-low))] px-4 py-3">
+                    <label key={k} htmlFor={`news-editor-switch-${k}`} className="flex min-h-11 min-w-0 cursor-pointer items-center justify-between gap-3 rounded-xl border border-[hsl(var(--md-outline-variant)/0.7)] bg-[hsl(var(--md-surface-container-low))] px-4 py-3">
                       <span className="min-w-0">{k === 'notify' ? 'Post notification' : k === 'dismissible' ? 'Allow dismiss' : k === 'showInHistory' ? 'Keep in history' : 'Pin to top'}</span>
                       <Switch id={`news-editor-switch-${k}`} checked={!!form[k]} onCheckedChange={(v) => set(k, v as Form[typeof k])} />
                     </label>
@@ -621,7 +621,7 @@ export function NewsEditorDialog({
                         = {new Date(form.publishAt).toLocaleString()} local · stored as UTC
                       </p>
                     )}
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-1.5">
                       {[
                         { l: 'Now', fn: () => set('publishAt', null) },
                         { l: '+1h', fn: () => set('publishAt', new Date(Date.now() + 3_600_000).toISOString()) },
@@ -640,7 +640,7 @@ export function NewsEditorDialog({
                         = {new Date(form.expiresAt).toLocaleString()} local · stored as UTC
                       </p>
                     )}
-                    <div className="flex flex-wrap gap-1">
+                    <div className="flex flex-wrap gap-1.5">
                       {[
                         { l: 'Never', fn: () => { set('expiresAt', null); } },
                         { l: '+7d', fn: () => set('expiresAt', atMidnightPlus(7)) },

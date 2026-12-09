@@ -29,7 +29,7 @@ export function NewsLoginCard({ onLogin, loading }: { onLogin: (pw: string) => P
             <CardDescription className="text-[13px] leading-snug">Password is verified server-side against NEWS_ADMIN_PASSWORD. 5 failures lock the IP for 15 minutes.</CardDescription>
           </CardHeader>
           <CardContent>
-            {err && <div className="mb-4 break-words rounded-xl px-4 py-3 text-[13px] font-semibold leading-snug text-[hsl(var(--md-on-error-container))] bg-[hsl(var(--md-error-container))]" role="alert">{err}</div>}
+            {err && <div className="mb-4 break-words rounded-xl bg-[hsl(var(--md-error-container))] px-4 py-3 text-[13px] font-semibold leading-snug text-[hsl(var(--md-on-error-container))]" role="alert">{err}</div>}
             <form
               onSubmit={async (e) => {
                 e.preventDefault();

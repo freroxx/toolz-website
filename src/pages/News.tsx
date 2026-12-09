@@ -79,7 +79,7 @@ const News = () => {
 
           <a
             href="/api/news-rss"
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-outline-variant/60 bg-surface-container px-5 py-2 text-sm font-medium text-on-surface no-underline hover:bg-surface-container-high ${FOCUS} ${PRESS}`}
+            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-outline-variant/60 bg-surface-container px-5 py-2 text-sm font-medium text-on-surface no-underline [@media(hover:hover)]:hover:bg-surface-container-high ${FOCUS} ${PRESS}`}
           >
             <Symbol name="rss_feed" size={18} />
             <span>RSS feed</span>
@@ -104,9 +104,17 @@ const News = () => {
                 className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium capitalize ${FOCUS} ${PRESS} ${
                   active
                     ? "bg-primary-container text-on-primary-container"
-                    : "bg-surface-container text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
+                    : "bg-surface-container text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface"
                 }`}
               >
+                <span
+                  aria-hidden="true"
+                  className={`grid shrink-0 overflow-hidden transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none ${
+                    active ? "w-4 opacity-100" : "w-0 opacity-0"
+                  }`}
+                >
+                  <Symbol name="check" size={16} />
+                </span>
                 {p}
                 {count > 0 && (
                   <span className="text-xs tabular-nums">{count}</span>
@@ -214,7 +222,7 @@ const News = () => {
                     </time>
                   </div>
 
-                  <h2 className="mt-3.5 text-balance font-display text-xl font-bold leading-snug text-on-surface">
+                  <h2 className="mt-3.5 text-balance font-display text-xl font-bold leading-snug text-on-surface sm:text-2xl">
                     {item.title}
                   </h2>
 
@@ -224,7 +232,7 @@ const News = () => {
                     </div>
                   )}
 
-                  <div className="mt-3.5 min-w-0 text-sm leading-relaxed text-on-surface-variant sm:text-[15px]">
+                  <div className="mt-3.5 min-w-0 max-w-[68ch] text-sm leading-relaxed text-on-surface-variant sm:text-[15px]">
                     <NewsBody body={item.body} />
                   </div>
 
@@ -235,7 +243,7 @@ const News = () => {
                       href={item.actionUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className={`mt-5 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary no-underline hover:bg-primary/90 ${FOCUS} ${PRESS}`}
+                      className={`mt-5 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary no-underline [@media(hover:hover)]:hover:bg-primary/90 ${FOCUS} ${PRESS}`}
                     >
                       <span>{item.actionLabel || "Open link"}</span>
                       <Symbol name="open_in_new" size={16} />

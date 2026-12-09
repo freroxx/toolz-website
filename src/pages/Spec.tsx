@@ -85,10 +85,10 @@ const BTN = cn(
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-full text-[14px] font-medium transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100",
   FOCUS
 );
-const BTN_FILLED = cn(BTN, "bg-primary text-on-primary hover:bg-primary/90");
-const BTN_TONAL = cn(BTN, "bg-secondary-container text-on-secondary-container hover:bg-secondary-container/80");
-const BTN_OUTLINED = cn(BTN, "border border-outline-variant text-primary-ink hover:bg-primary/10");
-const BTN_TEXT = cn(BTN, "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface");
+const BTN_FILLED = cn(BTN, "bg-primary text-on-primary [@media(hover:hover)]:hover:bg-primary/90");
+const BTN_TONAL = cn(BTN, "bg-secondary-container text-on-secondary-container [@media(hover:hover)]:hover:bg-secondary-container/80");
+const BTN_OUTLINED = cn(BTN, "border border-outline-variant text-primary-ink [@media(hover:hover)]:hover:bg-primary/10");
+const BTN_TEXT = cn(BTN, "text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface");
 // Dialog chrome: slower expressive settle than the shared 200ms zoom, and the
 // built-in close button restyled to a 44px tonal circle (it is the only direct
 // <button> child DialogContent renders).
@@ -179,9 +179,11 @@ const SectionIcon = ({ section, size = 16 }: { section: string; size?: number })
 const DeviceImage = ({
   device,
   className,
+  decorative = false,
 }: {
   device: SpecPayload;
   className?: string;
+  decorative?: boolean;
 }) => (
   <div
     className={cn(
@@ -191,7 +193,7 @@ const DeviceImage = ({
   >
     <img
       src={device.image || FALLBACK_IMG}
-      alt={device.matched_device}
+      alt={decorative ? "" : device.matched_device}
       className="max-h-full max-w-full object-contain"
       loading="lazy"
       onError={handleImgError}
@@ -218,7 +220,7 @@ const FilterChip = ({
       FOCUS,
       active
         ? "border-transparent bg-secondary-container text-on-secondary-container"
-        : "border-outline-variant text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
+        : "border-outline-variant text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface"
     )}
   >
     <span
@@ -248,7 +250,7 @@ const FactRow = ({
 }) => (
   <div className="flex items-baseline justify-between gap-4 py-2.5 text-[14px]">
     <dt className={muted ? "opacity-70" : "text-on-surface-variant"}>{label}</dt>
-    <dd className="min-w-0 truncate text-right font-medium tabular-nums">{value}</dd>
+    <dd title={value} className="min-w-0 truncate text-right font-medium tabular-nums">{value}</dd>
   </div>
 );
 
@@ -360,7 +362,7 @@ const SpecDetailsDialog = ({
                     key={section}
                     onClick={() => jumpTo(i)}
                     className={cn(
-                      "inline-flex h-11 shrink-0 items-center rounded-full border border-outline-variant px-4 text-[14px] font-medium text-on-surface-variant transition-[background-color,color,transform] duration-200 ease-out hover:bg-surface-container-high hover:text-on-surface active:scale-[0.96] motion-reduce:active:scale-100",
+                      "inline-flex h-11 shrink-0 items-center rounded-full border border-outline-variant px-4 text-[14px] font-medium text-on-surface-variant transition-[background-color,color,transform] duration-200 ease-out [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface active:scale-[0.96] motion-reduce:active:scale-100",
                       FOCUS
                     )}
                   >
@@ -430,7 +432,7 @@ const SpecCard = ({
       "relative flex flex-col overflow-hidden rounded-[22px] transition-[background-color,box-shadow] duration-200 ease-out sm:rounded-[28px]",
       compareSelected
         ? "bg-primary-container text-on-primary-container ring-1 ring-primary/40"
-        : "bg-surface-container text-on-surface hover:bg-surface-container-high"
+        : "bg-surface-container text-on-surface [@media(hover:hover)]:hover:bg-surface-container-high"
     )}
   >
     <button
@@ -489,7 +491,7 @@ const SpecCard = ({
         FOCUS,
         compareSelected
           ? "bg-primary text-on-primary"
-          : "bg-surface-container-high text-on-surface hover:bg-secondary-container hover:text-on-secondary-container"
+          : "bg-surface-container-high text-on-surface [@media(hover:hover)]:hover:bg-secondary-container [@media(hover:hover)]:hover:text-on-secondary-container"
       )}
     >
       {compareSelected ? <Check size={17} strokeWidth={2.5} /> : <ArrowLeftRight size={16} />}
@@ -579,7 +581,7 @@ const CompareDialog = ({
               FOCUS,
               diffOnly
                 ? "border-transparent bg-secondary-container text-on-secondary-container"
-                : "border-outline-variant text-on-surface-variant hover:bg-surface-container-high"
+                : "border-outline-variant text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface"
             )}
           >
             <span
@@ -617,13 +619,13 @@ const CompareDialog = ({
                   onClick={() => onRemove(d)}
                   aria-label={`Remove ${d.matched_device}`}
                   className={cn(
-                    "absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant transition-[background-color,color,transform] duration-200 ease-out hover:bg-error/15 hover:text-error active:scale-95 motion-reduce:active:scale-100",
+                    "absolute right-2 top-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant transition-[background-color,color,transform] duration-200 ease-out [@media(hover:hover)]:hover:bg-error/15 [@media(hover:hover)]:hover:text-error active:scale-95 motion-reduce:active:scale-100",
                     FOCUS
                   )}
                 >
                   <X size={14} />
                 </button>
-                <DeviceImage device={d} className="mx-auto aspect-[4/3] w-full max-w-[140px] !p-3" />
+                <DeviceImage decorative device={d} className="mx-auto aspect-[4/3] w-full max-w-[140px] !p-3" />
                 <p className="mt-2 line-clamp-2 text-[14px] font-medium leading-snug">
                   {d.matched_device}
                 </p>
@@ -631,6 +633,7 @@ const CompareDialog = ({
             ))}
           </div>
 
+          <div key={diffOnly ? "diff" : "all"} className="animate-in fade-in-0 duration-200 motion-reduce:animate-none">
           {visibleGroups.length === 0 ? (
             <div className="mt-6 rounded-[24px] bg-surface-container p-8 text-center text-[14px] text-on-surface-variant">
               These devices match on every listed spec.
@@ -671,6 +674,7 @@ const CompareDialog = ({
               </section>
             ))
           )}
+          </div>
         </div>
       </div>
     </DialogContent>
@@ -836,7 +840,7 @@ const SpecPage = () => {
 
         {/* Catalog */}
         <section id="catalog">
-          <div className="sticky top-[65px] z-30 -mx-4 border-b border-outline-variant/40 bg-surface px-4 pb-3 pt-3 sm:-mx-6 sm:px-6 md:top-[79px]">
+          <div className="sticky top-[65px] z-30 -mx-4 border-b border-outline-variant/40 bg-surface px-4 pb-3 pt-3 sm:-mx-6 sm:px-6 lg:top-[79px]">
             <div className="relative">
               <Search
                 size={19}
@@ -852,7 +856,7 @@ const SpecPage = () => {
                 autoComplete="off"
                 spellCheck={false}
                 aria-label="Search phone models"
-                className="h-14 w-full rounded-full bg-surface-container-high pl-14 pr-28 text-[16px] text-on-surface shadow-sm outline-none transition-shadow duration-200 placeholder:text-on-surface-variant/70 hover:shadow focus:ring-2 focus:ring-primary [&::-webkit-search-cancel-button]:hidden"
+                className="h-14 w-full rounded-full bg-surface-container-high pl-14 pr-28 text-[16px] text-on-surface shadow-sm outline-none transition-shadow duration-200 placeholder:text-on-surface-variant/70 focus:shadow-md focus:ring-2 focus:ring-primary [@media(hover:hover)]:hover:shadow-md [&::-webkit-search-cancel-button]:hidden"
               />
               <div className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
                 {isFetching && (
@@ -866,7 +870,7 @@ const SpecPage = () => {
                     }}
                     aria-label="Clear search"
                     className={cn(
-                      "flex h-11 w-11 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container-highest hover:text-on-surface",
+                      "flex h-11 w-11 items-center justify-center rounded-full text-on-surface-variant transition-colors [@media(hover:hover)]:hover:bg-surface-container-highest [@media(hover:hover)]:hover:text-on-surface",
                       FOCUS
                     )}
                   >
@@ -1001,7 +1005,7 @@ const SpecPage = () => {
             initial={{ y: 24, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 24, opacity: 0 }}
-            transition={{ type: "spring", damping: 28, stiffness: 340 }}
+            transition={{ type: "spring", damping: 31, stiffness: 380 }}
             className="pointer-events-none fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] flex justify-center sm:inset-x-0 sm:bottom-6"
           >
             <div className="pointer-events-auto flex w-full items-center gap-3 rounded-full border border-outline-variant/50 bg-surface-container-highest p-2 pl-3 shadow-lg sm:w-auto">
@@ -1013,7 +1017,7 @@ const SpecPage = () => {
                     aria-label={`Remove ${d.matched_device} from compare`}
                     title={`Remove ${d.matched_device}`}
                     className={cn(
-                      "relative -ml-2 h-11 w-11 overflow-hidden rounded-full border-2 border-surface-container-highest bg-white transition-transform duration-200 ease-out hover:scale-105 active:scale-95 motion-reduce:hover:scale-100 motion-reduce:active:scale-100 first:ml-0",
+                      "relative -ml-2 h-11 w-11 overflow-hidden rounded-full border-2 border-surface-container-highest bg-white transition-transform duration-200 ease-out active:scale-95 motion-reduce:active:scale-100 first:ml-0 [@media(hover:hover)]:hover:scale-105",
                       FOCUS
                     )}
                     style={{ zIndex: 10 - i }}
@@ -1040,7 +1044,7 @@ const SpecPage = () => {
                   onClick={() => setCompareList([])}
                   aria-label="Clear compare"
                   className={cn(
-                    "flex h-11 w-11 items-center justify-center rounded-full text-on-surface-variant transition-[background-color,color,transform] duration-200 ease-out hover:bg-error/10 hover:text-error active:scale-95 motion-reduce:active:scale-100",
+                    "flex h-11 w-11 items-center justify-center rounded-full text-on-surface-variant transition-[background-color,color,transform] duration-200 ease-out active:scale-95 motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-error/10 [@media(hover:hover)]:hover:text-error",
                     FOCUS
                   )}
                 >

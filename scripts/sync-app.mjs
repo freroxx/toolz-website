@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -21,6 +22,7 @@ const LOCAL_MANIFEST = resolve(LOCAL_TOOLZ_ROOT, "docs", "web-manifest.json");
 const OUT_MANIFEST = resolve(ROOT, "src", "generated", "app-manifest.json");
 const OUT_LOCK = resolve(ROOT, "src", "generated", "manifest.lock.json");
 const OUT_LEGAL = resolve(ROOT, "src", "generated", "legal-docs.json");
+const OUT_DOCS = resolve(ROOT, "src", "generated", "docs.json");
 const PUBLIC_APP_DIR = resolve(ROOT, "public", "app");
 const LOGO_DEST = resolve(PUBLIC_APP_DIR, "toolz-logo.png");
 
@@ -40,6 +42,22 @@ const SHOTS_OUT_DIR = resolve(PUBLIC_APP_DIR, "shots");
 // Matches the previously hand-resized copies: 540px wide JPEG, quality 80.
 const SHOT_WIDTH = 540;
 const SHOT_QUALITY = "80";
+// A destination larger than this is assumed to be an unresized copy-fallback
+// original (resized copies are tens of KB); regenerate it when a resizer exists.
+const OVERSIZED_SHOT_BYTES = 200 * 1024;
+
+// Root *.md files whose slug is in this set are "project" docs, in this stable
+// order first. Every other root *.md (feature notes live at the toolz repo root)
+// and every docs/*.md is a "features" doc.
+const PROJECT_DOC_ORDER = [
+  "readme",
+  "privacy",
+  "security",
+  "accessibility",
+  "contributing",
+  "code-of-conduct",
+];
+const PROJECT_DOC_SLUGS = new Set(PROJECT_DOC_ORDER);
 
 const args = new Set(process.argv.slice(2));
 const isCheck = args.has("--check");
@@ -90,7 +108,28 @@ async function fetchText(url) {
  * exists but file missing, or remote returns 404): that means the file was
  * renamed or deleted upstream and the sync must fail loudly.
  */
+/**
+ * Reject relPaths that could escape the toolz repo (locally resolved path or
+ * remotely fetched URL): absolute paths, backslashes, empty or ".." segments.
+ * relPath values come from the manifest (e.g. assets.logo) or fixed tables.
+ */
+function assertSafeToolzRelPath(relPath) {
+  if (
+    typeof relPath !== "string" ||
+    relPath.length === 0 ||
+    relPath.includes("\\") ||
+    relPath.startsWith("/") ||
+    relPath.split("/").some((segment) => segment === "" || segment === ".")
+  ) {
+    throw new Error(`Refusing unsafe toolz repo path: ${JSON.stringify(relPath)}`);
+  }
+  if (relPath.split("/").includes("..")) {
+    throw new Error(`Refusing unsafe toolz repo path: ${JSON.stringify(relPath)}`);
+  }
+}
+
 async function readToolzFile(relPath) {
+  assertSafeToolzRelPath(relPath);
   const localPath = resolve(LOCAL_TOOLZ_ROOT, relPath);
   if (existsSync(localPath)) {
     return { buf: readFileSync(localPath), origin: "local" };
@@ -320,6 +359,358 @@ async function checkLegalDocs() {
   }
 }
 
+// --- Docs (all markdown from the toolz repo -> src/generated/docs.json) ---
+
+function slugForDocFilename(name) {
+  return name.replace(/\.md$/i, "").toLowerCase().replace(/_/g, "-");
+}
+
+function prettifySlug(slug) {
+  const words = slug.split("-").filter(Boolean);
+  if (words.length === 0) return "Document";
+  return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+
+function isSafeDocFilename(name) {
+  return (
+    typeof name === "string" &&
+    /^[A-Za-z0-9._-]+$/.test(name) &&
+    !name.includes("..") &&
+    /\.md$/i.test(name) &&
+    name.length > 3
+  );
+}
+
+/** Strip markdown syntax and emoji for display titles. */
+function stripMarkdownAndEmoji(text) {
+  let t = text.trim();
+  t = t.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1");
+  t = t.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+  t = t.replace(/<[^>]*>/g, "");
+  t = t.replace(/`([^`]*)`/g, "$1");
+  t = t.replace(/\*\*([^*]+)\*\*/g, "$1");
+  t = t.replace(/__([^_]+)__/g, "$1");
+  t = t.replace(/~~([^~]+)~~/g, "$1");
+  t = t.replace(/[*`]/g, "");
+  // Emoji / pictographs (incl. variation selectors and ZWJ sequences).
+  t = t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "");
+  return t.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * GitHub-style heading id: lowercase, remove punctuation (keep letters,
+ * numbers, spaces, hyphens, underscores), spaces -> hyphens, collapse
+ * multiple hyphens, trim leading/trailing hyphens.
+ */
+function headingIdBase(text) {
+  let s = text.toLowerCase();
+  s = s.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1");
+  s = s.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+  s = s.replace(/<[^>]*>/g, "");
+  s = s.replace(/\t/g, " ");
+  s = s.replace(/[^\p{L}\p{N} _-]/gu, "");
+  s = s.replace(/ /g, "-");
+  s = s.replace(/-+/g, "-").replace(/^-+|-+$/g, "");
+  return s;
+}
+
+/** ATX headings (depth <= 4) outside fenced code blocks, with deduped ids. */
+function extractHeadings(markdown) {
+  const headings = [];
+  const seen = new Map();
+  let fenceChar = null;
+  let fenceLen = 0;
+  for (const line of markdown.split(/\r?\n/)) {
+    const fence = line.match(/^ {0,3}(`{3,}|~{3,})/);
+    if (fence) {
+      const marker = fence[1];
+      if (fenceChar === null) {
+        fenceChar = marker[0];
+        fenceLen = marker.length;
+      } else if (marker[0] === fenceChar && marker.length >= fenceLen) {
+        fenceChar = null;
+        fenceLen = 0;
+      }
+      continue;
+    }
+    if (fenceChar !== null) continue;
+    const match = line.match(/^ {0,3}(#{1,4})(?:[ \t]+(.*))?$/);
+    if (!match) continue;
+    const depth = match[1].length;
+    let text = (match[2] ?? "").trim();
+    text = text.replace(/[ \t]+#+$/, "").trim();
+    const base = headingIdBase(text);
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    const id = count === 0 ? base : `${base}-${count}`;
+    headings.push({ depth, text, id });
+  }
+  return headings;
+}
+
+function buildDocEntry(slug, source, group, markdown) {
+  const headings = extractHeadings(markdown);
+  const h1 = headings.find((h) => h.depth === 1);
+  const title = (h1 ? stripMarkdownAndEmoji(h1.text) : "") || prettifySlug(slug);
+  return { slug, title, source, group, markdown, headings };
+}
+
+function compareDocSlugs(a, b) {
+  if (a.slug !== b.slug) return a.slug < b.slug ? -1 : 1;
+  return a.source < b.source ? -1 : a.source > b.source ? 1 : 0;
+}
+
+function compareDocs(a, b) {
+  if (a.group !== b.group) return a.group === "project" ? -1 : 1;
+  if (a.group === "project") {
+    const ai = PROJECT_DOC_ORDER.indexOf(a.slug);
+    const bi = PROJECT_DOC_ORDER.indexOf(b.slug);
+    const aRank = ai === -1 ? PROJECT_DOC_ORDER.length : ai;
+    const bRank = bi === -1 ? PROJECT_DOC_ORDER.length : bi;
+    if (aRank !== bRank) return aRank - bRank;
+  }
+  return compareDocSlugs(a, b);
+}
+
+function readCommittedDocs() {
+  const parsed = readJsonIfExists(OUT_DOCS);
+  if (!parsed || !Array.isArray(parsed.docs)) return null;
+  return parsed.docs;
+}
+
+/** sha256 of the compact JSON of the docs array (same style as manifestSha). */
+function docsShaOf(docs) {
+  return sha256Buffer(Buffer.from(JSON.stringify(docs), "utf8"));
+}
+
+function listLocalMdFiles(dirRel) {
+  const dirPath = dirRel ? resolve(LOCAL_TOOLZ_ROOT, dirRel) : LOCAL_TOOLZ_ROOT;
+  if (!existsSync(dirPath)) return [];
+  const names = [];
+  for (const entry of readdirSync(dirPath, { withFileTypes: true })) {
+    // Hidden files (e.g. the app repo's .todo-*.md working notes) are not docs.
+    if (!entry.isFile() || entry.name.startsWith(".") || !/\.md$/i.test(entry.name)) continue;
+    if (!isSafeDocFilename(entry.name)) {
+      console.warn(`[sync-app] WARNING: Skipping unsafe doc filename "${entry.name}" in ${dirRel || "."}.`);
+      continue;
+    }
+    names.push(entry.name);
+  }
+  names.sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
+  return names;
+}
+
+async function fetchContentsListing(dirRel) {
+  const apiPath = dirRel ? `contents/${dirRel}` : "contents";
+  const url = `https://api.github.com/repos/freroxx/toolz/${apiPath}?ref=${encodeURIComponent(refArg)}`;
+  const res = await fetch(url, {
+    headers: { ...githubHeaders(), Accept: "application/vnd.github+json" },
+  });
+  if (!res.ok) {
+    const err = new Error(`HTTP ${res.status} fetching contents API for "${dirRel || "."}"`);
+    err.status = res.status;
+    throw err;
+  }
+  const items = await res.json();
+  if (!Array.isArray(items)) {
+    throw new Error(`Unexpected contents API response for "${dirRel || "."}" (expected an array).`);
+  }
+  const names = [];
+  for (const item of items) {
+    if (!item || item.type !== "file" || typeof item.name !== "string") continue;
+    if (item.name.startsWith(".") || !/\.md$/i.test(item.name)) continue;
+    const expectedSource = dirRel ? `${dirRel}/${item.name}` : item.name;
+    if (typeof item.path === "string" && item.path !== expectedSource) {
+      console.warn(`[sync-app] WARNING: Skipping doc with mismatched API path "${item.path}".`);
+      continue;
+    }
+    if (!isSafeDocFilename(item.name)) {
+      console.warn(`[sync-app] WARNING: Skipping unsafe doc filename "${item.name}" in ${dirRel || "."}.`);
+      continue;
+    }
+    names.push(item.name);
+  }
+  names.sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
+  return names;
+}
+
+/**
+ * Discover doc candidates: root *.md first, then docs/*.md. Returns
+ * { origin: "local"|"remote"|"committed"|"unavailable", candidates, error? }.
+ * Each candidate is { name, dir: ""|"docs", source } where source is the
+ * repo-relative path ("README.md" or "docs/TOOLZ_NEWS.md").
+ */
+async function discoverDocCandidates() {
+  if (existsSync(LOCAL_TOOLZ_ROOT)) {
+    const candidates = [];
+    for (const name of listLocalMdFiles("")) {
+      candidates.push({ name, dir: "", source: name });
+    }
+    for (const name of listLocalMdFiles("docs")) {
+      candidates.push({ name, dir: "docs", source: `docs/${name}` });
+    }
+    return { origin: "local", candidates };
+  }
+  if (isIfLocal) {
+    const committed = readCommittedDocs() ?? [];
+    const candidates = committed
+      .filter((d) => d && typeof d.source === "string")
+      .map((d) => {
+        const slash = d.source.lastIndexOf("/");
+        return slash === -1
+          ? { name: d.source, dir: "", source: d.source }
+          : { name: d.source.slice(slash + 1), dir: d.source.slice(0, slash), source: d.source };
+      });
+    return { origin: "committed", candidates };
+  }
+  try {
+    const candidates = [];
+    for (const name of await fetchContentsListing("")) {
+      candidates.push({ name, dir: "", source: name });
+    }
+    for (const name of await fetchContentsListing("docs")) {
+      candidates.push({ name, dir: "docs", source: `docs/${name}` });
+    }
+    return { origin: "remote", candidates };
+  } catch (err) {
+    return { origin: "unavailable", candidates: [], error: err };
+  }
+}
+
+async function readDocCandidate(origin, candidate) {
+  if (origin === "local") {
+    assertSafeToolzRelPath(candidate.source);
+    const localPath = resolve(LOCAL_TOOLZ_ROOT, candidate.source);
+    if (!localPath.startsWith(`${LOCAL_TOOLZ_ROOT}/`)) {
+      throw new Error(`Refusing doc path outside local toolz repo: ${candidate.source}`);
+    }
+    return readFileSync(localPath, "utf8");
+  }
+  assertSafeToolzRelPath(candidate.source);
+  return fetchText(rawUrl(candidate.source));
+}
+
+/**
+ * Build the docs array from candidates. Slug collisions: the first source
+ * wins (root candidates are listed before docs/ ones, so a root file beats a
+ * docs/ duplicate with the same slug; duplicates are skipped with a warning).
+ * In strict mode (check) any unreadable source throws; otherwise the
+ * committed entry for that source is kept (with a warning), or it throws when
+ * there is no committed copy.
+ */
+async function buildDocsArray(discovery, { strict }) {
+  const committedBySource = new Map(
+    (readCommittedDocs() ?? [])
+      .filter((d) => d && typeof d.source === "string")
+      .map((d) => [d.source, d]),
+  );
+  const seenSlugs = new Map();
+  const docs = [];
+  for (const candidate of discovery.candidates) {
+    const slug = slugForDocFilename(candidate.name);
+    if (seenSlugs.has(slug)) {
+      console.warn(
+        `[sync-app] WARNING: Skipping ${candidate.source}: slug "${slug}" already provided by ${seenSlugs.get(slug)}.`,
+      );
+      continue;
+    }
+    seenSlugs.set(slug, candidate.source);
+    const group =
+      candidate.dir === "" && PROJECT_DOC_SLUGS.has(slug) ? "project" : "features";
+    let markdown;
+    try {
+      markdown = await readDocCandidate(discovery.origin, candidate);
+    } catch (err) {
+      if (strict) {
+        throw new Error(`Cannot verify doc ${candidate.source}: source unreadable (${err.message}).`);
+      }
+      const fallback = committedBySource.get(candidate.source);
+      if (!fallback) {
+        throw new Error(
+          `Cannot obtain doc ${candidate.source} (${err.message}) and no committed copy exists in src/generated/docs.json.`,
+        );
+      }
+      console.warn(
+        `[sync-app] WARNING: Could not read ${candidate.source} (${err.message}). Keeping committed copy.`,
+      );
+      docs.push(fallback);
+      continue;
+    }
+    docs.push(buildDocEntry(slug, candidate.source, group, markdown));
+  }
+  docs.sort(compareDocs);
+  return docs;
+}
+
+async function loadDocsForSync() {
+  const discovery = await discoverDocCandidates();
+  if (discovery.origin === "unavailable") {
+    const committed = readCommittedDocs();
+    if (!committed) {
+      throw new Error(
+        `Cannot obtain docs listing from toolz repo (${discovery.error?.message ?? "unavailable"}) and no committed src/generated/docs.json exists.`,
+      );
+    }
+    console.warn(
+      `[sync-app] WARNING: Could not list docs in toolz repo (${discovery.error?.message ?? "unavailable"}). Keeping committed src/generated/docs.json.`,
+    );
+    return committed;
+  }
+  return buildDocsArray(discovery, { strict: false });
+}
+
+/** Verify committed docs.json against the lock (no upstream access needed). */
+function checkCommittedDocsAgainstLock(lock) {
+  const committed = readCommittedDocs();
+  if (!committed) {
+    throw new Error("Missing or invalid src/generated/docs.json. Run `bun run sync:app`.");
+  }
+  if (typeof lock.docsSha !== "string" || lock.docsSha.length === 0) {
+    throw new Error("manifest.lock.json has no docsSha. Run `bun run sync:app`.");
+  }
+  const actual = docsShaOf(committed);
+  if (lock.docsSha !== actual) {
+    throw new Error(
+      `manifest.lock.json docsSha (${lock.docsSha.slice(0, 8)}) differs from src/generated/docs.json (${actual.slice(0, 8)}). Run \`bun run sync:app\`.`,
+    );
+  }
+  const slugs = new Set();
+  for (const doc of committed) {
+    if (!doc || typeof doc.slug !== "string" || slugs.has(doc.slug)) {
+      throw new Error("src/generated/docs.json has duplicate or invalid doc slugs. Run `bun run sync:app`.");
+    }
+    slugs.add(doc.slug);
+  }
+  const sorted = [...committed].sort(compareDocs);
+  if (JSON.stringify(sorted) !== JSON.stringify(committed)) {
+    throw new Error("src/generated/docs.json docs are not in canonical order. Run `bun run sync:app`.");
+  }
+  return committed;
+}
+
+async function checkDocs(lock) {
+  const committed = checkCommittedDocsAgainstLock(lock);
+  const discovery = await discoverDocCandidates();
+  if (discovery.origin === "unavailable" || discovery.origin === "committed") {
+    throw new Error(
+      `Cannot verify docs.json drift: docs sources unavailable (${discovery.origin}). Run the check with a local ../toolz checkout or network access.`,
+    );
+  }
+  const expected = await buildDocsArray(discovery, { strict: true });
+  if (JSON.stringify(expected) !== JSON.stringify(committed)) {
+    const expectedBySlug = new Map(expected.map((d) => [d.slug, d]));
+    const committedBySlug = new Map(committed.map((d) => [d.slug, d]));
+    let detail = "doc set differs";
+    for (const slug of new Set([...expectedBySlug.keys(), ...committedBySlug.keys()])) {
+      if (JSON.stringify(expectedBySlug.get(slug)) !== JSON.stringify(committedBySlug.get(slug))) {
+        detail = `doc "${slug}" differs`;
+        break;
+      }
+    }
+    throw new Error(`Committed src/generated/docs.json ${detail} from toolz repo. Run \`bun run sync:app\`.`);
+  }
+}
+
 // --- Lock file ---
 
 function readLock() {
@@ -403,12 +794,22 @@ async function syncCuratedScreenshots(prevLock) {
     const prevEntry = screenshotSources[shot.dest];
     // Source unchanged since last sync and a valid copy exists: skip regeneration.
     // This makes sync idempotent across machines with different resizer versions.
+    // Exception: an oversized destination means a previous copy-fallback stored
+    // the full-size original; regenerate it now that a resizer is available.
+    const oversized =
+      existsSync(destPath) && statSync(destPath).size > OVERSIZED_SHOT_BYTES;
     if (
       prevEntry?.source === shot.source &&
       prevEntry?.sha256 === srcSha &&
-      isNonEmptyJpeg(destPath)
+      isNonEmptyJpeg(destPath) &&
+      !(oversized && detectResizer())
     ) {
       continue;
+    }
+    if (oversized && detectResizer()) {
+      console.log(
+        `[sync-app] Regenerating oversized screenshot public/app/shots/${shot.dest} (${statSync(destPath).size} bytes).`,
+      );
     }
     const localPath =
       res.origin === "local" ? resolve(LOCAL_TOOLZ_ROOT, FASTLANE_SHOTS_REL, shot.source) : null;
@@ -422,6 +823,9 @@ async function syncCuratedScreenshots(prevLock) {
 
 function checkDeclaredScreenshots(manifest) {
   for (const shot of manifest.screenshots) {
+    if (!/^[A-Za-z0-9._-]+$/.test(shot.id) || shot.id.includes("..")) {
+      throw new Error(`Refusing unsafe screenshot id from manifest: ${shot.id}`);
+    }
     const dest = resolve(PUBLIC_APP_DIR, `${shot.id}.webp`);
     if (!existsSync(dest)) {
       throw new Error(
@@ -436,6 +840,7 @@ async function syncDeclaredScreenshots(manifest, resolved) {
     if (!/^[A-Za-z0-9._-]+$/.test(shot.id) || shot.id.includes("..")) {
       throw new Error(`Refusing unsafe screenshot id from manifest: ${shot.id}`);
     }
+    assertSafeToolzRelPath(shot.file);
     const dest = resolve(PUBLIC_APP_DIR, `${shot.id}.webp`);
     const localShot = resolve(LOCAL_TOOLZ_ROOT, "docs", shot.file);
     let buf = null;
@@ -502,10 +907,11 @@ async function runCheck(resolved, manifest, manifestSha) {
   if (resolved.source === "committed") {
     // --check combined with --if-local and no sibling checkout: only the
     // committed files can be validated, upstream drift is unknowable offline.
+    const committedDocs = checkCommittedDocsAgainstLock(lock);
     console.warn(
       "[sync:check] WARNING: No local ../toolz repo and --if-local given. Validated committed files only; upstream drift cannot be detected offline.",
     );
-    console.log(`[sync:check] OK (committed only): ${committed.toolCount} tools, ${committed.categories.length} categories, ${committed.skins.length} skins (${committedSha.slice(0, 8)})`);
+    console.log(`[sync:check] OK (committed only): ${committed.toolCount} tools, ${committed.categories.length} categories, ${committed.skins.length} skins, ${committedDocs.length} docs (${committedSha.slice(0, 8)})`);
     return;
   }
   if (resolved.source === "committed-fallback") {
@@ -516,7 +922,9 @@ async function runCheck(resolved, manifest, manifestSha) {
 
   await checkLegalDocs();
   await checkCuratedScreenshots(lock);
-  console.log(`[sync:check] OK: ${committed.toolCount} tools, ${committed.categories.length} categories, ${committed.skins.length} skins (${committedSha.slice(0, 8)})`);
+  await checkDocs(lock);
+  const committedDocs = readCommittedDocs() ?? [];
+  console.log(`[sync:check] OK: ${committed.toolCount} tools, ${committed.categories.length} categories, ${committed.skins.length} skins, ${committedDocs.length} docs (${committedSha.slice(0, 8)})`);
 }
 
 // --- Main ---
@@ -557,6 +965,7 @@ async function main() {
   // Gather everything first, then write, so a failure cannot leave a
   // half-synced tree.
   const legal = await loadLegalDocs();
+  const docs = await loadDocsForSync();
   const prevLock = readLock();
   const { screenshotSources, resizerUsed } = await syncCuratedScreenshots(prevLock);
 
@@ -569,6 +978,7 @@ async function main() {
     OUT_LEGAL,
     JSON.stringify({ security: legal.security, privacy: legal.privacy }, null, 2) + "\n",
   );
+  writeIfChanged(OUT_DOCS, JSON.stringify({ docs }, null, 2) + "\n");
   // Lock records only deterministic content (hashes and versions). Provenance
   // fields like source/ref varied between local and CI runs and caused churn.
   writeIfChanged(
@@ -578,6 +988,7 @@ async function main() {
         versionName: manifest.app.versionName,
         versionCode: manifest.app.versionCode,
         sha256: manifestSha,
+        docsSha: docsShaOf(docs),
         screenshotSources,
       },
       null,
@@ -596,6 +1007,9 @@ async function main() {
       screenshots: manifest.screenshots.length,
       curatedShots: CURATED_SCREENSHOTS.length,
       shotResizer: resizerUsed,
+      docs: docs.length,
+      docsProject: docs.filter((d) => d.group === "project").length,
+      docsFeatures: docs.filter((d) => d.group === "features").length,
     },
   ]);
 }

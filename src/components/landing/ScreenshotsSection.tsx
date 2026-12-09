@@ -42,9 +42,9 @@ export function ScreenshotsSection() {
           tabIndex={0}
           role="region"
           aria-label="Screenshots from the app"
-          className="fade-edge-x scrollbar-none -mx-4 mt-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:mt-8 sm:grid sm:snap-none sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-6"
+          className="scrollbar-none -mx-4 mt-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto overscroll-x-contain px-4 pb-2 max-sm:[-webkit-mask-image:linear-gradient(to_right,transparent_0,#000_18px,#000_calc(100%-18px),transparent_100%)] max-sm:[mask-image:linear-gradient(to_right,transparent_0,#000_18px,#000_calc(100%-18px),transparent_100%)] sm:mx-0 sm:mt-8 sm:grid sm:snap-none sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-6"
         >
-          {SHOTS.map((shot) => (
+          {SHOTS.map((shot, idx) => (
             <figure key={shot.src} className="w-[200px] min-w-0 shrink-0 snap-start sm:w-auto">
               <img
                 src={shot.src}
@@ -53,10 +53,13 @@ export function ScreenshotsSection() {
                 height={1099}
                 loading="lazy"
                 decoding="async"
-                className="aspect-[540/1099] w-full rounded-[24px] border bg-surface-container object-cover transition-transform duration-300 motion-reduce:transition-none motion-reduce:hover:scale-100 sm:hover:scale-[1.015]"
+                className="aspect-[540/1099] w-full rounded-[24px] border bg-surface-container object-cover transition-transform duration-300 motion-reduce:transition-none motion-reduce:hover:scale-100 [@media(hover:hover)]:hover:scale-[1.015]"
                 style={{ borderColor: "hsl(var(--md-outline-variant) / 0.55)" }}
               />
-              <figcaption className="mt-3 text-[13px] font-semibold leading-snug text-on-surface">
+              <figcaption className="mt-3 text-pretty text-[13px] font-semibold leading-snug text-on-surface">
+                <span aria-hidden="true" className="mr-1.5 tabular-nums opacity-60">
+                  {String(idx + 1).padStart(2, "0")}
+                </span>
                 {shot.caption}
               </figcaption>
             </figure>
