@@ -121,18 +121,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
   };
 
   return (
-    <section className="relative overflow-hidden pb-16 pt-8 sm:pt-12 lg:pb-24 lg:pt-16">
-      {/* Single faint tonal wash behind the pitch. One accent, kept subtle
-          so the surfaces and the mock carry the hierarchy. */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 -top-24 h-[480px] opacity-50"
-        style={{
-          background:
-            "radial-gradient(55% 65% at 24% 16%, hsl(var(--md-primary) / 0.08), transparent 70%)",
-        }}
-      />
-
+    <section className="relative overflow-hidden pb-16 pt-8 sm:pt-12 lg:pb-20 lg:pt-16">
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:gap-14">
           {/* Left: pitch. Version and license live in the subcopy and the
@@ -167,7 +156,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                 }}
               >
                 <Symbol name="download" size={20} filled />
-                <span>Download APK</span>
+                <span>Download v{appManifest.app.versionName} APK</span>
               </m.button>
 
               <m.a
@@ -182,7 +171,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                 }}
               >
                 <Symbol name="apps" size={19} />
-                <span>Browse all {appManifest.toolCount} tools</span>
+                <span>See what&apos;s inside</span>
               </m.a>
             </div>
 
@@ -251,7 +240,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                         type="button"
                         onClick={() => setPaletteId(p.id)}
                         aria-pressed={active}
-                        className="relative min-h-[40px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-[color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
+                        className="relative min-h-[44px] rounded-full px-3.5 py-1.5 text-xs font-semibold transition-[color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
                         style={{
                           color: active ? palette.onPrimary : palette.onSurfaceMuted,
                         }}
@@ -276,7 +265,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
 
               {/* Expressive Category Rail */}
               <div
-                role="tablist"
+                role="group"
                 aria-label="Interactive dashboard categories"
                 className="fade-edge-x flex gap-1.5 overflow-x-auto px-2 pb-2"
               >
@@ -286,8 +275,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
                     <button
                       key={cat.id}
                       type="button"
-                      role="tab"
-                      aria-selected={active}
+                      aria-pressed={active}
                       onClick={() => handleSelectCategory(cat.id)}
                       className="relative min-h-[44px] shrink-0 rounded-[20px] px-4 py-2 text-xs font-semibold transition-[color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
                       style={{
@@ -310,11 +298,7 @@ export function HeroDashboardTour({ onOpenDownload }: HeroDashboardTourProps) {
               </div>
 
               {/* Tactile Tool Grid */}
-              <div
-                role="tabpanel"
-                aria-label={activeCategory?.name}
-                className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3"
-              >
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 <AnimatePresence mode="popLayout">
                   {(activeCategory?.tools.slice(0, 6) ?? []).map((tool) => {
                     const selected = selectedTool?.slug === tool.slug;

@@ -12,6 +12,10 @@ concurrency:
   group: sync-app
   cancel-in-progress: false
 
+# Default to no token permissions; the sync job below opts into
+# contents:write only, so any future job cannot inherit write access by default.
+permissions: {}
+
 jobs:
   sync:
     runs-on: ubuntu-latest

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { m } from 'framer-motion';
+import { ENTRANCE_SPRING } from '@/lib/motion';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +13,7 @@ export function SkinsLoginCard({ onLogin, loading }: { onLogin: (pw: string) => 
 
   return (
     <div className="mx-auto flex min-h-[70vh] w-full min-w-0 max-w-md items-center px-3 py-6 sm:px-4">
+      <m.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={ENTRANCE_SPRING} className="w-full">
       <Card className="w-full min-w-0 rounded-3xl border-[hsl(var(--md-outline-variant)/0.6)] bg-[hsl(var(--md-surface-container-low))]">
         <CardHeader className="pb-4">
           <CardTitle className="text-xl font-extrabold tracking-tight sm:text-2xl">Toolz Skins Admin</CardTitle>
@@ -54,6 +57,7 @@ export function SkinsLoginCard({ onLogin, loading }: { onLogin: (pw: string) => 
           </form>
         </CardContent>
       </Card>
+      </m.div>
     </div>
   );
 }

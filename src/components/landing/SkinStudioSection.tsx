@@ -34,8 +34,9 @@ export function SkinStudioSection() {
   return (
     <section
       id="skins"
+      tabIndex={-1}
       aria-labelledby="skin-studio-heading"
-      className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14 sm:px-6 lg:py-20"
+      className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14 focus:outline-none sm:px-6 lg:py-20"
     >
       <ExpressiveReveal>
         <div
@@ -48,7 +49,7 @@ export function SkinStudioSection() {
         {/* Subtle tonal glow behind the launcher icon */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-16 -top-16 h-64 w-64 rounded-full opacity-20 blur-3xl"
+          className="pointer-events-none absolute -left-16 -top-16 h-64 w-64 rounded-full opacity-20 blur-3xl transition-[background-color] duration-500 motion-reduce:transition-none"
           style={{ background: activeSkin.icon.bodyStart }}
         />
 
@@ -66,11 +67,11 @@ export function SkinStudioSection() {
             <div>
               <h2
                 id="skin-studio-heading"
-                className="text-3xl font-extrabold tracking-tight text-on-surface"
+                className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-on-surface"
               >
                 Skin Studio
               </h2>
-              <p className="mt-1 text-sm text-on-surface-variant sm:text-base">
+              <p className="mt-1 text-pretty text-sm leading-relaxed text-on-surface-variant sm:text-base">
                 Recolour the entire site and launcher mark live. Active:{" "}
                 <strong className="font-bold text-on-surface">{activeSkin.name}</strong>
               </p>
@@ -96,7 +97,7 @@ export function SkinStudioSection() {
                     type="button"
                     onClick={() => setModePreference(mode)}
                     aria-pressed={active}
-                    className={`relative min-h-[44px] rounded-[28px] px-4 py-1 text-xs font-semibold transition-transform active:scale-[0.97] ${focusRing}`}
+                    className={`relative inline-flex min-h-[44px] items-center justify-center rounded-[28px] px-4 py-1 text-xs font-semibold transition-transform active:scale-[0.97] ${focusRing}`}
                     style={{
                       color: active
                         ? "hsl(var(--md-on-primary))"
@@ -122,6 +123,8 @@ export function SkinStudioSection() {
             {activeId !== SITE_DEFAULT_SKIN_ID && (
               <m.button
                 type="button"
+                initial={{ opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
                 whileTap={{ scale: 0.95 }}
                 transition={DASH_MOTION.fast}
                 onClick={() => selectSkin(SITE_DEFAULT_SKIN_ID)}
@@ -153,7 +156,7 @@ export function SkinStudioSection() {
                 type="button"
                 onClick={() => setTab(item.id)}
                 aria-pressed={active}
-                className={`relative min-h-[44px] rounded-[32px] px-4 py-1.5 text-sm font-semibold transition-transform active:scale-[0.97] ${focusRing}`}
+                className={`relative inline-flex min-h-[44px] items-center justify-center rounded-[32px] px-4 py-1.5 text-sm font-semibold tabular-nums transition-transform active:scale-[0.97] ${focusRing}`}
                 style={{
                   background: active ? "transparent" : "hsl(var(--md-surface-container-high))",
                   color: active
@@ -239,17 +242,27 @@ export function SkinStudioSection() {
         ) : visibleSkins.length === 0 ? (
           <div
             role="status"
-            className="mt-6 rounded-[24px] p-8 text-center text-sm text-on-surface-variant"
+            className="mt-6 flex flex-col items-center gap-3 rounded-[24px] p-8 text-center"
             style={{ background: "hsl(var(--md-surface-container-low))" }}
           >
-            {tab === "community"
-              ? "No community skins published yet. Share one from Toolz on Android to see it here."
-              : "No built-in skins available right now."}
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-surface-container-high text-on-surface-variant">
+              <Symbol name="palette" size={24} />
+            </span>
+            <p className="max-w-sm text-pretty text-sm leading-relaxed text-on-surface-variant">
+              {tab === "community"
+                ? "No community skins published yet. Share one from Toolz on Android to see it here."
+                : "No built-in skins available right now."}
+            </p>
           </div>
         ) : (
           <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {visibleSkins.map((skin) => {
               const selected = skin.id === activeId;
+              const subtitle = skin.description
+                ? skin.source === "community" && skin.author
+                  ? `${skin.description} · By ${skin.author}`
+                  : skin.description
+                : `By ${skin.author || "Toolz"}`;
               return (
                 <m.button
                   key={skin.id}
@@ -257,7 +270,7 @@ export function SkinStudioSection() {
                   whileHover={{ y: -2, scale: 1.01 }}
                   whileTap={{ scale: 0.97 }}
                   animate={{
-                    borderRadius: selected ? "26px 26px 26px 10px" : "24px",
+                    borderRadius: selected ? "26px 26px 10px 26px" : "24px",
                   }}
                   transition={DASH_MOTION.fast}
                   onClick={() => selectSkin(skin.id)}
@@ -288,8 +301,8 @@ export function SkinStudioSection() {
                       <span className="min-w-0 truncate text-sm font-bold">{skin.name}</span>
                       {selected && <Symbol name="check_circle" size={18} filled />}
                     </div>
-                    <p className="mt-0.5 truncate text-xs opacity-80">
-                      {skin.description || `By ${skin.author || "Toolz"}`}
+                    <p className="mt-0.5 truncate text-xs opacity-80" title={subtitle}>
+                      {subtitle}
                     </p>
                   </div>
                 </m.button>

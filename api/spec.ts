@@ -74,9 +74,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
 
       if (matched.length === 0) {
-        const protocol = req.headers['x-forwarded-proto'] || 'https';
-        const host = req.headers['host'] || 'toolz-app.vercel.app';
-        const specsApiUrl = `${protocol}://${host}/api/specs?model=${encodeURIComponent(searchedModel)}`;
+        // Never build the internal URL from Host/x-forwarded-proto headers:
+        // both are attacker-controlled and would turn this into an SSRF to an
+        // arbitrary host. VERCEL_URL is set by Vercel per deployment.
+        const internalBase = `https://${process.env.VERCEL_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || 'toolz-app.vercel.app'}`;
+        const specsApiUrl = `${internalBase}/api/specs?model=${encodeURIComponent(searchedModel)}`;
         try {
           const fetchResp = await fetch(specsApiUrl);
           if (fetchResp.ok) {
@@ -99,11 +101,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (devices.length === 0 && !searchedModel) {
-      const protocol = req.headers['x-forwarded-proto'] || 'https';
-      const host = req.headers['host'] || 'toolz-app.vercel.app';
+      const internalBase = `https://${process.env.VERCEL_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || 'toolz-app.vercel.app'}`;
       for (const model of DEFAULT_SEED_MODELS) {
         try {
-          const fetchResp = await fetch(`${protocol}://${host}/api/specs?model=${encodeURIComponent(model)}`);
+          const fetchResp = await fetch(`${internalBase}/api/specs?model=${encodeURIComponent(model)}`);
           if (fetchResp.ok) {
             const seedSpec = (await fetchResp.json()) as SpecPayload;
             if (seedSpec && seedSpec.specifications) {

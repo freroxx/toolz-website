@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { m } from "framer-motion";
+import { m, useReducedMotion } from "framer-motion";
 import { DASH_MOTION } from "@/lib/motion";
 
 interface ExpressiveRevealProps {
@@ -13,16 +13,18 @@ const hasIntersectionObserver =
 
 /**
  * Scroll-triggered M3 Expressive entrance that degrades safely to immediate
- * visibility when IntersectionObserver is unavailable (SSR, jsdom, crawlers).
- * Spatial channels (y, scale) use the spatial spring; opacity uses the
- * effects tween so it never overshoots.
+ * visibility when IntersectionObserver is unavailable (SSR, jsdom, crawlers)
+ * or when the user prefers reduced motion (no slide or scale, per M3
+ * transition guidance). Spatial channels (y, scale) use the spatial spring;
+ * opacity uses the effects tween so it never overshoots.
  */
 export function ExpressiveReveal({
   children,
   className,
   delay = 0,
 }: ExpressiveRevealProps) {
-  if (!hasIntersectionObserver) {
+  const reduceMotion = useReducedMotion();
+  if (!hasIntersectionObserver || reduceMotion) {
     return <div className={className}>{children}</div>;
   }
 

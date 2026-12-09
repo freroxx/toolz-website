@@ -1,6 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Redis } from '@upstash/redis';
 import * as cheerio from 'cheerio';
+import { clientIp } from './_lib/http.js';
+import { rateLimited } from './_lib/ratelimit.js';
+import { sanitizeDeviceToken } from './_lib/validate.js';
 
 /**
  * Device Specs API — Server-Side Resolution Engine v3
@@ -252,7 +255,19 @@ async function getRawCatalog(redis: Redis | null): Promise<any | null> {
   if (redis) {
     try {
       const customUrl = await redis.get<string>(REDIS_QUICKSEARCH_URL_KEY);
-      if (customUrl) indexUrl = customUrl;
+      if (customUrl) {
+        // Only ever fetch the catalog index from GSMArena over https; a
+        // poisoned Redis value must not become an SSRF primitive.
+        try {
+          const u = new URL(customUrl);
+          if (
+            u.protocol === 'https:' &&
+            (u.hostname === 'gsmarena.com' || u.hostname.endsWith('.gsmarena.com'))
+          ) {
+            indexUrl = customUrl;
+          }
+        } catch { /* keep default */ }
+      }
     } catch {}
   }
 
@@ -563,7 +578,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: "Missing or invalid 'model' query parameter" });
     }
 
-    const cleanInput = rawQuery.trim();
+    // Bound and sanitize the lookup token: it becomes a Redis key suffix
+    // (url_map:*, lock:specs:*) cached permanently, so unbounded/arbitrary
+    // input is a cache-pollution vector. Same rules as /api/spec.
+    const sanitizedModel = sanitizeDeviceToken(rawQuery);
+    if (sanitizedModel === null) {
+      return res.status(400).json({ error: "Invalid 'model' query parameter" });
+    }
+    const cleanInput = sanitizedModel;
     const forceRefresh = req.query.refresh === '1';
 
     let redis: Redis | null = null;
@@ -626,6 +648,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     try {
+      // Rate-limit only the expensive path (catalog discovery + GSMArena
+      // scrape, incl. paid ScraperAPI credits). Cache hits above stay
+      // unlimited; this also keeps ?refresh=1 from being a free re-scrape.
+      if (redis && (await rateLimited(redis, clientIp(req), 'specs', 60))) {
+        return res.status(429).json({ error: 'Too many requests' });
+      }
+
       // ── Tier 3: Discovery Engine ─────────────────────────────────────────
       if (!targetDeviceUrl) {
         const discovery = await discoverDeviceUrl(cleanInput, redis);
@@ -708,7 +737,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   } catch (err: any) {
     console.error('[specs] Critical failure:', err);
-    return res.status(500).json({ error: 'Internal Server Error', detail: err.message });
+    return res.status(500).json({ error: 'Internal Server Error' });
   } finally {
     clearTimeout(budgetTimer);
   }

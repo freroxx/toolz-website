@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import { m as motion } from 'framer-motion';
+import { ENTRANCE_SPRING } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useSkinsAdmin } from '@/hooks/useSkinsAdmin';
@@ -139,7 +142,10 @@ export default function AdminSkins() {
   if (skins.restoring) {
     return (
       <div className="mx-auto flex min-h-[70vh] w-full max-w-md items-center justify-center px-4">
-        <p role="status" className="text-sm text-[hsl(var(--md-on-surface-variant))]">Checking session. If this takes more than a few seconds, reload the page and sign in again.</p>
+        <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+          <Loader2 className="h-6 w-6 animate-spin text-[hsl(var(--md-primary))]" aria-hidden="true" />
+          <p role="status" className="text-sm leading-snug text-[hsl(var(--md-on-surface-variant))]">Checking session. If this takes more than a few seconds, reload the page and sign in again.</p>
+        </div>
       </div>
     );
   }
@@ -190,17 +196,23 @@ export default function AdminSkins() {
             {t === 'draft' ? 'Drafts' : t}
           </Button>
         ))}
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or author…" className="min-h-11 w-full min-w-0 max-w-xs flex-1 rounded-xl sm:min-h-10 sm:flex-none" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or author…" className="min-h-11 w-full min-w-0 basis-full rounded-xl sm:min-h-10 sm:w-72 sm:basis-auto sm:flex-none" />
         <span className="text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]">{filtered.length}/{skins.items.length}</span>
       </div>
 
       <div className="grid min-w-0 gap-3 md:grid-cols-2">
-        {filtered.map((s: SkinItem) => (
-          <div key={s.id} className="min-w-0 rounded-2xl border border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-low))] p-3.5 sm:p-4">
+        {filtered.map((s: SkinItem, i) => (
+          <motion.div
+            key={s.id}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...ENTRANCE_SPRING, delay: Math.min(i * 0.03, 0.24) }}
+            className="min-w-0 rounded-2xl border border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-low))] p-3.5 sm:p-4"
+          >
             <div className="flex min-w-0 items-center gap-3">
               <SkinIconPreview skin={s} />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] font-bold leading-snug" title={s.name}>{s.name}</div>
+                <div className="line-clamp-2 break-words text-[15px] font-bold leading-snug" title={s.name}>{s.name}</div>
                 <div className="truncate text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]" title={`${s.author || 'community'} · ${s.iconPresetId}`}>
                   by {s.author || 'community'} · {s.iconPresetId} · {new Date(s.updatedAt || s.createdAt || '').toLocaleDateString()}
                 </div>
@@ -257,9 +269,9 @@ export default function AdminSkins() {
             </div>
             <details className="mt-2 min-w-0">
               <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg px-1 text-[11px] font-semibold text-[hsl(var(--md-on-surface-variant))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-9">Raw JSON</summary>
-              <pre className="mt-1 max-h-32 min-w-0 overflow-auto overscroll-contain rounded-xl bg-[hsl(var(--md-surface-container-lowest))] p-3 text-[11px] leading-snug text-[hsl(var(--md-on-surface-variant))]">{JSON.stringify(s, null, 2)}</pre>
+              <pre className="mt-1 max-h-32 min-w-0 overflow-auto overscroll-contain rounded-xl bg-[hsl(var(--md-surface-container-lowest))] p-3 text-[11px] leading-snug text-[hsl(var(--md-on-surface-variant))] [scrollbar-gutter:stable]">{JSON.stringify(s, null, 2)}</pre>
             </details>
-          </div>
+          </motion.div>
         ))}
       </div>
 

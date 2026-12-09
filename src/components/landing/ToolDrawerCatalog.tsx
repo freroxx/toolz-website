@@ -40,29 +40,39 @@ export function ToolDrawerCatalog() {
     if (first) setSelectedSlug(first.slug);
   };
 
+  // The inspector follows the first visible result when a search or filter
+  // hides the picked tool, so the preview never contradicts the list.
+  const inspectorTool = filtered.find((t) => t.slug === selectedSlug) ?? filtered[0] ?? selectedTool;
+
   const chooseTool = (slug: string) => {
     setSelectedSlug(slug);
-    // On small screens the inspector sits below the list; bring it into view.
+    // On small screens the inspector sits below the list; align it to the
+    // top (scroll-mt clears the header) so the tap lands intentionally.
     if (window.matchMedia("(max-width: 1023px)").matches) {
-      inspectorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      inspectorRef.current?.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "start",
+      });
     }
   };
 
   return (
     <section
       id="catalog"
+      tabIndex={-1}
       aria-labelledby="catalog-heading"
-      className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 lg:py-24"
+      className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 focus:outline-none sm:px-6 lg:py-24"
     >
       <ExpressiveReveal>
         <div>
           <h2
             id="catalog-heading"
-            className="text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl"
+            className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl"
           >
-            {totalTools} tools, one dashboard.
+            <span className="tabular-nums">{totalTools}</span> tools, one dashboard.
           </h2>
-          <p className="mt-3 max-w-2xl text-base leading-relaxed text-on-surface-variant">
+          <p className="mt-3 max-w-2xl text-pretty text-base leading-relaxed text-on-surface-variant">
             The full catalog, synced from the app. Pick any tool to see what it does and whether
             it ever touches the network.
           </p>
@@ -73,14 +83,13 @@ export function ToolDrawerCatalog() {
       <ExpressiveReveal delay={0.05}>
         <div className="mt-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div
-            role="tablist"
+            role="group"
             aria-label="Filter tools by category"
             className="fade-edge-x scrollbar-none -mx-4 flex gap-1.5 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-2"
           >
             <button
               type="button"
-              role="tab"
-              aria-selected={activeCategory === "all"}
+              aria-pressed={activeCategory === "all"}
               onClick={() => chooseCategory("all")}
               className={`min-h-[44px] shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold leading-5 transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-offset-[-3px] ${
                 activeCategory === "all"
@@ -104,8 +113,7 @@ export function ToolDrawerCatalog() {
                 <button
                   key={cat.id}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
+                  aria-pressed={active}
                   onClick={() => chooseCategory(cat.id)}
                   className={`min-h-[44px] shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold leading-5 transition-[background-color,color,transform] duration-150 active:scale-[0.97] focus-visible:outline-offset-[-3px] ${
                     active
@@ -145,9 +153,11 @@ export function ToolDrawerCatalog() {
               <input
                 id="tool-catalog-search"
                 type="search"
+                enterKeyHint="search"
+                aria-describedby="catalog-result-count"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Search ${totalTools} tools...`}
+                placeholder={`Search ${totalTools} tools…`}
                 className="min-w-0 w-full bg-transparent text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none"
               />
               {query && (
@@ -166,6 +176,7 @@ export function ToolDrawerCatalog() {
       </ExpressiveReveal>
 
       <p
+        id="catalog-result-count"
         className="mt-4 text-[13px] leading-5 tabular-nums text-on-surface-variant"
         aria-live="polite"
       >
@@ -209,7 +220,7 @@ export function ToolDrawerCatalog() {
             </div>
           ) : (
             filtered.map((tool) => {
-              const selected = selectedTool?.slug === tool.slug;
+              const selected = inspectorTool?.slug === tool.slug;
               return (
                 <button
                   key={tool.slug}
@@ -268,30 +279,30 @@ export function ToolDrawerCatalog() {
           }}
           aria-live="polite"
         >
-          {selectedTool ? (
+          {inspectorTool ? (
             <div>
               <div className="flex items-center gap-3">
                 <span
                   className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px]"
                   style={{
-                    background: `${selectedTool.accent}22`,
-                    color: selectedTool.accent,
+                    background: `${inspectorTool.accent}22`,
+                    color: inspectorTool.accent,
                   }}
                 >
-                  <Symbol name={selectedTool.icon} size={24} filled />
+                  <Symbol name={inspectorTool.icon} size={24} filled />
                 </span>
                 <div className="min-w-0">
                   <h3 className="truncate text-lg font-bold leading-snug tracking-tight text-on-surface">
-                    {selectedTool.name}
+                    {inspectorTool.name}
                   </h3>
                   <p className="mt-0.5 text-[13px] leading-5 text-on-surface-variant">
-                    {selectedTool.categoryName}
+                    {inspectorTool.categoryName}
                   </p>
                 </div>
               </div>
 
               <p className="mt-4 text-[15px] leading-6 text-on-surface-variant">
-                {selectedTool.desc}
+                {inspectorTool.desc}
               </p>
 
               <div
@@ -307,10 +318,14 @@ export function ToolDrawerCatalog() {
                     color: "hsl(var(--md-on-surface))",
                   }}
                 >
-                  <Symbol name={selectedTool.requiresNetwork ? "wifi" : "wifi_off"} size={14} />
-                  {selectedTool.requiresNetwork ? "Connects on tap" : "Offline"}
+                  <Symbol
+                    name={inspectorTool.requiresNetwork ? "wifi" : "wifi_off"}
+                    size={14}
+                    filled={!inspectorTool.requiresNetwork}
+                  />
+                  {inspectorTool.requiresNetwork ? "Connects on tap" : "Offline"}
                 </span>
-                {selectedTool.beta && (
+                {inspectorTool.beta && (
                   <span
                     className="inline-flex min-h-[32px] items-center rounded-full px-3 py-1.5 text-xs font-semibold leading-4"
                     style={{
@@ -322,6 +337,11 @@ export function ToolDrawerCatalog() {
                   </span>
                 )}
               </div>
+              <p className="mt-3 text-[13px] leading-5 text-on-surface-variant">
+                {inspectorTool.requiresNetwork
+                  ? "Connects to the network only when you use it."
+                  : "Works entirely on your phone, no connection needed."}
+              </p>
             </div>
           ) : (
             <p className="text-sm text-on-surface-variant">

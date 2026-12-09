@@ -14,6 +14,7 @@ import { NewsAuditLog } from '@/components/news-admin/NewsAuditLog';
 import { NewsFeedCheck } from '@/components/news-admin/NewsFeedCheck';
 import { NewsTestLab } from '@/components/news-admin/NewsTestLab';
 import { NewsStatusDashboard } from '@/components/news-admin/NewsStatusDashboard';
+import { appManifest } from '@/lib/tools-catalog';
 
 /* Shared M3 expressive motion: springs tuned like the landing page, one
    entrance gesture: nothing loops, nothing bounces for decoration. */
@@ -142,17 +143,26 @@ export default function AdminNews() {
   const dupes = useMemo(() => duplicateTitles(items), [items]);
 
   // Keyboard shortcuts: n = new, / = search. Plain, predictable.
+  // Guarded so they never fire while typing, on a focused button, with
+  // modifiers held, or while any dialog (e.g. the editor) is open: an
+  // unguarded "n" press on a button inside the editor would call
+  // setEditing(null) and reset the form, discarding in-progress edits.
   useEffect(() => {
     if (!authed) return;
     const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (editorOpen) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector('[role="dialog"][data-state="open"]')) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.isContentEditable) return;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON') return;
       if (e.key === 'n' || e.key === 'N') { setEditing(null); setEditorOpen(true); }
       if (e.key === '/') { e.preventDefault(); document.querySelector<HTMLInputElement>('input[placeholder^="Search"]')?.focus(); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [authed]);
+  }, [authed, editorOpen]);
 
   const toggleSelect = (id: string) => {
     setSelected((prev) => {
@@ -188,7 +198,10 @@ export default function AdminNews() {
   if (restoring) {
     return (
       <div className="flex min-h-screen items-center justify-center px-4">
-        <p role="status" className="text-sm text-[hsl(var(--md-on-surface-variant))]">Checking session. If this takes more than a few seconds, reload the page and sign in again.</p>
+        <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+          <Loader2 className="h-6 w-6 animate-spin text-[hsl(var(--md-primary))]" aria-hidden="true" />
+          <p role="status" className="text-sm leading-snug text-[hsl(var(--md-on-surface-variant))]">Checking session. If this takes more than a few seconds, reload the page and sign in again.</p>
+        </div>
       </div>
     );
   }
@@ -213,7 +226,7 @@ export default function AdminNews() {
                 target="_blank"
                 rel="noreferrer"
                 title="Open the public /news feed"
-                className="inline-flex items-center gap-1 underline-offset-2 hover:underline"
+                className="inline-flex min-h-11 items-center gap-1 rounded-md underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-0"
               >
                 <span className="tabular-nums">{counts.live}</span> live on /news
                 <ArrowUpRight className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
@@ -225,7 +238,7 @@ export default function AdminNews() {
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 min-[640px]:ml-auto min-[640px]:w-auto">
-          <Button variant="outline" size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => window.open('/api/news?appVersion=1.1.6', '_blank')}>
+          <Button variant="outline" size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => window.open(`/api/news?appVersion=${appManifest.app.versionName}`, '_blank')}>
             Public JSON (app)
           </Button>
           <Button variant="outline" size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => logout()}>
@@ -263,7 +276,7 @@ export default function AdminNews() {
               <Button
                 size="sm"
                 variant="outline"
-                className="rounded-xl font-semibold"
+                className="min-h-11 rounded-xl font-semibold sm:min-h-9"
                 onClick={async () => {
                   setErr(null);
                   try {
@@ -276,7 +289,7 @@ export default function AdminNews() {
               >
                 Undo delete
               </Button>
-              <Button size="sm" variant="ghost" className="rounded-xl font-semibold" onClick={() => setLastDeleted(null)}>Dismiss</Button>
+              <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => setLastDeleted(null)}>Dismiss</Button>
             </span>
           </span>
         </Notice>
@@ -335,7 +348,7 @@ export default function AdminNews() {
             <option value="published">Publish date</option>
             <option value="title">Title</option>
           </select>
-          <Button variant="outline" size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-9" disabled={refreshing} onClick={async () => { setRefreshing(true); try { await refresh(); await refreshAudit(); } catch { /* list keeps its last state */ } finally { setRefreshing(false); } }}>
+          <Button variant="outline" size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-10" disabled={refreshing} onClick={async () => { setRefreshing(true); try { await refresh(); await refreshAudit(); } catch { /* list keeps its last state */ } finally { setRefreshing(false); } }}>
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
             {refreshing ? 'Refreshing…' : 'Refresh'}
           </Button>
@@ -356,11 +369,11 @@ export default function AdminNews() {
             >
               <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-[hsl(var(--md-outline-variant)/0.5)] pt-2.5 text-sm">
                 <span className="font-bold tabular-nums">{selected.size} selected</span>
-                <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => setSelected(new Set(filtered.map((n) => n.id)))}>Select shown</Button>
-                <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-9" onClick={() => setSelected(new Set())}>Clear</Button>
+                <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-10" onClick={() => setSelected(new Set(filtered.map((n) => n.id)))}>Select shown</Button>
+                <Button size="sm" variant="ghost" className="min-h-11 rounded-xl font-semibold sm:min-h-10" onClick={() => setSelected(new Set())}>Clear</Button>
                 <span className="flex flex-wrap gap-2 max-sm:w-full sm:ml-auto">
                   {(['publish', 'unpublish', 'archive', 'delete'] as const).map((a) => (
-                    <Button key={a} size="sm" variant={a === 'publish' ? 'default' : a === 'delete' ? 'destructive' : 'outline'} className="min-h-11 flex-1 rounded-xl font-semibold capitalize sm:min-h-9 sm:flex-none" disabled={bulkBusy} onClick={() => runBulk(a)}>
+                    <Button key={a} size="sm" variant={a === 'publish' ? 'default' : a === 'delete' ? 'destructive' : 'outline'} className="min-h-11 flex-1 rounded-xl font-semibold capitalize sm:min-h-10 sm:flex-none" disabled={bulkBusy} onClick={() => runBulk(a)}>
                       {bulkBusy ? 'Working…' : a}
                     </Button>
                   ))}
@@ -414,7 +427,9 @@ export default function AdminNews() {
           </AuditSection>
         </div>
 
-        <aside className="grid min-w-0 content-start gap-3 sm:gap-4 lg:sticky lg:top-20">
+        {/* No sticky rail here: the three cards together are taller than most
+            viewports, so pinning the top would strand the lower cards. */}
+        <aside className="grid min-w-0 content-start gap-3 sm:gap-4">
           <NewsFeedCheck
             onCheck={feedHealth}
             onRepair={async () => {

@@ -81,9 +81,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(304).end();
     }
     return sendJson(res, 200, payload, 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
-  } catch (err) {
-    return sendError(res, 502, 'Unable to fetch releases from GitHub', {
-      detail: err instanceof Error ? err.message : 'unknown error',
-    });
+  } catch {
+    return sendError(res, 502, 'Unable to fetch releases from GitHub');
   }
 }

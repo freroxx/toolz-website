@@ -1,6 +1,6 @@
 # Security Policy
 
-If you find a security issue on the Toolz website or its backend serverless endpoints, please report it responsibly so it can be fixed.
+If you find a security issue on the Toolz website (`toolz-app.vercel.app`) or its backend serverless endpoints (`/api/*`, including `/api/news-admin`, `/api/skins` admin actions, `/reset` and `/api/spec` / `/api/specs`), please report it responsibly so it can be fixed. Admin endpoints are authenticated with server-side passwords (`NEWS_ADMIN_PASSWORD` / `SKINS_ADMIN_PASSWORD` / `SYNC_PASSWORD`) and must never be brute-forced beyond a handful of attempts — report suspected weaknesses instead of testing lockouts at scale.
 
 ## Reporting
 

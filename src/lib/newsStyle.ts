@@ -46,6 +46,11 @@ export function newsPriorityChipStyle(priority: string): {
  * as inert text so the web never becomes a broken or dangerous launcher.
  */
 export function isSafeWebHref(url: string): boolean {
-  if (/^(https?:|mailto:)/i.test(url)) return true;
-  return !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url);
+  // Browsers strip ASCII whitespace/control characters anywhere in a URL
+  // before resolving its scheme, so " java\tscript:" must not slip past.
+  // eslint-disable-next-line no-control-regex -- stripping C0 controls is the point
+  const cleaned = url.replace(/[\u0000-\u0020]+/g, "");
+  if (/^(https?:|mailto:)/i.test(cleaned)) return true;
+  if (cleaned.startsWith("//")) return false;
+  return !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(cleaned);
 }

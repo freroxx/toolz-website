@@ -1,5 +1,6 @@
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
+import { Inline } from "@/components/news/NewsBody";
 import legalDocs from "@/generated/legal-docs.json";
 import { appManifest } from "@/lib/tools-catalog";
 
@@ -67,6 +68,11 @@ export function LegalDocPage({ kind }: LegalDocPageProps) {
         </div>
 
         <article className="rounded-[24px] border border-outline-variant/50 bg-surface-container-low px-5 py-8 sm:rounded-[28px] sm:p-10">
+          {blocks.length === 0 && (
+            <p className="text-sm leading-7 text-on-surface-variant sm:text-[15px]">
+              This document has not been published yet.
+            </p>
+          )}
           {blocks.map((block, idx) => {
             if (block.type === "h1") {
               return (
@@ -74,7 +80,7 @@ export function LegalDocPage({ kind }: LegalDocPageProps) {
                   key={idx}
                   className="text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl"
                 >
-                  {block.text}
+                  <Inline text={block.text} />
                 </h1>
               );
             }
@@ -84,14 +90,14 @@ export function LegalDocPage({ kind }: LegalDocPageProps) {
                   key={idx}
                   className="mt-10 border-t border-outline-variant/50 pt-8 font-display text-xl font-bold leading-snug tracking-tight text-on-surface first:mt-0 first:border-t-0 first:pt-0"
                 >
-                  {block.text}
+                  <Inline text={block.text} />
                 </h2>
               );
             }
             if (block.type === "h3") {
               return (
                 <h3 key={idx} className="mt-6 text-base font-semibold leading-snug text-on-surface">
-                  {block.text}
+                  <Inline text={block.text} />
                 </h3>
               );
             }
@@ -99,10 +105,12 @@ export function LegalDocPage({ kind }: LegalDocPageProps) {
               return (
                 <ul
                   key={idx}
-                  className="mt-4 list-disc space-y-2.5 pl-6 text-sm leading-7 text-on-surface-variant marker:text-on-surface-variant/70 sm:text-[15px]"
+                  className="mt-4 list-disc space-y-2.5 break-words pl-6 text-sm leading-7 text-on-surface-variant marker:text-on-surface-variant/70 sm:text-[15px]"
                 >
                   {block.items.map((item, i) => (
-                    <li key={i}>{item}</li>
+                    <li key={i}>
+                      <Inline text={item} />
+                    </li>
                   ))}
                 </ul>
               );
@@ -110,9 +118,9 @@ export function LegalDocPage({ kind }: LegalDocPageProps) {
             return (
               <p
                 key={idx}
-                className="mt-4 max-w-[68ch] text-sm leading-7 text-on-surface-variant first:mt-0 sm:text-[15px]"
+                className="mt-4 max-w-[68ch] break-words text-sm leading-7 text-on-surface-variant first:mt-0 sm:text-[15px]"
               >
-                {block.text}
+                <Inline text={block.text} />
               </p>
             );
           })}

@@ -24,18 +24,26 @@ export function ScreenshotsSection() {
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <h2
             id="screenshots-heading"
-            className="text-3xl font-extrabold leading-tight tracking-tight text-on-surface"
+            className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-on-surface"
           >
             In the app
           </h2>
-          <p className="text-sm leading-relaxed text-on-surface-variant sm:max-w-xs sm:text-right">
+          <p className="text-pretty text-sm leading-relaxed text-on-surface-variant sm:max-w-xs sm:text-right">
             Real captures from the current release, not renders.
           </p>
         </div>
       </ExpressiveReveal>
 
       <ExpressiveReveal delay={0.06}>
-        <div className="fade-edge-x scrollbar-none -mx-4 mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:snap-none sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-6">
+        <p className="mt-4 text-[13px] leading-5 text-on-surface-variant sm:hidden">
+          Swipe sideways to see all six captures.
+        </p>
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Screenshots from the app"
+          className="fade-edge-x scrollbar-none -mx-4 mt-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:mt-8 sm:grid sm:snap-none sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-6"
+        >
           {SHOTS.map((shot) => (
             <figure key={shot.src} className="w-[200px] min-w-0 shrink-0 snap-start sm:w-auto">
               <img
@@ -45,10 +53,10 @@ export function ScreenshotsSection() {
                 height={1099}
                 loading="lazy"
                 decoding="async"
-                className="aspect-[540/1099] w-full rounded-[24px] border bg-surface-container-low object-cover"
+                className="aspect-[540/1099] w-full rounded-[24px] border bg-surface-container object-cover transition-transform duration-300 motion-reduce:transition-none motion-reduce:hover:scale-100 sm:hover:scale-[1.015]"
                 style={{ borderColor: "hsl(var(--md-outline-variant) / 0.55)" }}
               />
-              <figcaption className="mt-3 text-[13px] font-medium leading-snug text-on-surface-variant">
+              <figcaption className="mt-3 text-[13px] font-semibold leading-snug text-on-surface">
                 {shot.caption}
               </figcaption>
             </figure>

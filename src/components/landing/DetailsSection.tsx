@@ -55,11 +55,11 @@ export function DetailsSection() {
           <div className="lg:sticky lg:top-24 lg:self-start">
             <h2
               id="details-heading"
-              className="text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl"
+              className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl"
             >
               Built like an app, not a demo.
             </h2>
-            <p className="mt-3 max-w-sm text-base leading-relaxed text-on-surface-variant">
+            <p className="mt-3 max-w-sm text-pretty text-base leading-relaxed text-on-surface-variant">
               One integrated codebase means the dashboard, pill, tiles, and vault share the same
               offline-first engine. These are the parts you feel every day.
             </p>
@@ -93,7 +93,7 @@ export function DetailsSection() {
                   <h3 className="text-base font-bold leading-snug tracking-[-0.01em] text-on-surface">
                     {item.title}
                   </h3>
-                  <p className="mt-1.5 max-w-xl text-sm leading-6 text-on-surface-variant">
+                  <p className="mt-1.5 max-w-xl text-pretty text-sm leading-6 text-on-surface-variant">
                     {item.detail}
                   </p>
                 </div>

@@ -21,7 +21,13 @@
       (function () {
         try {
           var skin = localStorage.getItem("toolz-site-skin") || "site-default";
-          var mode = localStorage.getItem("toolz-site-skin-mode") || "DARK";
+          // Mirror SkinProvider: an explicit LIGHT/DARK preference wins over
+          // the skin's own mode, SYSTEM falls through to the skin mode.
+          var pref = localStorage.getItem("toolz-theme-mode-pref") || "SYSTEM";
+          var mode =
+            pref === "LIGHT" || pref === "DARK"
+              ? pref
+              : localStorage.getItem("toolz-site-skin-mode") || "DARK";
           if (mode === "SYSTEM") {
             mode = window.matchMedia("(prefers-color-scheme: dark)").matches
               ? "DARK"

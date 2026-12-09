@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import type { NewsItem } from '@/lib/news-schema';
 import { describeTargeting, versionEligible } from '@/lib/news-schema';
 import { describeWhen, getVisibilityVerdict } from '@/lib/newsVerdict';
+import { appManifest } from '@/lib/tools-catalog';
 
 /**
  * Testing tools: dry-run "would version X see this?" without touching prod.
@@ -20,7 +21,7 @@ export function NewsTestLab({
   onSimulate: (item: unknown, appVersion: string) => Promise<{ live?: boolean; verdict?: string; reasons?: string[] }>;
 }) {
   const [itemId, setItemId] = useState('');
-  const [version, setVersion] = useState('1.1.6');
+  const [version, setVersion] = useState(appManifest.app.versionName);
   const [serverResult, setServerResult] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
 
@@ -44,7 +45,9 @@ export function NewsTestLab({
         <p className="mt-1 text-xs leading-snug text-[hsl(var(--md-on-surface-variant))]">Pick an item and app version. Local rules answer instantly; the server check is authoritative.</p>
       </CardHeader>
       <CardContent className="grid gap-3 px-4 pb-4 text-[13px] sm:px-5 sm:pb-5">
-        <div className="grid min-w-0 gap-3 md:grid-cols-2">
+        {/* Two columns only while this card spans the page width; in the
+            narrow desktop rail the controls stack so titles stay readable. */}
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-1">
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="testlab-item">Item</Label>
             <select
@@ -61,7 +64,7 @@ export function NewsTestLab({
           </div>
           <div className="grid min-w-0 gap-2">
             <Label htmlFor="testlab-version">App version</Label>
-            <Input id="testlab-version" value={version} onChange={(e) => { setVersion(e.target.value); setServerResult(null); }} placeholder="1.1.6" className="min-h-11 min-w-0 rounded-xl sm:min-h-10" />
+            <Input id="testlab-version" value={version} onChange={(e) => { setVersion(e.target.value); setServerResult(null); }} placeholder={appManifest.app.versionName} className="min-h-11 min-w-0 rounded-xl sm:min-h-10" />
           </div>
         </div>
         {!item && <p className="text-[hsl(var(--md-on-surface-variant))]">No item selected yet. Choose an item above to see whether that version would see it, then confirm with the server if you need the authoritative answer.</p>}
@@ -103,7 +106,7 @@ export function NewsTestLab({
               >
                 {checking ? 'Checking…' : 'Confirm with server'}
               </Button>
-              {serverResult && <p role="status" className="mt-2 break-words text-xs leading-snug text-[hsl(var(--md-on-surface-variant))]">{serverResult}</p>}
+              {serverResult && <p role="status" className="mt-2 break-words rounded-xl bg-[hsl(var(--md-surface-container-high))] px-3 py-2 text-xs font-medium leading-snug text-[hsl(var(--md-on-surface))]">{serverResult}</p>}
             </div>
           </>
         )}

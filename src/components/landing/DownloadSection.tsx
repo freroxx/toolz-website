@@ -15,7 +15,7 @@ interface DownloadSectionProps {
 
 export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
   const release = useLatestRelease();
-  const { totalDownloads, isLoading: isDownloadsLoading } = useGithubDownloads();
+  const { totalDownloads, isLoading: isDownloadsLoading, isError: isDownloadsError } = useGithubDownloads();
   const primary =
     release.apks.find((a) => a.abi === release.detectedAbi) ?? release.apks[0];
   const size = primary ? formatApkSize(primary.sizeBytes) : "";
@@ -41,7 +41,7 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
             {primary
               ? `Recommended build for this device: ${primary.label}${size ? ` (${size})` : ""}. Signed release APK, ${androidVersionLabel(appManifest.app.minSdk)}.`
               : "Signed release APKs for arm64-v8a, armeabi-v7a, x86_64, and x86."}{" "}
-            {isDownloadsLoading ? null : (
+            {isDownloadsLoading || isDownloadsError ? null : (
               <>
                 <DownloadCounter value={totalDownloads || 0} /> downloads and counting.
               </>

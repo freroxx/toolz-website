@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { ExternalLink } from "lucide-react";
 import { SPRING_STANDARD } from "@/lib/motion";
 
@@ -212,6 +212,7 @@ const ChangelogView = ({
 }) => {
   const source = raw ?? body ?? markdown ?? "";
   const blocks = useMemo(() => parseChangelog(source), [source]);
+  const reduceMotion = useReducedMotion();
 
   if (blocks.length === 0) return null;
 
@@ -220,7 +221,7 @@ const ChangelogView = ({
       {blocks.map((block, bi) => (
         <motion.section
           key={bi}
-          initial={{ opacity: 0, y: 12 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 12 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-40px" }}
           transition={{ ...SPRING_STANDARD, delay: Math.min(bi, 3) * 0.05 }}
@@ -266,7 +267,7 @@ const ChangelogView = ({
           )}
 
           {block.freeText.map((line, li) => (
-            <p key={li} className="text-[13px] leading-relaxed text-on-surface sm:text-sm">
+            <p key={li} className="max-w-[70ch] text-pretty text-[13px] leading-relaxed text-on-surface sm:text-sm">
               {renderInline(line, `${bi}-free-${li}`)}
             </p>
           ))}

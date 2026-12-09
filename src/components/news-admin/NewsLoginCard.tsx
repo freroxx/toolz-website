@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { m } from 'framer-motion';
+import { ENTRANCE_SPRING } from '@/lib/motion';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,7 +20,7 @@ export function NewsLoginCard({ onLogin, loading }: { onLogin: (pw: string) => P
       <m.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+        transition={ENTRANCE_SPRING}
         className="w-full"
       >
         <Card className="w-full min-w-0 rounded-3xl border-[hsl(var(--md-outline-variant)/0.6)] bg-[hsl(var(--md-surface-container-low))]">

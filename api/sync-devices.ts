@@ -24,12 +24,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const redis = Redis.fromEnv();
   const ip = clientIp(req);
 
-  if (await isAuthLocked(redis, 'sync-devices', ip)) {
+  const authHeader = req.headers.authorization;
+  const isCron = Boolean(
+    process.env.CRON_SECRET &&
+      typeof authHeader === 'string' &&
+      timingSafeEqualStr(authHeader, `Bearer ${process.env.CRON_SECRET}`),
+  );
+
+  if (!isCron && (await isAuthLocked(redis, 'sync-devices', ip))) {
     return sendError(res, 403, 'Too many failed attempts. Try again later.');
   }
 
-  const authHeader = req.headers.authorization;
-  const isCron = Boolean(process.env.CRON_SECRET && authHeader === `Bearer ${process.env.CRON_SECRET}`);
   const providedPw = typeof req.body?.pw === 'string' ? req.body.pw.trim() : '';
 
   if (!isCron) {

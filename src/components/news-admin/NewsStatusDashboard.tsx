@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +24,7 @@ export function NewsStatusDashboard({
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const importRef = useRef<HTMLInputElement>(null);
 
   const load = async () => {
     setLoading(true);
@@ -90,28 +92,38 @@ export function NewsStatusDashboard({
             {loading ? 'Loading…' : history.length ? 'Refresh history' : 'Load history'}
           </Button>
           <Button size="sm" variant="outline" className="min-h-11 rounded-xl sm:min-h-9" onClick={download}>Export backup</Button>
-          <Button size="sm" variant="outline" className="min-h-11 rounded-xl sm:min-h-9" asChild>
-            <label className="cursor-pointer">
-              Import
-              <input
-                type="file"
-                accept="application/json"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';
-                  if (f) upload(f).catch(() => {});
-                }}
-              />
-            </label>
+          {/* Real button (keyboard-focusable) that opens the picker; the
+              input stays sr-only (not display:none) so it remains in the
+              accessibility tree, with tabIndex -1 to avoid a second,
+              invisible tab stop next to the button. */}
+          <Button type="button" size="sm" variant="outline" className="min-h-11 rounded-xl sm:min-h-9" onClick={() => importRef.current?.click()}>
+            Import
           </Button>
+          <input
+            ref={importRef}
+            type="file"
+            accept="application/json"
+            className="sr-only"
+            tabIndex={-1}
+            aria-label="Import backup file"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) upload(f).catch(() => {});
+            }}
+          />
         </div>
       </CardHeader>
       <CardContent className="grid gap-2 px-4 pb-4 text-[13px] sm:px-5 sm:pb-5">
           {err && <div role="alert" className="break-words rounded-xl border border-transparent bg-[hsl(var(--md-error-container))] px-4 py-3 font-semibold leading-snug text-[hsl(var(--md-on-error-container))]">{err} Try the history or backup action again.</div>}
           {note && <div role="status" className="break-words rounded-xl border border-transparent bg-[hsl(var(--md-secondary-container))] px-4 py-3 font-semibold leading-snug text-[hsl(var(--md-on-secondary-container))]">{note}</div>}
-          {loading && history.length === 0 && <p role="status" className="text-xs text-[hsl(var(--md-on-surface-variant))]">Loading history from the audit trail. Entries appear here when the load finishes.</p>}
-          <div className="grid max-h-64 min-w-0 gap-0 overflow-y-auto overscroll-contain pr-1">
+          {loading && history.length === 0 && (
+            <p role="status" className="flex items-center gap-2 text-xs text-[hsl(var(--md-on-surface-variant))]">
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+              Loading history from the audit trail. Entries appear here when the load finishes.
+            </p>
+          )}
+          <div className="grid max-h-64 min-w-0 gap-0 overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]">
           {history.map((h, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2 border-b border-[hsl(var(--md-outline-variant)/0.6)] py-1.5 text-xs last:border-0">
               <Badge variant="outline" className="rounded-full">{String(h.action ?? 'Unknown action')}</Badge>

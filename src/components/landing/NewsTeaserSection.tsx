@@ -71,7 +71,7 @@ export function NewsTeaserSection() {
           items.map((item) => (
             <Link
               key={item.id}
-              to={`/news#${item.id}`}
+              to={`/news#news-${item.id}`}
               className="flex flex-col justify-between gap-2 px-6 py-5 no-underline transition-colors hover:bg-surface-container sm:flex-row sm:items-center"
               style={{ borderColor: "hsl(var(--md-outline-variant) / 0.4)" }}
             >

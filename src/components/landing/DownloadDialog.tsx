@@ -25,7 +25,7 @@ interface DownloadDialogProps {
  */
 const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
   const release = useLatestRelease();
-  const { totalDownloads, isLoading: isDownloadsLoading } = useGithubDownloads();
+  const { totalDownloads, isLoading: isDownloadsLoading, isError: isDownloadsError } = useGithubDownloads();
 
   const primary =
     release.apks.find((a) => a.abi === release.detectedAbi) ?? release.apks[0];
@@ -73,6 +73,8 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                   <Symbol name="download" size={14} filled />
                   {isDownloadsLoading ? (
                     <span>...</span>
+                  ) : isDownloadsError ? (
+                    <span>GitHub downloads</span>
                   ) : (
                     <span>
                       <DownloadCounter value={totalDownloads || 0} /> downloads
@@ -139,6 +141,11 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                     <Symbol name="download" size={20} filled />
                     <span>Download v{release.versionName}</span>
                   </m.a>
+                  <p className="mt-3 text-xs leading-relaxed opacity-85">
+                    Android will ask you to allow installing from your browser. Toolz updates
+                    itself in-app afterwards, checking a signed manifest first and failing closed
+                    if it does not match.
+                  </p>
                 </div>
               ) : (
                 <a
@@ -199,7 +206,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
               )}
 
               {/* Release notes */}
-              {release.releaseNotes && (
+              {release.changelog && (
                 <section aria-labelledby="download-notes-heading">
                   <div className="flex items-center justify-between gap-2">
                     <h3 id="download-notes-heading" className="text-sm font-bold text-on-surface">
@@ -220,7 +227,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                     className="mt-3 rounded-[22px] p-4 text-sm text-on-surface-variant"
                     style={{ background: "hsl(var(--md-surface-container))" }}
                   >
-                    <ChangelogView markdown={release.releaseNotes} />
+                    <ChangelogView markdown={release.changelog} />
                   </div>
                 </section>
               )}

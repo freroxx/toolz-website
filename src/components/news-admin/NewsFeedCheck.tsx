@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -97,7 +98,12 @@ export function NewsFeedCheck({
       </CardHeader>
       {(err || data || checking) && (
         <CardContent className="grid gap-2 px-4 pb-4 text-[13px] sm:px-5 sm:pb-5">
-          {checking && !data && <p role="status" className="text-[hsl(var(--md-on-surface-variant))]">Checking the feed rules against every item. Results appear here when the check finishes.</p>}
+          {checking && !data && (
+            <p role="status" className="flex items-center gap-2 text-[hsl(var(--md-on-surface-variant))]">
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+              Checking the feed rules against every item. Results appear here when the check finishes.
+            </p>
+          )}
           {err && <div role="alert" className="break-words rounded-xl border border-transparent bg-[hsl(var(--md-error-container))] px-4 py-3 font-semibold leading-snug text-[hsl(var(--md-on-error-container))]">{err} Try Re-check again.</div>}
           {repaired !== null && !err && (
             <p className="text-[hsl(var(--md-on-secondary-container))]">Removed {repaired} orphan index {repaired === 1 ? 'entry' : 'entries'}.</p>
@@ -129,7 +135,7 @@ export function NewsFeedCheck({
               {data.orphanIds?.length > 0 && (
                 <p className="break-all font-mono text-xs text-[hsl(var(--md-on-surface-variant))]">Orphan index ids (no payload): {data.orphanIds.join(', ')}</p>
               )}
-              <div className="grid max-h-64 min-w-0 gap-1 overflow-y-auto overscroll-contain pr-1">
+              <div className="grid max-h-64 min-w-0 gap-1 overflow-y-auto overscroll-contain pr-1 [scrollbar-gutter:stable]">
                 {(data.items ?? []).map((it) => (
                   <div key={it.id} className="flex flex-wrap items-center gap-2 border-b border-[hsl(var(--md-outline-variant)/0.6)] py-1.5 last:border-0">
                     <span className="min-w-0 flex-1 truncate font-medium">{it.title}</span>

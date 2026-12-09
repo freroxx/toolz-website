@@ -7,7 +7,7 @@
 
 import { isSafeWebHref } from "@/lib/newsStyle";
 
-function Inline({ text }: { text: string }) {
+export function Inline({ text }: { text: string }) {
   const parts: React.ReactNode[] = [];
   const re = /(\[([^\]]+)\]\(([^)]+)\)|(https?:\/\/[^\s)]+)|`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*)/g;
   let last = 0;
@@ -38,7 +38,7 @@ function Inline({ text }: { text: string }) {
       );
     }
     return (
-      <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="break-all rounded-sm font-medium text-primary-ink underline decoration-primary/40 underline-offset-[3px] transition-colors hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+      <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="break-all rounded-sm font-medium text-primary-ink underline decoration-primary/40 underline-offset-[3px] transition-[color,text-decoration-color] duration-150 hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
         {label}
       </a>
     );
@@ -52,12 +52,16 @@ function Inline({ text }: { text: string }) {
       parts.push(renderLink(m[4], m[4], `l${k++}`));
     } else if (m[5]) {
       parts.push(
-        <code key={`c${k++}`} className="rounded-md bg-surface-container-highest px-1.5 py-0.5 font-mono text-[0.85em] [overflow-wrap:anywhere]">
+        <code key={`c${k++}`} className="rounded-md border border-outline-variant/30 bg-surface-container-highest px-1.5 py-0.5 font-mono text-[0.85em] [overflow-wrap:anywhere]">
           {m[5]}
         </code>,
       );
     } else if (m[6]) {
-      parts.push(<strong key={`b${k++}`}>{m[6]}</strong>);
+      parts.push(
+        <strong key={`b${k++}`} className="font-semibold text-on-surface">
+          {m[6]}
+        </strong>,
+      );
     } else if (m[7]) {
       parts.push(<em key={`i${k++}`}>{m[7]}</em>);
     }
@@ -102,7 +106,7 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
     const h = /^(#{1,3})\s+(.*)/.exec(t);
     if (h) {
       const level = h[1].length;
-      const cls = level === 1 ? "m3-headline-small font-bold leading-snug text-on-surface" : level === 2 ? "m3-title-large font-bold leading-snug text-on-surface" : "m3-title-medium font-bold leading-snug text-on-surface";
+      const cls = level === 1 ? "font-display text-balance m3-headline-small font-bold leading-snug text-on-surface" : level === 2 ? "font-display m3-title-large font-bold leading-snug text-on-surface" : "font-display m3-title-medium font-bold leading-snug text-on-surface";
       blocks.push(<div key={`b${k++}`} className={cls}><Inline text={h[2]} /></div>);
       i++;
       continue;
@@ -147,7 +151,7 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
         <ol key={`b${k++}`} className="grid gap-1.5 pl-0.5" style={{ listStyle: "none" }}>
           {items.map((it, j) => (
             <li key={j} className="flex gap-2.5 leading-relaxed">
-              <span className="shrink-0 font-semibold tabular-nums text-on-surface-variant">{j + 1}.</span>
+              <span className="min-w-[1.5em] shrink-0 text-right font-semibold tabular-nums text-on-surface-variant">{j + 1}.</span>
               <span className="min-w-0"><Inline text={it} /></span>
             </li>
           ))}
@@ -160,7 +164,7 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
       continue;
     }
     blocks.push(
-      <p key={`b${k++}`} className="leading-relaxed">
+      <p key={`b${k++}`} className="leading-relaxed break-words">
         <Inline text={t} />
       </p>,
     );

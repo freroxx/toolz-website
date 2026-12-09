@@ -47,7 +47,7 @@ export function useGithubReleases() {
 }
 
 export function useGithubDownloads() {
-  const { data: releases, isLoading, refetch, isFetching } = useGithubReleases();
+  const { data: releases, isLoading, isError, refetch, isFetching } = useGithubReleases();
 
   const safeReleases = Array.isArray(releases) ? releases : [];
 
@@ -60,6 +60,7 @@ export function useGithubDownloads() {
   return {
     totalDownloads,
     isLoading,
+    isError,
     isFetching,
     refetch,
     releases: safeReleases,

@@ -24,6 +24,7 @@ import {
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { cn } from "@/lib/utils";
+import { isSafeWebHref } from "@/lib/newsStyle";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useSkin } from "@/components/theme/skin-context";
 import SkinIcon from "@/components/theme/SkinIcon";
@@ -88,6 +89,11 @@ const BTN_FILLED = cn(BTN, "bg-primary text-on-primary hover:bg-primary/90");
 const BTN_TONAL = cn(BTN, "bg-secondary-container text-on-secondary-container hover:bg-secondary-container/80");
 const BTN_OUTLINED = cn(BTN, "border border-outline-variant text-primary-ink hover:bg-primary/10");
 const BTN_TEXT = cn(BTN, "text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface");
+// Dialog chrome: slower expressive settle than the shared 200ms zoom, and the
+// built-in close button restyled to a 44px tonal circle (it is the only direct
+// <button> child DialogContent renders).
+const DIALOG_CHROME =
+  "duration-300 ease-[cubic-bezier(0.2,0,0,1)] data-[state=open]:slide-in-from-top-[49%] data-[state=closed]:slide-out-to-top-[49%] data-[state=open]:motion-reduce:animate-none data-[state=closed]:motion-reduce:animate-none sm:rounded-[28px] [&>button]:right-3 [&>button]:top-3 [&>button]:z-20 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-full [&>button]:bg-surface-container-high [&>button]:text-on-surface-variant [&>button]:opacity-100 [&>button]:shadow-sm [&>button]:transition-[background-color,color,transform] [&>button]:duration-200 [&>button]:ease-out [&>button]:hover:bg-surface-container-highest [&>button]:hover:text-on-surface [&>button]:active:scale-95 [&>button]:motion-reduce:active:scale-100 [&>button]:focus-visible:outline-none [&>button]:focus-visible:ring-2 [&>button]:focus-visible:ring-primary [&>button>svg]:h-5 [&>button>svg]:w-5";
 
 function getBrand(deviceName: string): string {
   const m = deviceName.trim().match(BRAND_PATTERN);
@@ -215,10 +221,18 @@ const FilterChip = ({
         : "border-outline-variant text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface"
     )}
   >
-    {active && <Check size={14} strokeWidth={2.5} />}
+    <span
+      aria-hidden="true"
+      className={cn(
+        "grid shrink-0 overflow-hidden transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none",
+        active ? "w-4 opacity-100" : "w-0 opacity-0"
+      )}
+    >
+      <Check size={14} strokeWidth={2.5} />
+    </span>
     {label}
     {typeof count === "number" && (
-      <span className="text-[12px] tabular-nums opacity-60">{count}</span>
+      <span className="text-[12px] tabular-nums">{count}</span>
     )}
   </button>
 );
@@ -273,23 +287,28 @@ const SpecDetailsDialog = ({
   compareDisabled: boolean;
   onToggleCompare: () => void;
 }) => {
-  const sections = Object.entries(device.specifications ?? {});
+  const sections = Object.entries(device.specifications ?? {}).filter(
+    ([, data]) => Object.keys(data ?? {}).length > 0
+  );
 
   const jumpTo = (i: number) =>
-    document.getElementById(`spec-sec-${i}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    document.getElementById(`spec-sec-${i}`)?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      block: "start",
+    });
 
   return (
-    <DialogContent className="flex max-h-[92dvh] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-[28px] border-0 bg-surface-container-low p-0 shadow-2xl sm:mx-auto sm:w-[94vw] sm:max-w-5xl">
+    <DialogContent className={cn("flex max-h-[92dvh] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-[28px] border-0 bg-surface-container-low p-0 shadow-2xl sm:mx-auto sm:w-[94vw] sm:max-w-5xl", DIALOG_CHROME)}>
       <DialogTitle className="sr-only">{device.matched_device} specifications</DialogTitle>
 
       <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div className="grid lg:grid-cols-[340px_minmax(0,1fr)]">
           {/* Summary */}
           <aside className="bg-surface-container p-6 lg:sticky lg:top-0 lg:self-start lg:border-r lg:border-outline-variant/40">
-            <p className="pr-10 text-[14px] text-on-surface-variant lg:pr-0">
+            <p className="pr-14 text-[14px] text-on-surface-variant">
               {getBrand(device.matched_device)}
             </p>
-            <h2 className="mt-0.5 pr-10 font-display text-2xl font-bold leading-tight tracking-tight lg:pr-0">
+            <h2 className="mt-0.5 pr-14 font-display text-2xl font-bold leading-tight tracking-tight">
               {device.matched_device}
             </h2>
 
@@ -315,15 +334,17 @@ const SpecDetailsDialog = ({
                 {compareSelected ? <Check size={16} strokeWidth={2.5} /> : <Plus size={16} />}
                 {compareSelected ? "Added to compare" : "Add to compare"}
               </button>
-              <a
-                href={device.source_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(BTN_OUTLINED, "h-12 px-6")}
-              >
-                View on GSMArena
-                <ExternalLink size={14} />
-              </a>
+              {device.source_url && isSafeWebHref(device.source_url.trim()) && (
+                <a
+                  href={device.source_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(BTN_OUTLINED, "h-12 px-6")}
+                >
+                  View on GSMArena
+                  <ExternalLink size={14} />
+                </a>
+              )}
             </div>
           </aside>
 
@@ -369,7 +390,14 @@ const SpecDetailsDialog = ({
                         className="grid gap-1 border-t border-outline-variant/30 py-3 text-[14px] sm:grid-cols-[160px_1fr] sm:gap-6"
                       >
                         <dt className="text-on-surface-variant">{key}</dt>
-                        <dd className="font-medium leading-relaxed tabular-nums">{value}</dd>
+                        <dd
+                          className={cn(
+                            "font-medium leading-relaxed tabular-nums",
+                            !value && "font-normal text-on-surface-variant"
+                          )}
+                        >
+                          {value || "Not listed"}
+                        </dd>
                       </div>
                     ))}
                   </dl>
@@ -408,7 +436,11 @@ const SpecCard = ({
     <button
       onClick={onOpen}
       aria-label={`Open ${device.matched_device} specifications`}
-      className={cn("flex flex-1 flex-col rounded-[22px] p-3 text-left sm:rounded-[28px] sm:p-4", FOCUS)}
+      className={cn(
+        "flex flex-1 flex-col rounded-[22px] p-3 text-left transition-colors duration-200 ease-out sm:rounded-[28px] sm:p-4",
+        compareSelected ? "active:bg-on-primary-container/[0.08]" : "active:bg-on-surface/[0.08]",
+        FOCUS
+      )}
     >
       <DeviceImage device={device} className="aspect-[4/3] w-full p-2.5 sm:p-5" />
 
@@ -416,7 +448,7 @@ const SpecCard = ({
         <p className={cn("text-[12px] sm:text-[14px]", compareSelected ? "opacity-70" : "text-on-surface-variant")}>
           {getBrand(device.matched_device)}
         </p>
-        <h3 className="mt-0.5 line-clamp-2 font-display text-[15px] font-bold leading-snug sm:text-[18px]">
+        <h3 className="mt-0.5 line-clamp-2 min-h-[2.6em] font-display text-[14px] font-bold leading-[1.3] sm:min-h-0 sm:text-[18px] sm:leading-snug">
           {device.matched_device}
         </h3>
         <p className={cn("mt-1 truncate text-[12px] sm:hidden", compareSelected ? "opacity-70" : "text-on-surface-variant")}>
@@ -528,7 +560,7 @@ const CompareDialog = ({
   const minWidth = devices.length === 3 ? 700 : 520;
 
   return (
-    <DialogContent className="flex max-h-[92dvh] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-[28px] border-0 bg-surface-container-low p-0 shadow-2xl sm:mx-auto sm:w-full sm:max-w-5xl">
+    <DialogContent className={cn("flex max-h-[92dvh] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden rounded-[28px] border-0 bg-surface-container-low p-0 shadow-2xl sm:mx-auto sm:w-full sm:max-w-5xl", DIALOG_CHROME)}>
       <DialogTitle className="sr-only">Compare devices</DialogTitle>
 
       <div className="flex flex-wrap items-center gap-3 px-6 py-5 pr-16">
@@ -550,7 +582,15 @@ const CompareDialog = ({
                 : "border-outline-variant text-on-surface-variant hover:bg-surface-container-high"
             )}
           >
-            {diffOnly && <Check size={14} strokeWidth={2.5} />}
+            <span
+              aria-hidden="true"
+              className={cn(
+                "grid shrink-0 overflow-hidden transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none",
+                diffOnly ? "w-4 opacity-100" : "w-0 opacity-0"
+              )}
+            >
+              <Check size={14} strokeWidth={2.5} />
+            </span>
             Differences only
           </button>
           <button onClick={onClear} className={cn(BTN_TEXT, "h-11 px-4 hover:!bg-error/10 hover:!text-error")}>
@@ -608,7 +648,7 @@ const CompareDialog = ({
                   <div
                     key={`${g.section}-${r.key}`}
                     className={cn(
-                      "grid gap-3 rounded-[14px] px-1 py-3 text-[14px]",
+                      "grid gap-3 rounded-[14px] border-t border-outline-variant/20 px-1 py-3 text-[14px]",
                       r.differs && "bg-primary-container/30"
                     )}
                     style={{ gridTemplateColumns: template }}
@@ -655,10 +695,6 @@ const SpecPage = () => {
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
-
   // Keep the query shareable / SEO-friendly without remounting the route.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -668,15 +704,19 @@ const SpecPage = () => {
     window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
   }, [debouncedSearch]);
 
-  // "/" or Cmd/Ctrl+K focuses the catalog search.
+  // "/" or Cmd/Ctrl+K focuses the catalog search. Never steal focus while
+  // a dialog is open or the user is typing in a field.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (details || compareOpen) return;
       const target = event.target as HTMLElement | null;
       const typing =
         target?.tagName === "INPUT" ||
         target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
         target?.isContentEditable === true;
-      if ((event.key === "k" && (event.metaKey || event.ctrlKey)) || (event.key === "/" && !typing)) {
+      if (typing) return;
+      if ((event.key === "k" && (event.metaKey || event.ctrlKey)) || event.key === "/") {
         event.preventDefault();
         searchRef.current?.focus();
         searchRef.current?.select();
@@ -684,7 +724,7 @@ const SpecPage = () => {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [details, compareOpen]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 400);
@@ -826,7 +866,7 @@ const SpecPage = () => {
                     }}
                     aria-label="Clear search"
                     className={cn(
-                      "flex h-10 w-10 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container-highest hover:text-on-surface",
+                      "flex h-11 w-11 items-center justify-center rounded-full text-on-surface-variant transition-colors hover:bg-surface-container-highest hover:text-on-surface",
                       FOCUS
                     )}
                   >
@@ -962,9 +1002,9 @@ const SpecPage = () => {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 24, opacity: 0 }}
             transition={{ type: "spring", damping: 28, stiffness: 340 }}
-            className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:-translate-x-1/2"
+            className="pointer-events-none fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] flex justify-center sm:inset-x-0 sm:bottom-6"
           >
-            <div className="flex items-center gap-3 rounded-full border border-outline-variant/50 bg-surface-container-highest p-2 pl-3 shadow-lg">
+            <div className="pointer-events-auto flex w-full items-center gap-3 rounded-full border border-outline-variant/50 bg-surface-container-highest p-2 pl-3 shadow-lg sm:w-auto">
               <div className="flex items-center">
                 {compareList.map((d, i) => (
                   <button
@@ -1038,7 +1078,10 @@ const SpecPage = () => {
             devices={compareList}
             diffOnly={diffOnly}
             setDiffOnly={setDiffOnly}
-            onRemove={toggleCompare}
+            onRemove={(device) => {
+              toggleCompare(device);
+              if (compareList.length <= 2) setCompareOpen(false);
+            }}
             onClear={() => {
               setCompareList([]);
               setCompareOpen(false);

@@ -77,11 +77,8 @@ async function rateLimited(redis: any, ip: string, key: string, limit = 60): Pro
   } catch { return false; }
 }
 
-function clientIp(req: VercelRequest): string {
-  const h = req.headers['x-forwarded-for'];
-  const s = Array.isArray(h) ? h[0] : (h as string) || '';
-  return s.split(',')[0].trim() || 'unknown';
-}
+// clientIp is imported from ./_lib/http.js below (x-real-ip / last XFF
+// entry; the first X-Forwarded-For entry is client-spoofable).
 
 function parseCookies(req: VercelRequest): Record<string, string> {
   const out: Record<string, string> = {};
@@ -123,26 +120,24 @@ async function requireAdminSession(req: VercelRequest, redis: any): Promise<{ ok
 /** Secure flag only on https (localhost dev is http — Secure would drop the cookie). */
 function sessionCookie(tokenId: string, mac: string, maxAge: number, req: VercelRequest): string {
   const proto = String(req.headers['x-forwarded-proto'] ?? '');
-  const host = String(req.headers.host ?? req.headers['x-forwarded-host'] ?? '');
-  const isLocal = /localhost|127\.0\.0\.1/i.test(host) || process.env.NODE_ENV === 'development';
+  const hostname = String(req.headers.host ?? req.headers['x-forwarded-host'] ?? '').split(':')[0].toLowerCase();
+  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost') || process.env.NODE_ENV === 'development';
   const secure = !isLocal && (proto.includes('https') || process.env.NODE_ENV === 'production' || proto === '');
-  return `skins_admin_session=${tokenId}.${mac}; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Lax; Path=/; Max-Age=${maxAge}`;
+  return `skins_admin_session=${tokenId}.${mac}; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Strict; Path=/; Max-Age=${maxAge}`;
 }
 
 function clearSessionCookie(req: VercelRequest): string {
   const proto = String(req.headers['x-forwarded-proto'] ?? '');
-  const host = String(req.headers.host ?? req.headers['x-forwarded-host'] ?? '');
-  const isLocal = /localhost|127\.0\.0\.1/i.test(host) || process.env.NODE_ENV === 'development';
+  const hostname = String(req.headers.host ?? req.headers['x-forwarded-host'] ?? '').split(':')[0].toLowerCase();
+  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost') || process.env.NODE_ENV === 'development';
   const secure = !isLocal && (proto.includes('https') || process.env.NODE_ENV === 'production' || proto === '');
-  return `skins_admin_session=; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Lax; Path=/; Max-Age=0`;
+  return `skins_admin_session=; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Strict; Path=/; Max-Age=0`;
 }
 
 function needCsrf(req: VercelRequest, csrf: string): boolean {
   const got = String(req.headers['x-csrf-token'] || '');
   if (!got || !csrf) return false;
-  try {
-    return crypto.timingSafeEqual(Buffer.from(got), Buffer.from(csrf));
-  } catch { return false; }
+  return timingSafeEqualStr(got, csrf);
 }
 
 function validateSkinAdmin(d: any): { errors: string[]; clean: any } {
@@ -183,9 +178,19 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse, action: stri
   const ip = clientIp(req);
   const SECRET = process.env.SKINS_ADMIN_PASSWORD || '';
 
+  // Ban check BEFORE login (mirrors news-admin). Previously this ran after
+  // the login branch, so a banned IP could keep guessing passwords and a
+  // correct guess succeeded despite the lockout — unlimited brute force.
+  if (process.env.NODE_ENV !== 'development') {
+    try {
+      const banned = await redis.get(`skinsban:${ip}`);
+      if (banned) return res.status(403).json({ error: 'IP locked for 15 minutes after failed attempts.' });
+    } catch { /* ignore */ }
+  }
+
   // Login (no session needed).
   if (action === 'login' && req.method === 'POST') {
-    if ((req.query.pw as string) !== undefined) return res.status(400).json({ error: 'Password in URL is rejected. Use JSON body.' });
+    if ((req.query.pw as string) !== undefined || (req.query.password as string) !== undefined) return res.status(400).json({ error: 'Password in URL is rejected. Use JSON body.' });
     if (!SECRET) return res.status(500).json({ error: 'Skins admin not configured. Set SKINS_ADMIN_PASSWORD on Vercel.' });
     const pw = String((typeof req.body === 'string' ? safeParse(req.body) : req.body)?.password ?? '');
     if (!pw) return res.status(400).json({ error: 'Password required.' });
@@ -208,14 +213,6 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse, action: stri
     await redis.set(`skins_admin_session:${tokenId}`, JSON.stringify({ csrf }), { ex: 6 * 3600 });
     res.setHeader('Set-Cookie', sessionCookie(tokenId, mac, 21600, req));
     return res.status(200).json({ ok: true, csrf });
-  }
-
-  // Ban check (mirrors news-admin).
-  if (process.env.NODE_ENV !== 'development') {
-    try {
-      const banned = await redis.get(`skinsban:${ip}`);
-      if (banned) return res.status(403).json({ error: 'IP locked for 15 minutes after failed attempts.' });
-    } catch { /* ignore */ }
   }
 
   // Session restore (own cookie, not the news one).
@@ -318,7 +315,8 @@ async function handleAdmin(req: VercelRequest, res: VercelResponse, action: stri
   return res.status(400).json({ error: `Unknown action ${action}` });
 }
 
-import { applyPublicCors, guardAdminOrigin } from './_lib/http.js';
+import { applyPublicCors, clientIp, guardAdminOrigin } from './_lib/http.js';
+import { timingSafeEqualStr } from './_lib/auth.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const adminAction = String(req.query.action || '');

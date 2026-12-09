@@ -56,13 +56,14 @@ export function PrivacyLedgerSection() {
           <div>
             <h2
               id="privacy-ledger-heading"
-              className="text-3xl font-extrabold leading-tight tracking-tight text-on-surface"
+              className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-on-surface"
             >
               Private by architecture
             </h2>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-on-surface-variant sm:text-base">
-              Network calls happen only when you tap a feature that needs the network. Everything
-              else stays encrypted on your phone.
+            <p className="mt-2 max-w-2xl text-pretty text-sm leading-relaxed text-on-surface-variant sm:text-base">
+              Features connect when you open them. Two scheduled exceptions run in the background:
+              Toolz News sync and signed update checks, both down below. Everything else stays
+              encrypted on your phone.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -92,9 +93,11 @@ export function PrivacyLedgerSection() {
               }}
             >
               <Symbol name="lock" size={20} className="text-primary-ink" filled />
-              <span>Runs 100% on-device</span>
+              <span>
+                Runs <span className="tabular-nums">100%</span> on-device
+              </span>
             </h3>
-            <ul className="mt-3 space-y-2.5">
+            <ul className="mt-4 space-y-2.5">
               {ON_DEVICE_FACTS.map((item) => (
                 <li
                   key={item.title}
@@ -103,7 +106,7 @@ export function PrivacyLedgerSection() {
                   <div className="text-sm font-bold leading-snug tracking-[-0.01em] text-on-surface">
                     {item.title}
                   </div>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-on-surface-variant">
+                  <p className="mt-1.5 text-pretty text-[13px] leading-relaxed text-on-surface-variant">
                     {item.detail}
                   </p>
                 </li>
@@ -121,7 +124,7 @@ export function PrivacyLedgerSection() {
               <Symbol name="wifi" size={20} className="text-primary-ink" />
               <span>Connects only on tap</span>
             </h3>
-            <ul className="mt-3 space-y-2.5">
+            <ul className="mt-4 space-y-2.5">
               {ON_TAP_FACTS.map((item) => (
                 <li
                   key={item.title}
@@ -130,7 +133,7 @@ export function PrivacyLedgerSection() {
                   <div className="text-sm font-bold leading-snug tracking-[-0.01em] text-on-surface">
                     {item.title}
                   </div>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-on-surface-variant">
+                  <p className="mt-1.5 text-pretty text-[13px] leading-relaxed text-on-surface-variant">
                     {item.detail}
                   </p>
                 </li>

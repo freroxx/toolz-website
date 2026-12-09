@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
@@ -61,7 +62,7 @@ export function NewsAuditLog({ audit }: { audit: unknown[] }) {
     [audit, filter],
   );
 
-  if (!audit.length) return <p className="text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">No admin activity yet. Logins, publishes and edits will appear here once they happen. If you expected entries, refresh the page and check again.</p>;
+  if (!audit.length) return <p className="rounded-2xl border border-dashed border-[hsl(var(--md-outline-variant)/0.7)] bg-[hsl(var(--md-surface-container-low))] px-4 py-4 text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">No admin activity yet. Logins, publishes and edits will appear here once they happen. If you expected entries, refresh the page and check again.</p>;
 
   return (
     <div className="grid gap-3">
@@ -82,10 +83,10 @@ export function NewsAuditLog({ audit }: { audit: unknown[] }) {
         </span>
       </div>
       {entries.length === 0 ? (
-        <p className="text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">Nothing matches this filter. Pick All above to see every entry.</p>
+        <p className="rounded-2xl border border-dashed border-[hsl(var(--md-outline-variant)/0.7)] bg-[hsl(var(--md-surface-container-low))] px-4 py-4 text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">Nothing matches this filter. Pick All above to see every entry.</p>
       ) : (
         <Card className="min-w-0 rounded-2xl border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-low))]">
-          <CardContent className="grid max-h-[28rem] gap-1 overflow-y-auto overscroll-contain p-2.5 sm:p-3">
+          <CardContent className="grid max-h-[28rem] gap-1 overflow-y-auto overscroll-contain p-2.5 [scrollbar-gutter:stable] sm:p-3">
             {entries.map((a, i) => {
               const key = `${a.ts ?? ''}-${i}`;
               const open = openId === key;
@@ -105,6 +106,10 @@ export function NewsAuditLog({ audit }: { audit: unknown[] }) {
                     <span className="text-xs text-[hsl(var(--md-on-surface-variant))]" title={fullDate(a.ts)}>
                       {relativeTime(a.ts)}
                     </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-[hsl(var(--md-on-surface-variant))] transition-transform ${open ? '' : '-rotate-90'}`}
+                      aria-hidden="true"
+                    />
                   </button>
                   {open && (
                     <div className="mx-3 mb-2 grid min-w-0 gap-1 break-all rounded-xl border border-[hsl(var(--md-outline-variant)/0.6)] bg-[hsl(var(--md-surface-container-lowest))] p-3 font-mono text-xs text-[hsl(var(--md-on-surface-variant))]">

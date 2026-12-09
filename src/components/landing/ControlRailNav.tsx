@@ -56,12 +56,17 @@ export function ControlRailNav() {
     event.preventDefault();
     const id = to.slice(2);
     setMobileOpen(false);
-    const scroll = () =>
-      document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const scroll = () => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      el.focus({ preventScroll: true });
+    };
     if (pathname === "/") {
       scroll();
     } else {
-      navigate("/");
+      navigate(`/#${id}`);
       window.setTimeout(scroll, 400);
     }
   };

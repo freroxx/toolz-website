@@ -15,8 +15,12 @@ import type { NewsItem } from '@/lib/news-schema';
 type CacheState = { items: NewsItem[]; v: number; transition: string | null; at: number };
 let sharedCache: CacheState | null = null;
 let sharedPromise: Promise<CacheState> | null = null;
+// Only the newest fetch may write the shared cache; a slow earlier request
+// (poll racing a manual refresh) must not resurrect stale items.
+let feedSeq = 0;
 
 async function fetchFeed(): Promise<CacheState> {
+  const seq = ++feedSeq;
   // no-store: a heuristically-cached empty feed once made /news look
   // permanently empty; this payload is tiny, freshness wins.
   const res = await fetch('/api/news?all=1', { cache: 'no-store' });
@@ -24,13 +28,19 @@ async function fetchFeed(): Promise<CacheState> {
   if (!res.ok || !data || !Array.isArray(data.news) || data.degraded) throw new Error('unavailable');
   const v = typeof data.v === 'number' ? data.v : -1;
   const transition = typeof data.nextTransitionAt === 'string' ? data.nextTransitionAt : null;
-  sharedCache = { items: data.news, v, transition, at: Date.now() };
-  return sharedCache;
+  const state: CacheState = { items: data.news, v, transition, at: Date.now() };
+  if (seq === feedSeq) sharedCache = state;
+  return sharedCache ?? state;
 }
 
 function cachedFeed(): Promise<CacheState> {
   if (sharedCache) return Promise.resolve(sharedCache);
-  if (!sharedPromise) sharedPromise = fetchFeed().finally(() => { sharedPromise = null; });
+  if (!sharedPromise) {
+    const pending = fetchFeed().finally(() => {
+      if (sharedPromise === pending) sharedPromise = null;
+    });
+    sharedPromise = pending;
+  }
   return sharedPromise;
 }
 
@@ -93,7 +103,14 @@ export function usePublicNews(pollMs = 60_000) {
       setUpdatedAt(fresh.at);
       setUnavailable(false);
     } catch {
-      setUnavailable(true);
+      // A failed retry must not replace a working cached list with the
+      // error card; only a cache-less failure is "unavailable".
+      if (sharedCache) {
+        setItems(sharedCache.items);
+        setUpdatedAt(sharedCache.at);
+      } else {
+        setUnavailable(true);
+      }
     } finally {
       setRefreshing(false);
     }

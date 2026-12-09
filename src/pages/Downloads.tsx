@@ -1,7 +1,7 @@
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { useGithubDownloads, useGithubReleases } from "@/hooks/use-github-downloads";
-import { abiFromAssetName, androidVersionLabel, detectAbi, formatApkSize } from "@/lib/release";
+import { ABI_HINT, abiFromAssetName, androidVersionLabel, detectAbi, formatApkSize } from "@/lib/release";
 import { appManifest } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
 import DownloadCounter from "@/components/landing/DownloadCounter";
@@ -14,7 +14,7 @@ const PRESS =
 
 const Downloads = () => {
   const { data: releases, isLoading, isError, refetch } = useGithubReleases();
-  const { totalDownloads, isLoading: isDownloadsLoading } = useGithubDownloads();
+  const { totalDownloads, isLoading: isDownloadsLoading, isError: isDownloadsError } = useGithubDownloads();
   const detectedAbi = detectAbi();
   const safeReleases = Array.isArray(releases)
     ? releases.filter((r) => !r.draft)
@@ -42,12 +42,14 @@ const Downloads = () => {
                 <p className="text-3xl font-extrabold leading-none tracking-tight tabular-nums sm:text-4xl">
                   {isDownloadsLoading ? (
                     <span className="text-xl font-bold opacity-70 sm:text-2xl">Counting</span>
+                  ) : isDownloadsError ? (
+                    <span className="text-xl font-bold opacity-70 sm:text-2xl">Unavailable</span>
                   ) : (
                     <DownloadCounter value={totalDownloads || 0} duration={2} />
                   )}
                 </p>
                 <p className="mt-1.5 text-sm font-medium opacity-80">
-                  Total downloads, live from GitHub
+                  {isDownloadsError ? "Live total could not be loaded" : "Total downloads, live from GitHub"}
                 </p>
               </div>
             </div>
@@ -129,6 +131,15 @@ const Downloads = () => {
             safeReleases.map((rel, idx) => {
               const apks = (rel.assets ?? []).filter((a) => abiFromAssetName(a.name));
               const totalHits = apks.reduce((sum, a) => sum + (Number(a.download_count) || 0), 0);
+              const published = rel.published_at ? new Date(rel.published_at) : null;
+              const publishedLabel =
+                published && !Number.isNaN(published.getTime())
+                  ? published.toLocaleDateString("en-US", {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    })
+                  : "";
               return (
                 <article
                   key={rel.tag_name}
@@ -136,7 +147,7 @@ const Downloads = () => {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-                      <h2 className="font-display text-2xl font-bold leading-tight text-on-surface">
+                      <h2 className="min-w-0 font-display text-2xl font-bold leading-tight text-on-surface [overflow-wrap:anywhere]">
                         {rel.tag_name}
                       </h2>
                       {idx === 0 && (
@@ -151,32 +162,34 @@ const Downloads = () => {
                       )}
                     </div>
                     <div className="text-[13px] tabular-nums text-on-surface-variant">
-                      {rel.published_at
-                        ? new Date(rel.published_at).toLocaleDateString("en-US", {
-                            year: "numeric",
-                            month: "short",
-                            day: "numeric",
-                          })
-                        : ""}
-                      {totalHits > 0 ? ` · ${totalHits.toLocaleString()} downloads` : ""}
+                      {publishedLabel}
+                      {publishedLabel && totalHits > 0 ? " · " : ""}
+                      {totalHits > 0 ? `${totalHits.toLocaleString()} downloads` : ""}
                     </div>
                   </div>
 
-                  {apks.length > 0 && (
+                  {apks.length > 0 ? (
                     <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
                       {apks.map((asset) => {
                         const abi = abiFromAssetName(asset.name);
                         const recommended = abi === detectedAbi;
                         const size = formatApkSize(asset.size);
+                        const meta = [
+                          size,
+                          abi ? ABI_HINT[abi] : "",
+                          asset.download_count > 0
+                            ? `${asset.download_count.toLocaleString()} downloads`
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
                         return (
                           <a
                             key={asset.name}
                             href={asset.browser_download_url}
-                            aria-label={
-                              recommended
-                                ? `Download ${abi ?? asset.name}, recommended for this device, ${size}`
-                                : `Download ${abi ?? asset.name}, ${size}`
-                            }
+                            aria-label={`Download ${abi ?? asset.name}${
+                              recommended ? ", recommended for this device" : ""
+                            }${meta ? `, ${meta}` : ""}`}
                             className={`flex min-h-[56px] items-center justify-between gap-3 rounded-[16px] px-4 py-3 no-underline ${PRESS} ${FOCUS} ${
                               recommended
                                 ? "border border-primary/50 bg-primary-container/35 hover:bg-primary-container/50"
@@ -194,17 +207,27 @@ const Downloads = () => {
                                 )}
                               </div>
                               <div className="mt-0.5 text-xs tabular-nums text-on-surface-variant">
-                                {size}
-                                {asset.download_count > 0
-                                  ? ` · ${asset.download_count.toLocaleString()} downloads`
-                                  : ""}
+                                {meta}
                               </div>
                             </div>
-                            <Symbol name="download" size={20} className="shrink-0 text-on-surface" />
+                            <span
+                              aria-hidden="true"
+                              className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${
+                                recommended
+                                  ? "bg-primary text-on-primary"
+                                  : "bg-surface-container-highest text-on-surface-variant"
+                              }`}
+                            >
+                              <Symbol name="download" size={18} />
+                            </span>
                           </a>
                         );
                       })}
                     </div>
+                  ) : (
+                    <p className="mt-5 text-sm text-on-surface-variant">
+                      No APK downloads in this release.
+                    </p>
                   )}
 
                   {rel.body && (

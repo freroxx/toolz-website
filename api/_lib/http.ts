@@ -1,9 +1,16 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 export function clientIp(req: VercelRequest): string {
+  // Prefer the edge-set x-real-ip; otherwise use the LAST X-Forwarded-For
+  // entry (appended by the trusted edge). The first entry is client-supplied
+  // and spoofable, which would defeat IP ban/rate-limit keying.
+  const real = req.headers['x-real-ip'];
+  const realStr = (Array.isArray(real) ? real[0] : real || '').trim();
+  if (realStr) return realStr;
   const h = req.headers['x-forwarded-for'];
   const s = Array.isArray(h) ? h[0] : (h as string) || '';
-  return s.split(',')[0].trim() || 'unknown';
+  const parts = s.split(',').map((p) => p.trim()).filter(Boolean);
+  return parts.length > 0 ? parts[parts.length - 1] : 'unknown';
 }
 
 export function sendJson(
@@ -50,9 +57,11 @@ const ALLOWED_ORIGINS = new Set([
 /** Public read-only routes: explicit origin allowlist when Origin is present. */
 export function applyPublicCors(req: VercelRequest, res: VercelResponse): void {
   const origin = typeof req.headers.origin === 'string' ? req.headers.origin : '';
+  // Always Vary on Origin so a cached no-ACAO response cannot be served to an
+  // allowed origin (and vice versa).
+  res.setHeader('Vary', 'Origin');
   if (origin && ALLOWED_ORIGINS.has(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');

@@ -22,25 +22,28 @@ import { newsPriorityChipStyle } from '@/lib/newsStyle';
  */
 function CopyLinkMenuItem({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1600);
+    if (!copied && !failed) return;
+    const t = setTimeout(() => { setCopied(false); setFailed(false); }, 1600);
     return () => clearTimeout(t);
-  }, [copied]);
+  }, [copied, failed]);
   return (
     <DropdownMenuItem
-      className="gap-2"
+      className="min-h-11 gap-2 sm:min-h-9"
       onSelect={async (event) => {
         try {
           await navigator.clipboard.writeText(`${window.location.origin}/news#news-${id}`);
           setCopied(true);
         } catch {
-          // Clipboard unavailable (permissions): no banner worth raising here.
+          // Clipboard unavailable (permissions): say so in place instead of
+          // failing silently behind a menu that looks like nothing happened.
+          setFailed(true);
         }
         event.preventDefault();
       }}
     >
-      {copied ? 'Link copied ✓' : 'Copy public link'}
+      {copied ? 'Link copied ✓' : failed ? 'Copy failed, try again' : 'Copy public link'}
     </DropdownMenuItem>
   );
 }
@@ -65,9 +68,9 @@ function LoadingRows() {
               <Skeleton className="h-4 w-1/2 max-w-sm" />
             </div>
             <div className="flex gap-2">
-              <Skeleton className="h-8 w-16 rounded-full" />
-              <Skeleton className="h-8 w-20 rounded-full" />
-              <Skeleton className="h-8 w-8 rounded-full" />
+              <Skeleton className="h-11 w-16 rounded-xl sm:h-9" />
+              <Skeleton className="h-11 w-20 rounded-xl sm:h-9" />
+              <Skeleton className="h-11 w-11 rounded-full sm:h-9 sm:w-9" />
             </div>
           </CardContent>
         </Card>
@@ -161,7 +164,7 @@ export function NewsListTable({
                     </Badge>
                   )}
                 </div>
-                <div className="mt-1.5 truncate text-[15px] font-bold leading-snug" title={n.title}>{n.title}</div>
+                <div className="mt-1.5 line-clamp-2 break-words text-[15px] font-bold leading-snug" title={n.title}>{n.title}</div>
                 <div className="mt-0.5 break-words text-xs tabular-nums leading-snug text-[hsl(var(--md-on-surface-variant))]" title={`Updated ${n.updatedAt ? new Date(n.updatedAt).toLocaleString() : 'unknown'} local · publish ${n.publishAt ? new Date(n.publishAt).toLocaleString() : 'now'} · expiry ${n.expiresAt ? new Date(n.expiresAt).toLocaleString() : 'never'}`}>
                   {describeTargeting(n)} · {n.frequency}{n.frequency === 'interval' ? `/${n.intervalHours}h` : ''} · updated {n.updatedAt?.slice(0, 16).replace('T', ' ') || 'unknown'}
                 </div>
@@ -186,13 +189,13 @@ export function NewsListTable({
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="rounded-xl">
                     <CopyLinkMenuItem id={n.id} />
-                    <DropdownMenuItem className="gap-2" onClick={() => onClone(n)}>Clone</DropdownMenuItem>
+                    <DropdownMenuItem className="min-h-11 gap-2 sm:min-h-9" onClick={() => onClone(n)}>Clone</DropdownMenuItem>
                     {n.status !== 'archived' ? (
-                      <DropdownMenuItem className="gap-2" onClick={() => onAction('archive', n.id)}>Archive</DropdownMenuItem>
+                      <DropdownMenuItem className="min-h-11 gap-2 sm:min-h-9" onClick={() => onAction('archive', n.id)}>Archive</DropdownMenuItem>
                     ) : null}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
-                      className="gap-2 text-[hsl(var(--md-error))] focus:bg-[hsl(var(--md-error-container))] focus:text-[hsl(var(--md-on-error-container))]"
+                      className="min-h-11 gap-2 text-[hsl(var(--md-error))] focus:bg-[hsl(var(--md-error-container))] focus:text-[hsl(var(--md-on-error-container))] sm:min-h-9"
                       onClick={async () => {
                         if (confirm(`Delete "${n.title}"?`)) await onAction('delete', n.id);
                       }}

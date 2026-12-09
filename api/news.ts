@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Redis } from '@upstash/redis';
+import { clientIp } from './_lib/http.js';
 
 /**
  * Toolz News — public feed `GET /api/news`.
@@ -144,9 +145,8 @@ async function rateLimited(redis: unknown, ip: string, limit = 120): Promise<boo
 }
 
 function clientIpFromHeaders(req: VercelRequest): string {
-  const h = req.headers['x-forwarded-for'];
-  const s = Array.isArray(h) ? h[0] : (h as string) || '';
-  return s.split(',')[0].trim() || 'unknown';
+  // x-real-ip / last XFF entry (edge-appended); first XFF entry is spoofable.
+  return clientIp(req);
 }
 
 /** Generation counter (migrated from /api/news-version). */

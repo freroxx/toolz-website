@@ -50,11 +50,8 @@ function newId(): string {
   return crypto.randomBytes(9).toString('base64url').replace(/[^A-Za-z0-9]/g, 'x').slice(0, 12) || crypto.randomBytes(6).toString('hex');
 }
 
-function clientIp(req: VercelRequest): string {
-  const h = req.headers['x-forwarded-for'];
-  const s = Array.isArray(h) ? h[0] : (h as string) || '';
-  return s.split(',')[0].trim() || 'unknown';
-}
+// clientIp is imported from ./_lib/http.js below (x-real-ip / last XFF
+// entry; the first X-Forwarded-For entry is client-spoofable).
 
 function ipHash(ip: string): string {
   return crypto.createHash('sha256').update(`news-audit:${ip}`).digest('hex').slice(0, 16);
@@ -277,19 +274,19 @@ async function scanMatch(redis: Redis, pattern: string, cap = 500): Promise<stri
 /** Secure flag only on https (localhost dev is http — Secure would drop the cookie). */
 function sessionCookie(tokenId: string, mac: string, maxAge: number, req: VercelRequest): string {
   const proto = String(req.headers['x-forwarded-proto'] ?? '');
-  const host = String(req.headers.host ?? req.headers['x-forwarded-host'] ?? '');
-  const isLocal = /localhost|127\.0\.0\.1/i.test(host) || process.env.NODE_ENV === 'development';
+  const hostname = String(req.headers.host ?? req.headers['x-forwarded-host'] ?? '').split(':')[0].toLowerCase();
+  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost') || process.env.NODE_ENV === 'development';
   const secure = !isLocal && (proto.includes('https') || process.env.NODE_ENV === 'production' || proto === '');
   // Empty proto (direct node/vitest) defaults to Secure in prod, plain locally.
-  return `news_admin_session=${tokenId}.${mac}; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Lax; Path=/; Max-Age=${maxAge}`;
+  return `news_admin_session=${tokenId}.${mac}; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Strict; Path=/; Max-Age=${maxAge}`;
 }
 
 function clearSessionCookie(req: VercelRequest): string {
   const proto = String(req.headers['x-forwarded-proto'] ?? '');
-  const host = String(req.headers.host ?? req.headers['x-forwarded-host'] ?? '');
-  const isLocal = /localhost|127\.0\.0\.1/i.test(host) || process.env.NODE_ENV === 'development';
+  const hostname = String(req.headers.host ?? req.headers['x-forwarded-host'] ?? '').split(':')[0].toLowerCase();
+  const isLocal = hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost') || process.env.NODE_ENV === 'development';
   const secure = !isLocal && (proto.includes('https') || process.env.NODE_ENV === 'production' || proto === '');
-  return `news_admin_session=; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Lax; Path=/; Max-Age=0`;
+  return `news_admin_session=; HttpOnly; ${secure ? 'Secure; ' : ''}SameSite=Strict; Path=/; Max-Age=0`;
 }
 
 export interface FeedHealthItem {
@@ -449,7 +446,7 @@ async function requireSession(req: VercelRequest, redis: Redis, secret: string):
   if (!sess || typeof sess !== 'object' || !sess.csrf) return { ok: false };
   // Header preferred; JSON body fallback. Query-string CSRF is rejected (URL leak risk).
   const headerCsrf = (req.headers['x-csrf-token'] as string) || (req.body?.csrf as string);
-  if (req.method !== 'GET' && headerCsrf !== sess.csrf) return { ok: false };
+  if (req.method !== 'GET' && !(typeof headerCsrf === 'string' && timingSafeEqualStr(headerCsrf, sess.csrf))) return { ok: false };
   // Sliding expiration: active admins stay logged in (best effort, 6h window).
   try { await redis.expire(`news_admin_session:${tokenId}`, 6 * 3600); } catch { /* ignore */ }
   return { ok: true, csrf: sess.csrf };
@@ -588,7 +585,8 @@ async function handleImageUpload(req: VercelRequest, res: VercelResponse) {
   }
 }
 
-import { guardAdminOrigin } from './_lib/http.js';
+import { clientIp, guardAdminOrigin } from './_lib/http.js';
+import { timingSafeEqualStr } from './_lib/auth.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (guardAdminOrigin(req, res)) return;
@@ -620,7 +618,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // Login (no session needed)
   if (action === 'login' && req.method === 'POST') {
-    if ((req.query.pw as string) !== undefined) return res.status(400).json({ error: 'Password in URL is rejected. Use JSON body.' });
+    if ((req.query.pw as string) !== undefined || (req.query.password as string) !== undefined) return res.status(400).json({ error: 'Password in URL is rejected. Use JSON body.' });
     const pw = String(req.body?.password ?? req.body?.pw ?? '');
     if (!pw) return res.status(400).json({ error: 'Password required.' });
     const ok = crypto.timingSafeEqual(sha256(pw.trim()), sha256(SECRET.trim()));
@@ -647,7 +645,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const sess = await requireSession(req, redis, SECRET);
   if (!sess.ok) return res.status(401).json({ error: 'Unauthorized. Login at /admin/news.' });
 
-  if (action === 'logout') {
+  // POST-only logout: a GET logout would be a logout-CSRF via top-level
+  // navigation. Cookie is SameSite=Strict as defense in depth; the admin
+  // UI logs out with POST + CSRF header.
+  if (action === 'logout' && req.method === 'POST') {
     const cookies = parseCookies(req);
     const tokenId = (cookies['news_admin_session'] || '').split('.')[0];
     if (tokenId) { try { await redis.del(`news_admin_session:${tokenId}`); } catch { /* ignore */ } }

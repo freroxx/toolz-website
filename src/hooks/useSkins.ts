@@ -15,6 +15,9 @@ interface FeedState {
 
 let cache: FeedState | null = null;
 let inFlight: Promise<FeedState> | null = null;
+// Bumped on refresh so a slow earlier fetch cannot write stale data into
+// the cache after a newer one, or clear the newer in-flight pointer.
+let generation = 0;
 
 async function fetchSkins(): Promise<FeedState> {
   const res = await fetch("/api/skins", { cache: "no-store" });
@@ -31,14 +34,16 @@ async function fetchSkins(): Promise<FeedState> {
 function load(): Promise<FeedState> {
   if (cache) return Promise.resolve(cache);
   if (!inFlight) {
-    inFlight = fetchSkins()
+    const gen = generation;
+    const pending = fetchSkins()
       .then((state) => {
-        cache = state;
+        if (gen === generation) cache = state;
         return state;
       })
       .finally(() => {
-        inFlight = null;
+        if (inFlight === pending) inFlight = null;
       });
+    inFlight = pending;
   }
   return inFlight;
 }
@@ -68,6 +73,7 @@ export function useSkins() {
   }, [reloadTick]);
 
   const refresh = () => {
+    generation += 1;
     cache = null;
     inFlight = null;
     setState((prev) => ({ ...prev, loading: true, degraded: false }));

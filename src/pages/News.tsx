@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { usePublicNews } from "@/hooks/usePublicNews";
+import { isSafeWebHref, newsPriorityChipStyle } from "@/lib/newsStyle";
 import { Symbol } from "@/components/ui/Symbol";
 import { NewsBody } from "@/components/news/NewsBody";
 
@@ -87,7 +88,7 @@ const News = () => {
 
         {/* Filter rail */}
         <div
-          role="tablist"
+          role="group"
           aria-label="Filter news by type"
           className="fade-edge-x -mx-4 mt-6 flex gap-1.5 overflow-x-auto px-4 pb-2 pt-0.5 [scrollbar-width:none] sm:-mx-6 sm:px-6 [&::-webkit-scrollbar]:hidden"
         >
@@ -98,8 +99,7 @@ const News = () => {
               <button
                 key={p}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                aria-pressed={active}
                 onClick={() => setFilter(p)}
                 className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium capitalize ${FOCUS} ${PRESS} ${
                   active
@@ -109,7 +109,7 @@ const News = () => {
               >
                 {p}
                 {count > 0 && (
-                  <span className="text-xs tabular-nums opacity-60">{count}</span>
+                  <span className="text-xs tabular-nums">{count}</span>
                 )}
               </button>
             );
@@ -192,22 +192,19 @@ const News = () => {
               {items.map((item) => (
                 <article
                   key={item.id}
-                  id={item.id}
+                  id={`news-${item.id}`}
                   className="scroll-mt-[84px] p-5 sm:p-8"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
-                      className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-semibold capitalize ${
-                        item.priority === "critical"
-                          ? "bg-error-container text-on-error-container"
-                          : "bg-surface-container-high text-on-surface-variant"
-                      }`}
+                      style={newsPriorityChipStyle(item.priority)}
+                      className="inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-semibold capitalize"
                     >
                       {item.priority}
                     </span>
                     <time
                       dateTime={item.createdAt}
-                      className="text-xs tabular-nums text-on-surface-variant"
+                      className="shrink-0 text-xs tabular-nums text-on-surface-variant"
                     >
                       {new Date(item.createdAt).toLocaleDateString("en-US", {
                         year: "numeric",
@@ -231,7 +228,9 @@ const News = () => {
                     <NewsBody body={item.body} />
                   </div>
 
-                  {item.actionUrl && !item.actionUrl.startsWith("toolz://") && (
+                  {item.actionUrl &&
+                    !item.actionUrl.startsWith("toolz://") &&
+                    isSafeWebHref(item.actionUrl.trim()) && (
                     <a
                       href={item.actionUrl}
                       target="_blank"

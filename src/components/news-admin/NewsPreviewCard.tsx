@@ -1,6 +1,6 @@
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { NewsBody } from '@/components/news/NewsBody';
 import type { NewsItem } from '@/lib/news-schema';
 import { newsPriorityChipStyle } from '@/lib/newsStyle';
@@ -16,7 +16,7 @@ export function NewsPreviewCard({ item }: { item: Partial<NewsItem> }) {
             <Badge variant="outline" className="rounded-full border-transparent" style={newsPriorityChipStyle(item.priority ?? 'info')}>{item.priority ?? 'info'}</Badge>
             {item.pinned ? <Badge variant="outline" className="rounded-full">Pinned</Badge> : null}
             <span className="ml-auto text-xs text-muted-foreground">{item.frequency ?? 'once'}</span>
-            {item.dismissible !== false ? <span title="Dismiss" className="text-xs text-muted-foreground">✕</span> : null}
+            {item.dismissible !== false ? <span aria-hidden="true" className="text-xs text-muted-foreground">✕</span> : null}
           </div>
           {item.imageUrl ? (
             <img src={item.imageUrl} alt="" className="aspect-video w-full rounded-[20px] object-cover" loading="lazy" />
@@ -26,15 +26,19 @@ export function NewsPreviewCard({ item }: { item: Partial<NewsItem> }) {
             <NewsBody body={item.body || 'Body preview…'} compact />
           </div>
           {/* One filled primary button, like the app: the CTA when an Action URL
-              is set, otherwise Got it. A custom label without a URL never shows. */}
-          <div className="pt-1">
+              is set, otherwise Got it. A custom label without a URL never shows.
+              Mock controls only: styled spans, never real buttons, so nothing
+              dead-looking is focusable or clickable in the editor. */}
+          <div className="pt-1" aria-hidden="true">
             {item.actionUrl ? (
-              <Button tabIndex={-1} className="w-full rounded-full font-bold">{item.actionLabel || 'Open'}</Button>
+              <span className={`${buttonVariants()} pointer-events-none w-full rounded-full font-bold`}>{item.actionLabel || 'Open'}</span>
             ) : (
-              <Button tabIndex={-1} variant="secondary" className="w-full rounded-full font-bold">Got it</Button>
+              <span className={`${buttonVariants({ variant: 'secondary' })} pointer-events-none w-full rounded-full font-bold`}>Got it</span>
             )}
           </div>
-          <Button tabIndex={-1} variant="link" className="h-auto justify-start p-0 text-xs">View all news</Button>
+          <div aria-hidden="true">
+            <span className={`${buttonVariants({ variant: 'link' })} pointer-events-none h-auto justify-start p-0 text-xs`}>View all news</span>
+          </div>
         </div>
       </Card>
     </div>
