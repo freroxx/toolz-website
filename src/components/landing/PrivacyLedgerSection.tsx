@@ -36,7 +36,7 @@ const ON_DEVICE_FACTS: LedgerFact[] = [
     icon: "key",
     title: "Whisper keys, wrapped on-device",
     detail:
-      "P-256 identity keys live in AndroidKeyStore, and X25519 ratchet keys are wrapped by a Keystore AES-256-GCM key. This is a custom E2EE design that has not been independently audited, and only v3 ratchet messages provide forward secrecy.",
+      "P-256 identity keys live in AndroidKeyStore, and X25519 ratchet keys are wrapped by a Keystore AES-256-GCM key. This is a custom E2EE protocol that received an internal code audit in December 2026 — not an independent audit or certification. Only v3 ratchet messages are designed for forward secrecy, within documented limits.",
   },
   {
     icon: "accessibility",
@@ -75,7 +75,7 @@ const ON_TAP_FACTS: LedgerFact[] = [
     icon: "security",
     title: "Password breach check",
     detail:
-      "When you save a password or tap the check, Toolz sends the first 5 hex characters of the password SHA-1 hash to Have I Been Pwned (k-anonymity). The password itself never leaves the device.",
+      "When you save a new or changed password, tap a card's check, run a manual vault scan, or import CSV, Toolz sends only the first 5 hex characters of the password SHA-1 hash to Have I Been Pwned (k-anonymity) and matches the rest on-device. The password itself never leaves the device.",
   },
   {
     icon: "palette",

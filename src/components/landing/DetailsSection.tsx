@@ -40,7 +40,7 @@ const DETAILS = [
     icon: "fingerprint",
     title: "Vault with system Autofill",
     detail:
-      "The password vault is SQLCipher-encrypted and biometric-gated. Every autofill requires your fingerprint, no exceptions.",
+      "The password vault is SQLCipher-encrypted and gated by strong biometrics or your device credential. Every autofill dataset requires that authentication first — no secret is filled before the prompt succeeds.",
   },
 ] as const;
 

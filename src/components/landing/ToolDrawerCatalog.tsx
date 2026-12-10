@@ -58,7 +58,7 @@ export function ToolDrawerCatalog() {
           </p>
           <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">
             <span className="tabular-nums">{categories.length}</span> categories,{" "}
-            <span className="tabular-nums">{OFFLINE_COUNT}</span> fully offline,{" "}
+            <span className="tabular-nums">{OFFLINE_COUNT}</span> no network required to run,{" "}
             <span className="tabular-nums">{NETWORK_COUNT}</span> connect on tap
             {BETA_COUNT > 0 && (
               <>

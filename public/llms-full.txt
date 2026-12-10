@@ -278,7 +278,7 @@ Toolz includes **52 tools**, grouped below into 9 sections. In the app, 51 of th
 
 | Tool | Description |
 |---|---|
-| **Password Vault** | SQLCipher-encrypted credential storage with biometric unlock and Autofill |
+| **Password Vault** | SQLCipher-encrypted credential storage with biometric-or-device-credential unlock, reuse detection, and Autofill |
 | **Password Generator** | High-entropy random key generator with customizable complexity rules |
 | **Clipboard History** | Local archive for managing and retrieving past clipboard segments |
 | **Notification Vault** | Searchable local log of system notifications for privacy auditing |
@@ -306,7 +306,7 @@ Toolz includes **52 tools**, grouped below into 9 sections. In the app, 51 of th
 
 | Tool | Description |
 |---|---|
-| **Whisper** | End-to-end encrypted, friends-only messenger with email-free sign-in and offline delivery (beta) |
+| **Whisper** | Custom-protocol end-to-end encrypted, friends-only messenger with email-free sign-in and offline delivery (beta; v3 messages forward-secret) |
 
 </details>
 
@@ -323,7 +323,7 @@ Whisper is Toolz's built-in messenger: a friend-gated, end-to-end encrypted chat
 - **Offline-first:** messages sealed and queued (Room outbox, FIFO ≤100) while offline, auto-flushed by WorkManager when back online.
 - **Rich features:** read receipts, typing indicators, replies, reactions, image sharing, delete for everyone, hide chats, mute & block.
 
-> **Beta notice:** Uses custom E2EE, not independently audited. Only v3 ratchet messages have forward secrecy. See [`WHISPER.md`](WHISPER.md) and [`PRIVACY.md`](PRIVACY.md) for the full architecture.
+> **Beta notice:** Whisper uses a custom end-to-end encryption construction. It received an internal code audit in December 2026 (crypto/session, groups, Daily Ups, local persistence, Supabase SQL/edge); that audit is not a third-party security certification, and Whisper must not be described as independently audited or guaranteed secure. Only v3 ratchet messages are designed for forward secrecy, subject to the documented limits (consumed-key retention, on-device plaintext caches, v2 fallback). See [`WHISPER.md`](WHISPER.md) §3.4/§14 and [`PRIVACY.md`](PRIVACY.md) for residuals.
 
 ---
 
@@ -414,14 +414,14 @@ All permissions are requested with in-app explanations and degrade gracefully if
 | **Notification Vault** | `BIND_NOTIFICATION_LISTENER_SERVICE` | Local notification log, stored on-device |
 | **Cleaner** | `BIND_ACCESSIBILITY_SERVICE`, `QUERY_ALL_PACKAGES`, `KILL_BACKGROUND_PROCESSES`, `rikka.shizuku.permission.API_V23` (Shizuku) | Clear cache automation, read-only obb listing |
 | **Purge Shot** | `BIND_ACCESSIBILITY_SERVICE`, screenshot observer | Auto-expiring screenshot queue |
-| **Password Vault** | `USE_BIOMETRIC`, `BIND_AUTOFILL_SERVICE` | Biometric unlock, credential filling (SQLCipher) |
+| **Password Vault** | `USE_BIOMETRIC`, `BIND_AUTOFILL_SERVICE` | Biometric-or-device-credential unlock, credential filling (SQLCipher) |
 | **Updates / Sharing** | `REQUEST_INSTALL_PACKAGES`, `REQUEST_DELETE_PACKAGES`, `QUERY_ALL_PACKAGES` | In-app updates, share/intent handlers |
 | **Whisper Push** | UnifiedPush service | Wake pings only (senderId/messageId, no content) |
 | **System Extras** | `WRITE_SETTINGS`, `BLUETOOTH`/`BLUETOOTH_CONNECT` | Caffeinate screen timeout, accessories |
 
 </details>
 
-> **Privacy principles:** Background Remover (after its one-time model download), OCR, QR, FFmpeg, calculator, PDF, vault, clipboard, and notifications run fully on-device. Connected features (AI providers, web search, media downloads, Web-to-App remote control, updates, Whisper, and Background Remover model downloads) require network access. No analytics SDKs. No ads. See [`PRIVACY.md`](PRIVACY.md) for endpoint-by-endpoint details.
+> **Privacy principles:** Background Remover (after its one-time model download), OCR, QR, FFmpeg, calculator, PDF, the vault (except the breach check's hash-prefix lookup on save/scan), clipboard, and notifications run fully on-device. Connected features (AI providers, web search, media downloads, Web-to-App remote control, updates, Whisper, and Background Remover model downloads) require network access. No analytics SDKs. No ads. See [`PRIVACY.md`](PRIVACY.md) for endpoint-by-endpoint details.
 
 ---
 
@@ -430,7 +430,7 @@ All permissions are requested with in-app explanations and degrade gracefully if
 1. **Pin favorites:** Long-press any tool on the dashboard to keep it front and center.
 2. **Use Smart Search:** Type what you want to do in plain language. Search routes you to the matching tool or the browser.
 3. **Add a Living Widget:** Place animated GIF/video frames, photos, or photo slideshows on your homescreen. (The Music, Pomodoro, Stopwatch, and Quick Actions Glance widgets are declared in the manifest but currently disabled.)
-4. **Set up your vault:** Configure biometric unlock for Password Vault Autofill.
+4. **Set up your vault:** Configure biometric-or-device-credential unlock for Password Vault Autofill.
 5. **Set a Focus Flow app limit:** Track app usage and set a per-app limit in Focus Flow.
 6. **Back up your data:** Export notes, passwords, and settings to a backup file.
 
@@ -555,9 +555,13 @@ Processing in this section happens on this device. If a feature needs a network 
   settings in DataStore `settings`, AI keys in `EncryptedSharedPreferences`
   (`ai_settings`; on devices where the encrypted-preferences stack is unavailable
   the app falls back to private plaintext storage `ai_settings_plain` and flags
-  this in the UI). `allowBackup=false`. Note: if you export a backup archive
-  in-app, it can contain plaintext passwords and the SQLCipher passphrase (the
-  app warns you before export) — treat that file as a secret.
+  this in the UI). `allowBackup=false`. Note: an unprotected backup archive
+  is a plain zip, and when database items are included it contains readable
+  exports plus the plaintext SQLCipher passphrase
+  (`security/sqlcipher_passphrase.txt`) — treat that file as a secret (the
+  app warns you before export). PIN/password protection wraps the whole
+  archive; a 6-digit PIN is only 1,000,000 offline guesses, so use a real
+  password for sensitive backups.
 - **Whisper keys:** The P-256 ECDH identity key pair (ECDH is a method for two
   devices to agree on a shared secret) and the P-256 signing key are held in
   Android Keystore. The X25519 identity seed, the SPK and OPK private keys (the
@@ -627,12 +631,15 @@ Processing in this section happens on this device. If a feature needs a network 
   "Live model catalog updates" is enabled (on by default). No AI keys are bundled
   with the app.
 
-### Password breach check (optional)
-- When you save a password in Password Vault or tap the breach check, the app
-  sends the first 5 hex characters of the SHA-1 hash of that password to
-  `https://api.pwnedpasswords.com/range/…` (Have I Been Pwned k-anonymity range
-  API, `util/password/PwnedCheck.kt`) and matches the remainder locally. The
-  password itself never leaves the device; only the 5-character hash prefix does.
+### Password breach check
+- The app runs the breach check when you save a new or changed password, tap
+  a card's check, or run a manual vault Scan (paced, never automatic on
+  launch). It sends only the first 5 hex characters of the SHA-1 hash of
+  that password to `https://api.pwnedpasswords.com/range/…` (Have I Been
+  Pwned k-anonymity range API, `util/password/PwnedCheck.kt`) and matches
+  the remainder locally. The password itself never leaves the device; only
+  the 5-character hash prefix does. Saving still succeeds if the check
+  cannot reach the network.
 
 ### Music / lyrics / catalog
 - Lyrics: `https://lrclib.net/api/`, with Lyrist (`lyrist.vericatch.com`) and
@@ -735,15 +742,31 @@ Processing in this section happens on this device. If a feature needs a network 
 - Images: plaintext is AES-256-GCM sealed on-device, PNG-wrapped
   (`WhisperImageCipherTransport`, magic `WZ1` + CRC32), uploaded via
   `whisper-image-upload` (ImgBB host `i.ibb.co`/`ibb.co`) or Supabase Storage for
-  avatars. Downloads allowlisted to those two hosts only (SSRF guard).
+  avatars. Downloads are allowlisted to those hosts (SSRF guard; the single
+  permitted redirect is re-validated, with the project's own Storage host
+  accepted on redirect).
 - Encryption: long-term identity is P-256 ECDH (AndroidKeyStore) + P-256 signing
   for prekeys; sessions use X3DH (X25519) → Double Ratchet (X25519 + HKDF (a key
   derivation function) + AES-256-GCM, `WhisperX3DH-v1` / `WhisperRatchetRoot` info
   strings, direction-bound AAD (additional authenticated data tied to the sending or
-  receiving direction)). Version 3 (v3) ratchet messages provide per-message forward
-  secrecy. Forward secrecy means a later key compromise should not expose earlier
-  messages. The v2 multi-key envelope fallback (static ECDH) does not provide forward
-  secrecy. Earlier wording that claimed forward secrecy for every message was wrong.
+  receiving direction)). Version 3 (v3) ratchet messages are designed for per-message
+  forward secrecy, within these limits: consumed v3 keys are retained in a bounded
+  on-device window (≤400 per session) and opened incoming messages keep a
+  Keystore-sealed local copy (up to 20,000 per account, same SQLCipher database,
+  never uploaded), so a snapshot of the unlocked app/device can still expose
+  already-opened history. The v2 multi-key envelope fallback (static ECDH) has no
+  forward secrecy. Earlier wording that claimed forward secrecy for every message
+  was wrong. Whisper uses a custom end-to-end encryption protocol. It received an
+  internal code audit in December 2026 (1:1 v2/v3 crypto and session storage,
+  group/Daily Ups sealing, local persistence, Supabase SQL/edge surfaces); that
+  audit is not an independent or third-party security audit or certification, and
+  Whisper must not be described as "independently audited" or guaranteed secure
+  on its basis. The audit's headline findings (X3DH identity/signer pinning,
+  rotation-certificate minting, group-log integrity, signup/username/bundle
+  metering) were fixed in the December 2026 follow-up pass; remaining
+  residuals are documented in `WHISPER.md` §14 (first-contact TOFU windows,
+  group-chain publishing scheduled next release, legacy-AAD flag pending
+  fleet counters, profiles presence product decision).
   The server and the push relay can see who talks to whom (usernames and IDs,
   timestamps, and ciphertext). They do not receive readable message text.
   Auth: `username@u.whisper.local`
@@ -754,8 +777,9 @@ Processing in this section happens on this device. If a feature needs a network 
   the current full-hash derivation; on a miss it probes the three legacy
   derivations once each, signs a legacy hit straight back out, and first tries
   to migrate automatically via the `whisper-legacy-migrate` edge function
-  (Auth admin API, records the retired identity in `whisper_legacy_disabled`;
-  the new credential keeps your chats). Only if that server migration is
+  (Auth admin API, records the retired identity in `whisper_legacy_disabled`
+  and re-keys the same account in place, preserving its UUID, profile,
+  friends, and history). Only if that server migration is
   unreachable does it fall back to the manual "Legacy account found — tap
   Migrate" prompt (30-day window).
 - Presence/typing (same for everyone): `last_seen_at` stamps update while the
@@ -763,7 +787,9 @@ Processing in this section happens on this device. If a feature needs a network 
   directly; typing signals are always sent while typing (8-second freshness).
 - Enumeration hardening: discover paging stays quota-guarded (60 pages/hour);
   username-availability checks move to the `whisper_check_username_available()`
-  RPC (10 checks/hour/caller, 1-bit boolean answer); profile search keeps its
+  RPC (30 checks/hour for signed-in callers, 1-bit boolean answer; the
+  December 2026 audit found the anon path insufficiently metered — tracked
+  residual, see `WHISPER.md` §14); profile search keeps its
   2-character minimum query gate.
 - Delete-for-everyone writes a sender-only tombstone that the server content
   guard explicitly allows (all other payload edits stay immutable).
@@ -809,7 +835,10 @@ Processing in this section happens on this device. If a feature needs a network 
 - **All-files access + media access (Cleaner / Converter / Music / PDF):** finding
   leftovers/junk, indexing local media you picked. Each requested with an in-app
   explanation; features degrade gracefully without optional grants.
-- **Autofill + Biometric (Password Vault):** credential filling and unlock, local only.
+- **Autofill + biometric/device-credential (Password Vault):** credential
+  filling and unlock run locally and require strong biometrics or the device
+  credential — no secret is filled before authentication succeeds. The
+  vault's only network use is the optional breach check above.
 - **Alarms / boot / notifications:** `SCHEDULE_EXACT_ALARM`/`USE_EXACT_ALARM`,
   `RECEIVE_BOOT_COMPLETED`, `POST_NOTIFICATIONS`, foreground-service types
   (camera/specialUse, health, microphone, mediaPlayback, dataSync) for timers,
@@ -826,7 +855,7 @@ Source: SECURITY.md
 
 # Security Policy
 
-Toolz stores private data on the device (vault passwords, notes, and notifications). For Whisper messages, the server stores ciphertext rather than readable message text. Encryption limits differ by message version. [PRIVACY.md](PRIVACY.md) states those limits in the Whisper section.
+Toolz stores private data on the device (vault passwords, notes, and notifications). For Whisper messages, the server stores ciphertext rather than readable message text. Encryption limits differ by message version. Whisper uses a custom E2EE protocol that received an internal code audit in December 2026 — that is not an independent audit or certification, and only v3 ratchet messages are designed for forward secrecy. [PRIVACY.md](PRIVACY.md) states those limits in the Whisper section.
 
 If you find a security problem, report it by email using the steps below. Do not open a public issue first.
 
@@ -859,7 +888,7 @@ I will reply after I read your report and will work on a fix. I cannot promise a
 - Flaws in SQLCipher vault encryption or in how the database key is handled. SQLCipher is the encrypted database library the app uses for local storage.
 - Bypasses in Whisper encryption or leaks of its keys. This includes X3DH (the protocol that establishes the first shared secret between two users), the Double Ratchet (the protocol that updates sending and receiving keys as a conversation continues), AES-GCM (the encryption mode used for message payloads), the legacy v2 envelope fallback (an older format based on static ECDH), and the package and certificate attestation headers (headers that carry the app package name and signing certificate fingerprint).
 - Code execution flaws in media or document parsing (FFmpeg, PDF handling, and ONNX model loading), including flaws that run code inside the app when a crafted file or model is opened.
-- Bypasses of fingerprint, face, or other biometric unlock, or leaks of stored credentials.
+- Bypasses of fingerprint, face, or other biometric unlock (including the device-credential fallback), or leaks of stored credentials.
 - Leaks of sensitive data into system logs (logcat) or into storage that is not encrypted.
 - Bypasses of caller certificate verification, pairing, or origin isolation in Web-to-App Remote Control and the `WebViewCompat` JavaScript bridge. Origin isolation means checking which website sent the message.
 
@@ -1698,10 +1727,11 @@ All imports are staged and published as follows:
 1. Decode and encode one frame at a time into `<id>.tmp/`.
 2. Enforce frame-count, per-set, quota, and free-space limits as bytes land.
 3. Write the cover image (from the first frame) and `fsync` it (flush file
-   contents to device storage). Frames are deliberately **not** fsynced one
-   by one, because they are staging files until publish, so a crash leaves
-   an orphan for cleanup, never a half-published set
-   (`data/livingframes/LivingFrameImporter.kt:717-719,753-757`).
+   contents to device storage). Frames are not fsynced one by one while
+   staging, but at publish every staged file (and the staging directory)
+   is synced **before** the rename, and the root directory is synced after
+   it, so a device power loss cannot leave metadata pointing at
+   zero-length frames.
 4. Move the complete staging directory into place.
 5. Persist metadata atomically; only then does the set appear in the library.
 
@@ -1712,7 +1742,11 @@ files that were not saved.
 ### GIF / animated images
 
 - Animated GIF/WebP sources are sampled at a stable frame rate and stored as
-  WebP frames.
+  WebP frames. When the codec path (`AnimatedImageDrawable`) is used, the
+  real loop duration is read from the container (GIF frame delays /
+  WebP ANMF durations) and sampled across the full loop, capped at 15 s
+  with a note to the user when a longer animation is truncated. (The
+  `Movie` decoder path seeks by timestamp and needs no sampling.)
 - A single-frame GIF, or an animation whose frames do not actually move, is
   stored as a photo and labelled as such.
 - Transparent animations keep their alpha; unfilled areas let the launcher
@@ -1982,9 +2016,11 @@ and slideshow-option coverage lives in:
   --tests com.frerox.toolz.widget.LivingFrameEngineTest --console=plain
 ```
 
-Playback-rate coverage should include `playbackFps` (a set captured at 30 fps
-at ×1 with a 60 fps ceiling plays at 30) and `displaySequence` against the
-real flipper interval.
+Coverage includes `playbackFps` (a set captured at 30 fps at ×1 with a 60 fps
+ceiling plays at 30), `displaySequence` against the real flipper interval
+(including the 48/60 fps rates and extreme decimation), the static child
+cap, validation boundaries, storage estimates, byte formatting, slideshow
+next-in parts, and the GIF/WebP duration parser.
 
 For a full build check:
 
@@ -1993,6 +2029,67 @@ For a full build check:
 ```
 
 ## Release notes
+
+### Living Widgets stability and a11y hardening pass
+
+- Settings edits (sliders, tap actions, interval) now reach placed widgets
+  through `LivingFramesRenderWorker` (600 ms debounce) instead of a
+  ViewModel-scoped direct push, so leaving the screen or process death
+  within the debounce window no longer loses the widget update. The hourly
+  watchdog also heals drift it can now see: each render report
+  (`WidgetInfo`) carries a settings hash, the slideshow position and the
+  paused flag, and the watchdog re-renders when any of them disagrees with
+  current state. Unbound/tombstoned widgets no longer re-render hourly.
+- Launcher backup/restore: `onRestored` migrates the widget→set binding,
+  slideshow position/timer and pause point to the rewritten widget ids.
+- A failed still/slideshow render now retries at halved budgets and ends in
+  the render-failed placeholder with an error report, instead of leaving
+  the previous photo on screen forever.
+- Root-tap pause reconstruction uses the flipper's uptime clock, so taps
+  after overnight sleep or a wall-clock change freeze the visible frame
+  instead of a random one. Slideshow advance/skip is synchronized and
+  committed (`commit()`, not async `apply()`) on every path.
+- Imports can no longer overwrite the library before it loads or while
+  metadata is unreadable; edits made *during* a load are replayed over the
+  loaded snapshot instead of being erased. One damaged set directory no
+  longer bricks the whole library, and load repair counts only files whose
+  names parse as frame indices (junk and zero-length files are dropped).
+  Orphan cleanup re-checks the live library per directory and never deletes
+  a set with an import in flight or a parked rollback copy.
+- Import lifecycle: notification Cancel and dialog Cancel share one
+  user-cancelled flag and report exactly once; picks made during a running
+  import are rejected with a message instead of being silently discarded
+  (a video trim is kept until its import is accepted); failures keep an
+  inline Retry with the identical request (localized messages instead of
+  raw exception text); leaving the screen mid-import asks first; video
+  probing shows progress and is cancellable; the notification permission
+  is requested from the import flow on Android 13+.
+- Video import: the codec path must cover every capture slot or it falls
+  back to the retriever instead of publishing a truncated loop; frame
+  lateness is bounded; only explicit limited-range streams are expanded
+  (range detection samples the crop rect only); unsupported colour
+  standards (e.g. BT.2020/HDR) fall back to the retriever. Short clips are
+  never extended past their real duration. Out-of-memory downscaling no
+  longer stores oversized frames, and a full disk during encoding aborts
+  as a storage error instead of retrying with another decoder.
+- The configuration activity now follows the user's theme settings
+  (dark/light override, dynamic/custom colours, gradient, performance,
+  haptics) and Liquid Glass mode, offers Try again in place after a load
+  failure, keeps the chosen set across rotation, and announces selection
+  to TalkBack. The editor is lifecycle-aware (no background polling while
+  stopped), caps content width on tablets, survives rotation/process
+  death for dialogs, rename drafts, clip trims and preview pause, gives
+  sliders spoken values, merges switch rows and library tiles into single
+  TalkBack nodes, and honours performance mode in the preview. Dialogs
+  use the shared expressive/Liquid Glass dialog container; chips use the
+  expressive (glass-aware) chip.
+- Byte counts and speed multipliers format with the device locale;
+  blank set names render as the localized "untitled" string; slideshow
+  "next in" labels round minutes up and drop a zero minute remainder.
+- `TIME_SET` broadcasts re-arm slideshow timers after clock changes; a
+  one-time watchdog reconcile runs on every app start so force-stop
+  recovery is prompt instead of waiting for the hourly pass; the widget
+  picker gains a pre-API-31 preview image.
 
 ### Living Widgets localization and icon pass
 
@@ -2278,33 +2375,35 @@ Contents:
 
 ## 1. Overview and honesty notes
 
-Local-first credential vault. Passwords and notification history live in the SQLCipher app database; clipboard attachments are AES-GCM blob files keyed from the same passphrase (`ClipboardBlobStore`). The only network call the vault makes is the HaveIBeenPwned k-anonymity check, which sends only the 5-char SHA-1 prefix. It runs on a manual Scan (paced 350ms), on a per-card check, and when you save a new or changed password. The vault itself requests no storage permission (CSV import uses the system `GetContent` picker). CSV import is deduplicated against existing rows; export is a plain in-memory CSV string.
+Local-first credential vault. Passwords and notification history live in the SQLCipher app database; clipboard attachments are AES-GCM blob files keyed from the same passphrase (`ClipboardBlobStore`). The only network call the vault makes is the HaveIBeenPwned k-anonymity check, which sends only the 5-char SHA-1 prefix. It runs on a manual Scan (paced 350ms), on a per-card check, when you save a new or changed password, and after CSV import for the distinct imported passwords. The vault itself requests no storage permission (CSV import/export use the system picker/`CreateDocument`). CSV import is deduplicated against existing rows and within the file (host-normalized); the import result reports what actually landed. Password history is stripped from `.tzbk` exports. Internal security review (December 2026) — not an independent audit or certification.
 
-- Encryption: SQLCipher (`net.zetetic:sqlcipher-android`, `SupportOpenHelperFactory(KeyManager.getOrCreateMasterKey())`), passphrase (64-hex) in the `EncryptedSharedPreferences` store `toolz_vault_prefs` under key `vault_passphrase` (`KeyManager.kt:29-30,75-83`). It is bundled as plaintext `security/sqlcipher_passphrase.txt` only when a `.tzbk` backup actually includes database items. Treat such an archive as a secret (`LocalBackupManager.kt:147-167`).
+- Encryption: SQLCipher (`net.zetetic:sqlcipher-android`, `SupportOpenHelperFactory(KeyManager.getOrCreateMasterKey())`), passphrase (64-hex) in the `EncryptedSharedPreferences` store `toolz_vault_prefs` under key `vault_passphrase` (`KeyManager.kt:29-30,75-83`). It is bundled as plaintext `security/sqlcipher_passphrase.txt` inside the inner zip only when a `.tzbk` backup actually includes database items: an unprotected `.tzbk` exposes it directly, while PIN/password protection wraps the whole archive (a 6-digit PIN is only 1,000,000 offline guesses — use a real password for sensitive backups). Treat such an archive as a secret (`LocalBackupManager.kt:147-167`). Backups containing Password Vault or AI keys now **require** PIN/password protection (enforced in `LocalBackupManager` and the protection dialog), scheduled backups exclude PASSWORDS/AI_KEYS/Whisper access+history/clipboard entirely, `passwordHistory` is stripped from `passwords.json` in exports, and a cross-device restore rekeys both SQLCipher databases to the backup passphrase before overwriting the stored key (previously the passphrase was swapped under live databases, destroying the vault on next launch). App/Whisper databases run with `PRAGMA secure_delete=ON`; backup rules exclude `toolz_vault_prefs.xml`. The gate is a UI lock (the database opens eagerly under the stored key regardless of authentication) — documented, not cryptographic. Tracked future work (needs a schema/crypto project, not yet shipped): user-passphrase-bound key, vault notes/categories/favourites/TOTP columns (Room v76+), history table with expiry.
 - Table `passwords`: `id,name,url,username,password,strength 0-4,pwnedCount,isToken,createdAt,lastUsedAt,passwordHistory (max 5)`.
-- Auto-lock on `Lifecycle.ON_STOP`. Every autofill dataset is authentication-gated: tapping one opens `AutofillActivity`, which prompts with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (the `BiometricPromptUtils` default), so a device credential can stand in for a fingerprint. No secret is filled before that prompt succeeds.
+- Auto-lock on `Lifecycle.ON_STOP`. The lock state and the per-card reveal state are deliberately not saved-state-restorable, so a process-death restore always starts locked with passwords hidden; a revealed password also auto-hides after 30 seconds. The vault screen sets `FLAG_SECURE`, so screenshots and the recents thumbnail cannot capture its contents while it is composed. Every autofill dataset is authentication-gated: tapping one opens `AutofillActivity`, which prompts with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (the `BiometricPromptUtils` default), so a device credential can stand in for a fingerprint. No secret is filled before that prompt succeeds.
 
 ## 2. Unlock + list
 
-`ui/screens/password/PasswordVaultScreen.kt` starts locked in `BiometricGate` (pulsing fingerprint 116dp + `ExpressivePulseIndicator`). Unlock via `BiometricPromptUtils.showBiometricPrompt(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)`.
+`ui/screens/password/PasswordVaultScreen.kt` starts locked in `BiometricGate` (fingerprint tile 116dp + `ExpressivePulseIndicator`, suppressed under reduced motion; the gate checks `canAuthenticateVault` first and shows an enrolment/error message instead of a dead-end pulse). Unlock via `BiometricPromptUtils.showBiometricPrompt(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)`. Relocking on `ON_STOP` also dismisses add/edit/delete/generator surfaces. Web entries render a local monogram avatar only — no remote favicon fetch (that previously leaked every vault domain to a third party on each list render).
 
 - Unlocked: 3 `VaultStatCard`s (`total/breached/weak`) + `TierDistributionBar(5)` + search + `ScanButton` + grouped list.
 - `PasswordVaultViewModel`: single `passwordDao.getAllPasswords()` flow. Search debounced 250ms on `name/username/url/normalizeHost`.
 - `categorize()`: `INCOMPLETE (empty pass)`, `CRITICAL (breached>0 or strength 0)`, `WEAK (1)`, `MID (2)`, `STRONG (3)`, `ELITE (4)`.
-- `CredentialCard`: collapsed header (app icon avatar + smart name + quick-copy + strength badge), expand reveals user/pass with reveal toggle, `VaultClipboard.copySecret()`, HIBP count, history. Swipe right (StartToEnd) = Edit, left (EndToStart) = Delete. `Whisper E2EE` badge when the name starts with "Whisper" or the URL contains `whisper.toolz.app`; it reads `Whisper Token` instead when the name contains "Anon" or the password itself is 64-hex.
+- `CredentialCard`: collapsed header (app icon avatar + smart name + quick-copy + strength badge), expand reveals user/pass with reveal toggle (auto-hides after 30s), `VaultClipboard.copySecret()` (sensitive clip on API 33+, auto-clear in 30s; the clear worker stores only the secret's SHA-256 hash, never the secret), HIBP count, history. Copying records `lastUsedAt` for autofill ranking. Swipe right (StartToEnd) = Edit, left (EndToStart) = Delete. `Whisper E2EE` badge when the name starts with "Whisper" or the URL contains `whisper.toolz.app`; it reads `Whisper Token` instead when the name contains "Anon" or the password itself is 64-hex.
+- Reuse detection: entries sharing a non-empty password get a `Reused` badge, and a warning banner under the search field counts them while any exist. Adding an account that exactly duplicates an existing name+username+URL is refused with a message.
+- Unlock gate: the fingerprint tile is the one liquid-glass surface in the vault when the global liquid-glass option is on (solid primary tile otherwise); the surrounding pulse affordance is suppressed when the system reduced-motion preference is on.
 
 ## 3. Generator + breach check
 
-- `util/password/VaultPasswordEngine.kt PasswordSpec(length,includeLowercase/includeUppercase/includeNumbers/includeSymbols,customSymbols,excludeAmbiguous,pinMode)`, `MIN_LENGTH 4 / MAX_LENGTH 128` (the UI and `GeneratorSpecStore` clamp to that range; `generate()` itself accepts 1..128), `generate() + generateMemorable()`, persisted via `GeneratorSpecStore`. UI: `GeneratorBottomSheet / GeneratorCard`.
-- `util/password/PwnedCheck.kt`: `https://api.pwnedpasswords.com/range/$prefix` k-anonymity (only the 5-char prefix leaves the device; the suffix is matched locally). Full-vault `scanVault()` is manual only (350ms pacing, no auto-scan on launch); single-card `checkPwned(card)` is available. Add/update also computes `PasswordGenerator.calculateStrength 0-4` (a facade over `VaultPasswordEngine.tierOf`) **and** runs a HaveIBeenPwned (HIBP) check on add when the password is non-empty, on update only when the secret changed.
-- `util/password/CsvEngine.kt`: header-tolerant import (caps at 5,000 rows, skips empty passwords) and RFC-4180-style export with formula-injection guarding. Deduplication is **not** in `CsvEngine`: `PasswordVaultViewModel.importCsv` drops rows whose trimmed/lowercased `Triple(name,username,url)` already exists in the vault.
+- `util/password/VaultPasswordEngine.kt PasswordSpec(length,includeLowercase/includeUppercase/includeNumbers/includeSymbols,customSymbols,excludeAmbiguous,pinMode)`, `MIN_LENGTH 4 / MAX_LENGTH 128` (the UI and `GeneratorSpecStore` clamp to that range; `generate()` itself accepts 1..128 but now fails when length < enabled class count instead of silently dropping the per-class guarantee), `generate() + generateMemorable()`, persisted via `GeneratorSpecStore`. Custom symbols are deduplicated in the pool. Memorable passphrases use enlarged 48×48 wordlists and the sheet reports their true wordlist entropy (`memorableEntropyBits`, ~71 bits at 4 segments) instead of the inflated character-based score. UI: `GeneratorBottomSheet / GeneratorCard` (length changes regenerate on slider release, not every tick). Strength assessment (`assess`) is pattern-aware: a string repeating a short block (`aaaa…`, `abcdabcd…`) scores by the block's entropy, repetitive strings scale down with distinct-ratio, and the length bonus requires effective (non-repeated) length — repeated-block passwords no longer certify as STRONG/ELITE.
+- `util/password/PwnedCheck.kt`: `https://api.pwnedpasswords.com/range/$prefix` k-anonymity (only the 5-char prefix leaves the device; the suffix is matched locally; failures log class-name only). Full-vault `scanVault()` is manual only (350ms pacing per **distinct** password, no auto-scan on launch); single-card `checkPwned(card)` is available. Add/update also computes `PasswordGenerator.calculateStrength 0-4` (a facade over `VaultPasswordEngine.tierOf`) **and** runs a HaveIBeenPwned (HIBP) check on add when the password is non-empty, on update only when the secret changed (a failed check on a changed secret stores unknown/null, never the old secret's count).
+- `util/password/CsvEngine.kt`: header-tolerant import (caps at 5,000 rows, skips empty/over-1024-char passwords, caps name/url/username lengths) and RFC-4180-style export with formula-injection guarding. Deduplication is **not** in `CsvEngine`: `PasswordVaultViewModel.importCsv` drops rows whose host-normalized `Triple(name,username,host)` already exists in the vault or earlier in the same file, reports the actually-inserted count, then breach-checks distinct imported passwords. Export is wired in the vault top bar (`CreateDocument`) behind a plaintext-CSV warning dialog.
 
 ## 4. Autofill
 
 `service/ToolzAutofillService.kt` (API 26+, `BIND_AUTOFILL_SERVICE`) + `AutofillActivity` picker.
 
 - `AssistStructureParser` finds `passwordId` (variation `PASSWORD/WEB_PASSWORD/NUMBER_PASSWORD` or hint/class/id contains `password`) + `usernameId` (hints/idEntry containing `username/email/login`, contentDescription containing `username/email`, or, for a bare text field, a password field already seen or `user/account` hints) + web domains.
-- `findMatches(domains,targetPkg)`: exact-host / registrable-domain / search, `distinctBy id`, relevance-sorted, `take(5)`. Every `Dataset` (matches and the master picker row) sets `setAuthentication(pendingIntent)` → `AutofillActivity`, which requires biometric-or-device-credential before any secret is returned. Master dataset titles are exactly `Search more in Vault` (when matches exist) / `Open Toolz Vault`. `onSaveRequest()` is a no-op success.
+- `findMatches(domains,targetPkg)`: candidate fetch by host/package substring, then a strict filter — a credential is offered only on a dot-boundary host relationship (exact host or parent/child subdomain) or an exact `android://<package>` binding, never on a substring hit alone (look-alike hosts such as `bank.com.evil.example` cannot surface a real credential). `distinctBy id`, relevance-sorted, `take(5)`. Every `Dataset` (matches and the master picker row) sets `setAuthentication(pendingIntent)` → `AutofillActivity`, which requires biometric-or-device-credential before any secret is returned. Master dataset titles are exactly `Search more in Vault` (when matches exist) / `Open Toolz Vault`. `onSaveRequest()` is a no-op success.
 
 ## 5. File inventory
 
@@ -2313,6 +2412,7 @@ Local-first credential vault. Passwords and notification history live in the SQL
 - `data/password/PasswordEntity.kt`, `PasswordDao.kt`, `di/DatabaseModule.kt`
 - `util/security/BiometricPromptUtils.kt`, `util/security/KeyManager.kt`
 - `util/password/VaultPasswordEngine.kt`, `PasswordGenerator.kt`, `PwnedCheck.kt`, `VaultClipboard.kt`, `PasswordUtils.kt`, `CsvEngine.kt`, `GeneratorSpecStore.kt`
+- `worker/VaultClipboardClearWorker.kt` (hash-only clipboard clearing), `util/SensitiveClipboard.kt`, `data/backup/LocalBackupManager.kt` (protected-backup enforcement + restore rekey)
 
 Permissions: `USE_BIOMETRIC`; the autofill service is protected by `BIND_AUTOFILL_SERVICE` (a service permission, not a `uses-permission`); `INTERNET` is used by the vault only for HIBP prefix checks (Scan / per-card / save). Supabase is not involved. There are no vault tables or edge functions in `supabase/` (that tree is Whisper-only).
 
@@ -2343,7 +2443,8 @@ Public demo notes: these beats are filming steps for the demo recording, in orde
 
 - Do not say "unhackable / military-grade": it is SQLCipher + an EncryptedSharedPreferences/Keystore-backed passphrase + a biometric-or-device-credential gate; say "encrypted on-device".
 - Do not say "auto breach monitoring": there is no background full-vault monitoring. HIBP runs only on manual Scan (350ms pacing), per-card check, or when you save a new/changed password, and only the 5-char hash prefix leaves the device.
-- Do not say "cloud sync": there is none. Backup is via local `.tzbk` export, which contains the plaintext SQLCipher passphrase whenever database items are included.
+- Do not say "cloud sync": there is none. Backup is via local `.tzbk` export, which contains the plaintext SQLCipher passphrase inside the inner zip whenever database items are included (an unprotected archive exposes it directly; PIN/password protection wraps the whole archive, and a PIN is weak). Do not say scheduled backups include the vault: they exclude Password Vault, AI keys, Whisper access/history, and clipboard entirely.
+- Do not say the biometric gate cryptographically locks the database: it is a UI lock over an eagerly-opened SQLCipher database keyed from EncryptedSharedPreferences.
 - Do not say autofill saves passwords from apps: `onSaveRequest()` is a no-op; creation happens in the vault.
 
 ---
@@ -3330,9 +3431,11 @@ These principles explain most specific decisions later in the document.
    placeholder. It does not render as garbage and it does not crash. A group
    whose event log cannot be fully verified is flagged "degraded" in the
    chat and in its info screen.
-4. **Ciphertext on disk.** The local Room database holds ciphertext only.
-   Decryption happens per render or on demand. Ratchet snapshots on disk are
-   wrapped with a hardware-keyed Keystore AES key.
+4. **Ciphertext on disk.** `whisper_messages`/`whisper_outbox` hold ciphertext
+   only; opened incoming messages additionally keep a Keystore-sealed local
+   copy (the plaintext vault, §6.2) that is never uploaded. Decryption happens
+   per render or on demand. Ratchet snapshots on disk are wrapped with a
+   Keystore AES key.
 5. **The server sees topology, not content.** Notifications are wake pings.
    Name keys are stripped on third-party hops. Image hosts receive opaque
    PNGs. Section 2 lists the metadata that remains visible.
@@ -3348,7 +3451,7 @@ follows from this split.
 
 | Adversary | What the design denies them |
 |---|---|
-| **The backend operator** | Message/poll/story content and keys. The operator can always bypass RLS (they run the database), so the defense against them is cryptography, not policies — sealed payloads and client-verified signatures they cannot forge (§11.1). Two honest residuals the operator *can* do: (a) they serve profiles and key bundles, so for a pair that has never verified safety numbers, first contact is TOFU-pinned *to what the operator serves* — only safety-number verification removes the operator from that path (§3.6); (b) they can withhold, delete, or truncate server rows undetectably — e.g. hide the tail of a group event log so a sender keeps sealing to a removed member. Censoring is a residual, not a confidentiality break (§14.4). |
+| **The backend operator** | Message/poll/story content and keys. The operator can always bypass RLS (they run the database), so the defense against them is cryptography, not policies — sealed payloads and client-verified signatures they cannot forge (§11.1). Honest residuals the operator *can* do (December 2026 internal audit, finding C1): (a) they serve profiles and key bundles; the X3DH identity key (IK) and group signer are **pinned per peer** since the Dec 2026 follow-up (TOFU at first handshake/bundle, fail-closed REJECT on any later change, safety numbers/QR composite over ECDH+IK+signer) — so a re-handshake substitution is detected and blocked. The residual window is first contact (including first bundle after upgrading): pins learned then are TOFU, i.e. pinned to whatever the operator served at that moment; only having verified in person before that moment removes the operator from that path. (b) they can withhold, delete, or truncate server rows undetectably — e.g. hide the tail (or a middle entry) of a group event log so a sender keeps sealing to a removed member. Censoring is a residual, not a confidentiality break (§14.4). |
 | **A network adversary** | Everything on every hop: DB connections run over TLS, edge calls over HTTPS, and push payloads are either Web-Push-encrypted or name-scrubbed to IDs (§9). |
 | **A malicious friend or group member** | A legitimate protocol participant who can read their own copies, screenshot them, and forward them — that is inherent and this design does not pretend otherwise (screenshots are a product surface, §11.7, not a security boundary). What they cannot do is open anyone else's legs (per-member keys), forge group events (signatures), or resurrect content the poster deleted. |
 | **A thief with the device** | Nothing, if the device is unlocked and the app open — the app state *is* the plaintext window. Honest consequence: the ratchet's forward secrecy does not undo already-received traffic from a device compromise, because out-of-order tolerance deliberately persists consumed message keys (§3.4). Keystore-held keys are generated in the TEE and never exportable in plaintext — but the wrapping key has no user-authentication gate, so code running in the app's context while the device is unlocked can unwrap session state. The protection is against *keystore extraction*, not against local app compromise; the latter is the same residual the forward-secrecy honesty above covers. |
@@ -3425,9 +3528,12 @@ Three nuances worth calling out:
 
 ### 3.1 Keys on a device
 
-Whisper has a deliberately split key hierarchy. Two kinds of hardware
-identity live in AndroidKeyStore (keys generated with hardware-backed entropy
-and never exportable in plaintext):
+Whisper has a deliberately split key hierarchy. Two long-term identities live
+in AndroidKeyStore (generated there and never exportable in plaintext;
+hardware-backed where the device offers a TEE/StrongBox — key generation does
+not require a security level, so on devices without secure hardware these keys
+can be software-backed; the December 2026 audit finding M8 tracks requesting
+StrongBox with fallback and recording `KeyInfo.isInsideSecureHardware`):
 
 - An **ECDH identity** on the P-256 curve — the long-term "envelope identity"
   used to seal and open v2 static envelopes. Rotated on a 30-day schedule
@@ -3453,10 +3559,11 @@ disk-resident but hardware-gated) sit on top:
 - A pool of up to **50 one-time prekeys (OPKs)** — freshly generated, signed,
   published, and consumed one per session setup.
 
-This division is intentional. Hardware keys guard trust and long-term
+This division is intentional. Keystore keys guard trust and long-term
 identity; software session-level keys cost milliseconds per handshake and gain
 forward secrecy; the wrapper key ensures that nothing on disk is usable
-without the device's secure hardware.
+without the device's Keystore (hardware-backed where the device provides it —
+but the wrapper key has no user-authentication gate, see §2.1).
 
 ### 3.2 Two generations of the protocol
 
@@ -3530,8 +3637,10 @@ After the handshake, every frame advances a Double Ratchet:
   separating domain tags (`0x01` for the message key, `0x02` for the next
   chain key).
 - Headers carry `{dhPub, pn, n}` and the AEAD rules bind the header bytes plus
-  session and participant IDs — a forged or misrouted header is detected as an
-  authentication failure before any key state moves.
+  participant IDs (sender|receiver — the session id itself is NOT in the AAD;
+  widening it is deferred to a v4 wire version, audit M13) — a forged or
+  misrouted header is detected as an authentication failure before any key
+  state moves.
 - Decryption is **copy-commit**: state is advanced on a trial copy and only
   committed after AEAD verification succeeds. A forged header or tampered
   ciphertext therefore advances no chain and triggers no DH step — the state
@@ -3614,12 +3723,17 @@ matter more than the hashes they live in:
   an in-app QR exchange, and the verification state is stored durably.
 - **Key change is fail-closed.** If the pinned identity and the current
   published key differ, the chat is read-only with an explicit key-change
-  banner until the user takes action. The one automatic re-acceptance path is
-  a **rotation certificate** — a signed statement `ROTv2:<prev>:<new>:<counter>:<timestamp>`
-  signed by the *old* key, with an anti-replay counter that must strictly
-  increase per peer. Peers the user explicitly verified always re-verify
-  manually even with a valid cert: an automatic acceptance would reduce
-  verification to decoration.
+  banner until the user takes action. Automatic re-acceptance uses a
+  **rotation certificate** — `ROTv2:<prev>:<new>:<counter>:<timestamp>`
+  signed by the peer's stable protocol signer (the ECDH key itself is
+  agree-only and cannot sign), verified against the signer pinned with the
+  peer's ECDH pin, with a monotonic anti-replay counter and a 90-day
+  persisted-cert window. Peers the user explicitly verified always
+  re-verify manually even with a valid cert. (History: the pre-Dec-2026
+  wiring minted signer-domain certs signed by the new signer, never
+  threaded counter/ts, and kept a dead v1 path — all deleted/fixed in the
+  Dec 2026 follow-up; ECDH rotation now mints before switching and
+  publishes key+cert+counter+ts atomically, §3.7.)
 - The same trust store maintains the counters used for anti-replay, so a
   spoofed cert replayed weeks later neither verifies nor advances the counter.
 
@@ -3628,14 +3742,18 @@ matter more than the hashes they live in:
 The prekey manager publishes the identity binding to the server, rotates the
 signed prekey weekly, tops the OPK pool up to 50, and keeps every private half
 Keystore-wrapped on disk, so process death cannot strand half-prepared
-handshakes. Rotations of the static identity publish a rotation certificate,
-and every peer's policy engine consumes those certificates, so rotation is a
-content-verified event rather than a trust gesture. A process-local
+handshakes. Static-identity rotation publishes a ROTv2 rotation
+certificate (signed by the protocol signer BEFORE the switch, published
+atomically with the new key) consumed by every peer's policy engine —
+see §3.6 for the verifier contract. A process-local
 diagnostics buffer (last 60 protocol events, IDs and key material scrubbed)
-aids support diagnostics without logging secrets. Release builds additionally
-never write a raw exception message: `WhisperErrorMapper` logs only the
-exception class, HTTP status and an error token with URLs, e-mails, JWTs,
-UUIDs and long hashes redacted (debug builds keep the full stack trace).
+aids support diagnostics without logging secrets, and its Logcat mirror is
+debug-builds only. Release-build log hygiene: `WhisperErrorMapper` logs only
+the exception class, HTTP status and a sanitized error token (debug builds
+keep the full stack trace), and Whisper logging sites were swept in
+December 2026 to stop passing throwables/raw exception messages to Logcat
+in release (finding H7) — any new `Log.*(…, throwable)` in `data/whisper`
+is a regression.
 
 ### 3.8 The self-leg: how you receive your own group messages
 
@@ -5154,30 +5272,75 @@ A few design constraints documented as *decisions*, not surprises:
    constant controls it (`DAILY_ENVELOPE_BUDGET` in
    `WhisperRepositoryGroups.kt`). The operator owns the value. Users who hit
    it get a daily-limit message, not a generic error.
-3. **Signup gate (5 signups per day per IP address).** This is the only
-   server-side brake on Sybil accounts (many fake accounts from one source)
-   in the friends-only model. Caveat: carrier-grade NAT (CGNAT) can put
+3. **Signup gate (5 signups per day per IP address).** This is a speed
+   bump, not the only server-side brake it was once described as
+   (December 2026 audit, finding H4): the client check fails open on
+   transport errors, the counting RPC was callable by `anon`, and a modified
+   client can call GoTrue sign-up directly. The edge now keys the budget on
+   the rightmost (proxy-appended) `X-Forwarded-For` entry instead of the
+   client-spoofable leftmost one. Caveat: carrier-grade NAT (CGNAT) can put
    many genuine users behind one IP address. If logs show that problem, the
    fix is a function-side allow-list for that carrier range.
 4. **Group signing keys and reinstalls** were resolved in 1.1.7 by the
    account-owned signer history (§11.1). Residual: the trust boundary of that
    set is served by the *bundle endpoint*, same as 1:1 — the operator is the
-   boundary of last resort; but content forgeries still require signing keys
-   the operator never has. Pre-1.1.7 dev groups may keep unresolvable
-   histories from before the archive trigger existed (accepted: groups were
-   not public before this release). A candidate hardening for a later
-   release, recorded here so it isn't lost: seal the verified log head
-   (sequence number + hash) inside the AEAD plaintext next to groupId and
-   epoch, so members could *detect* a divergent view of the log (the
-   truncation residual §2.1 admits). Not implemented in 1.1.7.
-5. **External review before any "audited" claim.** Whisper uses a custom
-   end-to-end construction; it must not be publicly described as
-   "audited"/"secure" until either a third-party security review or a
-   libsignal production-parity audit happens. Until then the honest copy is
-   "end-to-end encrypted", designed as described above, with its residual
-   limits listed — and an explicit honesty note in-app: uses *custom E2EE,
-   not independently audited*. This document's job is to state the
-   architecture plainly enough that such a review can find its way around.
+   boundary of last resort. Honest qualification (December 2026 audit, C1):
+   peer signer sets are pinned per peer since the Dec 2026 follow-up
+   (TOFU snapshot, then intersected — server-added certs are dropped), so a
+   fresh-signer substitution fails closed. Pre-1.1.7 dev groups may keep
+   unresolvable histories from before the archive trigger existed
+   (accepted: groups were not public before this release). Log-head sealing
+   shipped in Dec 2026: every group frame seals the sender's verified head
+   (seq + SHA-256 of sign bytes) in its AEAD plaintext, and receivers
+   detect divergence (same-seq different hash -> degraded banner + resync;
+   behind -> resync). The December 2026 audit (H6) additionally found and
+   the follow-up fixed: unsigned LEAVE (now self-signed verified), epoch
+   jumps (now bounded to +1 with non-bumping types pinned), createGroup
+   seq burns (now head re-read per invite), and missing hash chaining —
+   the dual-mode chain verifier (`@ph` predecessor hash, contiguous seq
+   after activation) is shipped with PUBLISHING flag-gated off
+   (`CHAIN_PUBLISH_ENABLED`) until the next release flips it together with
+   the SQL group-write version floor, so §11.1's "never trusts the server"
+   holds with that one staged exception.
+5. **Audit status (December 2026) and what it does not mean.** Whisper uses
+   a custom end-to-end construction and received an **internal code audit
+   in December 2026** covering 1:1 v2/v3 crypto and session storage,
+   group/Daily Ups sealing, local persistence, and the Supabase SQL/edge
+   surfaces (plus a Password Vault security review in the app repo). That
+   audit is **not** an independent/third-party audit or certification, and
+   Whisper must not be described as "independently audited" or guaranteed
+   "secure" on its basis; no libsignal production-parity review has been
+   done. The audit's headline findings were then FIXED in the December 2026
+   follow-up pass: X3DH IK + protocol signer are now pinned per peer (TOFU
+   at first handshake/bundle, fail-closed on change, manual accept re-pins)
+   and safety numbers/QR are composite over ECDH+IK+signer (C1, §2.1/§3.6);
+   ECDH rotation mints a real ROTv2 cert signed by the protocol signer and
+   published atomically with the new key, v1 cert path deleted (H2, §3.6);
+   group LEAVE is self-signed, epoch jumps bounded, seq burns fixed, frames
+   seal the verified log head, and the chain verifier is dual-mode with
+   publishing flag-gated for the next release (H6, §11/§14.4); signup RPC is
+   service-role-only with a fail-closed client, username checks quota anon
+   callers by IP hash, bundle-fetch verifies user JWTs with atomic OPK
+   claims and quotas, push endpoints are shape-constrained, story publish
+   requires an ImgBB host + ownership-ledger match, image-delete legacy
+   capability path is denied, and story-sweep pings are budgeted (H4/H5,
+   M4/M5/M6/M11/L4/L9). Earlier cheap fixes also shipped: null/low-order DH
+   hard-fails X3DH (H3), release Logcat throwable hygiene (H7), rightmost-XFF
+   signup budgeting (H4), in-place legacy-token migration (H1), fail-closed
+   X25519 seed handling (M3), composite-PK vault/self-read tables (M9),
+   persisted proven-version/failure state (M2/A-5), and cumulative
+   legacy-AAD counters (A-7, flag NOT yet flipped). Remaining tracked
+   residuals: first-use-after-upgrade pins are TOFU (inherent); chain
+   PUBLISHING flips next release with the SQL write floor (B-2 phase 2);
+   sid widening + AAD binding awaits a v4 wire version (M13); legacy-AAD
+   flag flip awaits fleet counter evidence (M1); profiles presence gating
+   beyond realtime removal is a product decision (M10 Step B); GoTrue
+   signup-hook enforcement and bundle-fetch Phase-2 JWT contract are
+   operator/deploy steps (H4/M5). The plaintext vault + consumed-key
+   retention still bound the forward-secrecy claim (§3.4). Honest copy
+   everywhere else: "custom E2EE protocol, internally code-audited Dec 2026
+   — not independently audited or certified; only v3 messages are designed
+   for forward secrecy, subject to the documented limits."
 6. **Unconditional presence and typing is the design's most debatable
    product stance.** Last-seen, typing, and read receipts are deliberately
    uniform — no per-user opt-out (§8.1). Every serious reviewer will cite

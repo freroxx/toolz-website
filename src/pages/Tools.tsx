@@ -133,7 +133,7 @@ const RAIL_ITEMS = [
 const FACTS = [
   { value: totalTools, label: "tools" },
   { value: categories.length, label: "categories" },
-  { value: OFFLINE_COUNT, label: "fully offline" },
+  { value: OFFLINE_COUNT, label: "no network required to run" },
   { value: NETWORK_COUNT, label: "connect on tap" },
   ...(BETA_COUNT > 0 ? [{ value: BETA_COUNT, label: "in beta" }] : []),
 ];
