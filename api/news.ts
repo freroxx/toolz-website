@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Redis } from '@upstash/redis';
 import { bucketIp, clientIp } from './_lib/http.js';
+import { newsRssHandler } from './_lib/news-rss.js';
 
 /**
  * Toolz News — public feed `GET /api/news`.
@@ -208,6 +209,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // cheap endpoint and only run a full sync when the generation changed.
   if (String(req.query.action ?? '') === 'version') {
     return handleVersion(req, res);
+  }
+
+  // RSS feed (migrated from /api/news-rss, public URL preserved by rewrite).
+  if (String(req.query.action ?? '') === 'rss') {
+    return newsRssHandler(req, res);
   }
 
   const appVersion = String(req.query.appVersion ?? req.query.app_version ?? '0.0.0');

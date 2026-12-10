@@ -6,13 +6,11 @@
     "api/specs.ts": { "maxDuration": 25 },
     "api/spec.ts": { "maxDuration": 25 },
     "api/devicebot.ts": { "maxDuration": 25 },
-    "api/seed-specs.ts": { "maxDuration": 25 },
     "api/sync-devices.ts": { "maxDuration": 25 },
     "api/reset.ts": { "maxDuration": 25 },
     "api/info.ts": { "maxDuration": 10 },
     "api/models.ts": { "maxDuration": 10 },
     "api/news.ts": { "maxDuration": 10 },
-    "api/news-rss.ts": { "maxDuration": 10 },
     "api/news-admin.ts": { "maxDuration": 30 },
     "api/skins.ts": { "maxDuration": 15 }
   },
@@ -22,7 +20,7 @@
       "schedule": "0 0 1,15 * *"
     },
     {
-      "path": "/api/seed-specs",
+      "path": "/api/sync-devices?action=seed",
       "schedule": "0 3 * * *"
     }
   ],
@@ -98,6 +96,10 @@
     {
       "source": "/api/news-version",
       "destination": "/api/news?action=version"
+    },
+    {
+      "source": "/api/news-rss",
+      "destination": "/api/news?action=rss"
     },
     {
       "source": "/api/news-image",

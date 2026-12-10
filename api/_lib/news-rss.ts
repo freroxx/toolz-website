@@ -31,7 +31,9 @@ function stripMd(s: string): string {
     .slice(0, 500);
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+// Lives in _lib behind /api/news?action=rss (rewrite preserves the public
+// /api/news-rss URL) to stay within the Hobby plan function limit.
+export async function newsRssHandler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'OPTIONS') {
     res.setHeader('Access-Control-Allow-Origin', '*');
     return res.status(200).end();

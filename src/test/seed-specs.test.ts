@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import handler from '../../api/seed-specs';
+import handler from '../../api/sync-devices';
 
 interface MockRes {
   statusCode: number;
@@ -46,7 +46,7 @@ function makeReq(overrides: Record<string, unknown> = {}) {
   return {
     method: 'GET',
     headers: {} as Record<string, string>,
-    query: {} as Record<string, unknown>,
+    query: { action: 'seed' } as Record<string, unknown>,
     body: undefined,
     ...overrides,
   };

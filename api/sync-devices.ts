@@ -3,6 +3,7 @@ import { Redis } from '@upstash/redis';
 import { timingSafeEqualStr } from './_lib/auth.js';
 import { clientIp, guardAdminOrigin, methodGuard, sendError, sendJson } from './_lib/http.js';
 import { isAuthLocked, recordAuthFailure, clearAuthFailures } from './_lib/ratelimit.js';
+import { seedSpecsHandler } from './_lib/seed-specs.js';
 
 function buildModelKeys(manufacturer: string, marketName: string, model: string): Array<[string, string]> {
   const fullName = manufacturer ? `${manufacturer} ${marketName}` : marketName;
@@ -13,6 +14,12 @@ function buildModelKeys(manufacturer: string, marketName: string, model: string)
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  // Spec seeding shares this function (Hobby plan caps deployments at 12
+  // functions). The daily cron targets /api/sync-devices?action=seed; the
+  // seeder handler runs its own identical auth/env gates.
+  if (String(req.query.action ?? '') === 'seed') {
+    return seedSpecsHandler(req, res);
+  }
   if (guardAdminOrigin(req, res)) return;
   if (!methodGuard(req, res, ['GET', 'POST'])) return;
 

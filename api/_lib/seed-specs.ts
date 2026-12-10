@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Redis } from '@upstash/redis';
 import crypto from 'crypto';
-import { timingSafeEqualStr } from './_lib/auth.js';
+import { timingSafeEqualStr } from './auth.js';
 import {
   buildCatalogDeviceUrl,
   buildSpecsPayload,
@@ -13,9 +13,9 @@ import {
   scanKeys,
   writeSpecsCache,
   type ExtractionResult,
-} from './_lib/gsmarena.js';
-import { clientIp, guardAdminOrigin, methodGuard, sendError, sendJson } from './_lib/http.js';
-import { isAuthLocked, recordAuthFailure, clearAuthFailures } from './_lib/ratelimit.js';
+} from './gsmarena.js';
+import { clientIp, guardAdminOrigin, methodGuard, sendError, sendJson } from './http.js';
+import { isAuthLocked, recordAuthFailure, clearAuthFailures } from './ratelimit.js';
 
 const SEED_MUTEX_KEY = 'lock:seed:gsm';
 const SEED_MUTEX_TTL_SEC = 30;
@@ -145,7 +145,11 @@ async function backfillIndex(redis: Redis): Promise<number> {
   return backfilled;
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+// Seeder logic lives in _lib and runs behind sync-devices?action=seed so the
+// deployment stays within the Hobby plan function limit (12 max). Behavior,
+// auth, mutex, cooldown, cursor, and stats are unchanged from the former
+// standalone /api/seed-specs endpoint.
+export async function seedSpecsHandler(req: VercelRequest, res: VercelResponse) {
   if (guardAdminOrigin(req, res)) return;
   if (!methodGuard(req, res, ['GET', 'POST'])) return;
 
