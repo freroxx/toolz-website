@@ -29,6 +29,7 @@ export function ColophonFooter() {
           <Link to="/docs" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Docs</Link>
           <Link to="/privacy" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Privacy</Link>
           <Link to="/security" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Security</Link>
+          <Link to="/cookies" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">Cookie policy</Link>
           <a href="https://github.com/freroxx/toolz" target="_blank" rel="noopener noreferrer" aria-label="GitHub (opens in a new tab)" className="inline-flex min-h-[44px] items-center rounded-full px-3 transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface no-underline">
             GitHub
           </a>

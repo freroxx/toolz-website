@@ -9,10 +9,7 @@ const OFFLINE_COUNT = allTools.length - NETWORK_COUNT;
 const BETA_COUNT = allTools.filter((t) => t.beta).length;
 
 // Tonal chip per category color token from the manifest mapping.
-const CATEGORY_TONES: Record<
-  Category["color"],
-  { background: string; color: string }
-> = {
+const CATEGORY_TONES: Record<Category["color"], { background: string; color: string }> = {
   primary: {
     background: "hsl(var(--md-primary-container))",
     color: "hsl(var(--md-on-primary-container))",
@@ -29,10 +26,11 @@ const CATEGORY_TONES: Record<
 
 /**
  * Slim landing teaser for the catalog. The full searchable directory lives
- * at /tools; this section keeps only the heading, the derived fact line,
- * one tile per category linking into the filtered catalog, and a single
- * call to action. The section keeps id="catalog" with tabIndex -1 so the
- * hero and any hash links that target #catalog keep landing here.
+ * at /tools; this section is a compact category index — one editorial row
+ * per category with its derived count and the first real tool names as
+ * examples — linking into the filtered catalog. The section keeps
+ * id="catalog" with tabIndex -1 so the hero and any hash links that target
+ * #catalog keep landing here.
  */
 export function ToolDrawerCatalog() {
   return (
@@ -52,8 +50,9 @@ export function ToolDrawerCatalog() {
             dashboard.
           </h2>
           <p className="mt-3 max-w-2xl text-pretty text-base leading-relaxed text-on-surface-variant">
-            The same grid as the app, synced tool by tool. Open the full catalog to search
-            every tile and see what each one does.
+            The same catalog as the app, synced tool by tool and grouped the way the app groups
+            it. Open a category to search its tools and see what each one does, whether it works
+            offline, and whether it connects on tap.
           </p>
           <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">
             <span className="tabular-nums">{categories.length}</span> categories,{" "}
@@ -70,43 +69,53 @@ export function ToolDrawerCatalog() {
       </ExpressiveReveal>
 
       <ExpressiveReveal delay={0.05}>
-        <div className="mt-8 grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:grid-cols-[repeat(3,minmax(0,1fr))]">
-          {categories.map((cat) => (
-            <Link
-              key={cat.id}
-              to={`/tools?cat=${cat.id}`}
-              className="group flex min-h-[108px] min-w-0 flex-col rounded-[24px] bg-surface-container-low p-4 text-left text-on-surface no-underline transition-[background-color,border-radius,transform] duration-200 hover:bg-surface-container active:rounded-[16px] active:bg-surface-container-high active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px]"
-            >
-              <span
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-[16px] transition-[border-radius] duration-200 group-active:rounded-[12px] motion-reduce:transition-none"
-                style={CATEGORY_TONES[cat.color]}
-              >
-                <Symbol name={cat.icon} size={20} />
-              </span>
-              <span className="mt-auto min-w-0 pt-3">
-                <span className="block line-clamp-2 text-[15px] font-semibold leading-5 tracking-[-0.01em]">
-                  {cat.name}
-                </span>
-                <span className="mt-1 block text-xs leading-4 text-on-surface-variant">
-                  <span className="tabular-nums">{cat.tools.length}</span>{" "}
-                  {cat.tools.length === 1 ? "tool" : "tools"}
-                </span>
-              </span>
-            </Link>
-          ))}
-        </div>
+        <ul className="mt-8 grid gap-2">
+          {categories.map((cat) => {
+            const examples = cat.tools.slice(0, 3).map((t) => t.name);
+            const remaining = cat.tools.length - examples.length;
+            const examplesText =
+              remaining > 0
+                ? `${examples.join(", ")}, and ${remaining} more`
+                : examples.join(", ");
+            return (
+              <li key={cat.id} className="min-w-0">
+                <Link
+                  to={`/tools?cat=${cat.id}`}
+                  className="group flex min-h-[72px] min-w-0 items-center gap-3.5 rounded-[20px] bg-surface-container-low p-3.5 text-left text-on-surface no-underline transition-[background-color,border-radius,transform] duration-200 hover:bg-surface-container active:rounded-[14px] active:bg-surface-container-high active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] sm:gap-4 sm:p-4"
+                >
+                  <span
+                    className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] transition-[border-radius] duration-200 group-active:rounded-[12px] motion-reduce:transition-none"
+                    style={CATEGORY_TONES[cat.color]}
+                  >
+                    <Symbol name={cat.icon} size={20} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[15px] font-semibold leading-5 tracking-[-0.01em]">
+                      {cat.name}
+                    </span>
+                    <span className="mt-0.5 block line-clamp-2 text-sm leading-5 text-on-surface-variant">
+                      {examplesText}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-sm font-semibold leading-5 tabular-nums text-on-surface-variant">
+                    {cat.tools.length} {cat.tools.length === 1 ? "tool" : "tools"}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
 
         <div className="mt-6">
           <Link
             to="/tools"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold no-underline transition-[transform,border-radius,filter] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] [@media(hover:hover)]:hover:brightness-[1.06]"
+            className="inline-flex min-h-[44px] items-center rounded-full px-5 py-2.5 text-sm font-semibold no-underline transition-[transform,border-radius,filter] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] [@media(hover:hover)]:hover:brightness-[1.06]"
             style={{
               background: "hsl(var(--md-primary))",
               color: "hsl(var(--md-on-primary))",
             }}
           >
             <span className="tabular-nums">Browse all {totalTools} tools</span>
-            <Symbol name="arrow_forward" size={18} />
           </Link>
         </div>
       </ExpressiveReveal>

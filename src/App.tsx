@@ -16,6 +16,7 @@ const News = lazy(() => import("./pages/News"));
 const Docs = lazy(() => import("./pages/Docs"));
 const DocPage = lazy(() => import("./pages/DocPage"));
 const LegalDocPage = lazy(() => import("./pages/LegalDocPage"));
+const CookiePolicy = lazy(() => import("./pages/CookiePolicy"));
 const AdminNews = lazy(() => import("./pages/AdminNews"));
 const AdminSkins = lazy(() => import("./pages/AdminSkins"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -120,6 +121,7 @@ const App = () => (
                   <Route path="/docs/:slug" element={<DocPage />} />
                   <Route path="/security" element={<LegalDocPage kind="security" />} />
                   <Route path="/privacy" element={<LegalDocPage kind="privacy" />} />
+                  <Route path="/cookies" element={<CookiePolicy />} />
                   <Route path="/admin/news" element={<AdminNews />} />
                   <Route path="/admin/skins" element={<AdminSkins />} />
                   <Route path="*" element={<NotFound />} />

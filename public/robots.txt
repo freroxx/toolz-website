@@ -1,7 +1,130 @@
+# Toolz welcomes search engines and AI crawlers/agents. Everything public is
+# allowed; only admin pages, non-content API endpoints and the password-reset
+# page are disallowed. Allow: /api/news-rss (the public news RSS feed) is
+# listed before Disallow: /api/ and wins by longest-match (RFC 9309).
+
+User-agent: GPTBot
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: OAI-SearchBot
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: ChatGPT-User
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: ClaudeBot
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: Claude-User
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: anthropic-ai
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: Googlebot
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: Google-Extended
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: PerplexityBot
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: Applebot
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: Applebot-Extended
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: Bingbot
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: DuckDuckBot
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: CCBot
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: cohere-ai
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: Meta-ExternalAgent
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
+User-agent: Amazonbot
+Allow: /
+Allow: /api/news-rss
+Disallow: /admin/
+Disallow: /api/
+Disallow: /reset
+
 User-agent: *
 Allow: /
 Allow: /api/news-rss
-Allow: /api/info
 Disallow: /admin/
 Disallow: /api/
 Disallow: /reset

@@ -515,7 +515,9 @@ function versionEligibleLocal(item: Record<string, unknown>, appVersion: string)
 }
 
 const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
-const IMAGE_ALLOWED_HOSTS = ['i.ibb.co', 'ibb.co'];
+// Direct image hosts only: bare ibb.co serves landing pages, not images,
+// and CSP img-src + the docs renderer allowlist permit i.ibb.co alone.
+const IMAGE_ALLOWED_HOSTS = ['i.ibb.co'];
 
 /**
  * Image upload for the news editor (migrated from /api/news-image).

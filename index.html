@@ -19,6 +19,64 @@
 
     <script>
       (function () {
+        // Boot watchdog + one-shot self-heal, registered first in its own
+        // try/catch so a storage/theme failure below can never disarm it.
+        // If the app bundle never mounts (stale cached HTML pointing at
+        // deleted hashed chunks, blocked script, crashed tab), reveal the
+        // fallback's error note and attempt ONE cache-busting reload. The
+        // sessionStorage guard plus the retry marker left in the URL make
+        // a loop impossible: a second failure stays on the honest error.
+        try {
+          var RETRY_KEY = "toolz-boot-retry";
+          var retryUrl = function () {
+            try {
+              var u = new URL(window.location.href);
+              u.searchParams.set("toolz_boot_retry", String(Date.now()));
+              return u.toString();
+            } catch (e) {
+              return (
+                window.location.pathname +
+                "?toolz_boot_retry=" +
+                Date.now() +
+                window.location.hash
+              );
+            }
+          };
+          var alreadyRetried = function () {
+            try {
+              if (window.sessionStorage.getItem(RETRY_KEY)) return true;
+            } catch (e) {}
+            return /[?&]toolz_boot_retry=/.test(window.location.search || "");
+          };
+          window.setTimeout(function () {
+            try {
+              if (!document.getElementById("boot-fallback")) {
+                // App mounted: forget the retry so a later stuck load in
+                // this tab can self-heal again.
+                try {
+                  window.sessionStorage.removeItem(RETRY_KEY);
+                } catch (e) {}
+                return;
+              }
+              var note = document.getElementById("boot-error");
+              if (note) note.hidden = false;
+              var reloadLink = document.getElementById("boot-reload");
+              if (reloadLink) reloadLink.setAttribute("href", retryUrl());
+              if (alreadyRetried()) return;
+              try {
+                window.sessionStorage.setItem(RETRY_KEY, "1");
+              } catch (e) {}
+              // Short grace for a slow-but-alive mount to land (it removes
+              // #boot-fallback) before the reload fires.
+              window.setTimeout(function () {
+                try {
+                  if (!document.getElementById("boot-fallback")) return;
+                  window.location.replace(retryUrl());
+                } catch (e) {}
+              }, 2000);
+            } catch (e) {}
+          }, 12000);
+        } catch (e) {}
         try {
           var skin = localStorage.getItem("toolz-site-skin") || "site-default";
           // Mirror SkinProvider: an explicit LIGHT/DARK preference wins over
@@ -37,15 +95,6 @@
           var root = document.documentElement;
           root.setAttribute("data-theme", resolved);
           root.style.colorScheme = resolved;
-          // Boot watchdog: if the app bundle never mounts (blocked script,
-          // chunk failure, crashed tab), surface the reload path that sits
-          // inside the static fallback instead of leaving a blank page.
-          window.setTimeout(function () {
-            if (document.getElementById("boot-fallback")) {
-              var note = document.getElementById("boot-error");
-              if (note) note.hidden = false;
-            }
-          }, 12000);
           var meta = document.querySelector('meta[name="theme-color"]');
           if (!meta) return;
           if (skin === "site-default") {
@@ -63,6 +112,8 @@
     <link rel="alternate icon" type="image/png" sizes="32x32" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/favicon.png" />
     <link rel="alternate" type="application/rss+xml" title="Toolz news" href="/api/news-rss" />
+    <link rel="alternate" type="text/plain" title="Toolz llms.txt: index for AI agents and search engines" href="/llms.txt" />
+    <link rel="alternate" type="text/plain" title="Toolz llms-full.txt: full documentation text" href="/llms-full.txt" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Toolz" />
@@ -157,18 +208,42 @@
           50+ precision Android tools in one free, open-source APK. Offline-first, encrypted
           vaults, no ads, no tracking.
         </p>
-        <nav aria-label="Toolz" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px">
+        <nav aria-label="Toolz sections" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px;max-width:640px">
+          <a href="/" style="display:inline-flex;min-height:44px;align-items:center;padding:10px 22px;border-radius:999px;border:1px solid #4C4359;color:#F3EAFF;font-weight:600;font-size:15px;text-decoration:none">Home</a>
+          <a href="/tools" style="display:inline-flex;min-height:44px;align-items:center;padding:10px 22px;border-radius:999px;border:1px solid #4C4359;color:#F3EAFF;font-weight:600;font-size:15px;text-decoration:none">Tools</a>
           <a href="/downloads" style="display:inline-flex;min-height:44px;align-items:center;padding:10px 22px;border-radius:999px;background:#D5B9EE;color:#2A0C4A;font-weight:700;font-size:15px;text-decoration:none">Download APK</a>
-          <a href="/news" style="display:inline-flex;min-height:44px;align-items:center;padding:10px 22px;border-radius:999px;border:1px solid #4C4359;color:#F3EAFF;font-weight:600;font-size:15px;text-decoration:none">News</a>
           <a href="/specs" style="display:inline-flex;min-height:44px;align-items:center;padding:10px 22px;border-radius:999px;border:1px solid #4C4359;color:#F3EAFF;font-weight:600;font-size:15px;text-decoration:none">Phone specs</a>
+          <a href="/news" style="display:inline-flex;min-height:44px;align-items:center;padding:10px 22px;border-radius:999px;border:1px solid #4C4359;color:#F3EAFF;font-weight:600;font-size:15px;text-decoration:none">News</a>
+          <a href="/docs" style="display:inline-flex;min-height:44px;align-items:center;padding:10px 22px;border-radius:999px;border:1px solid #4C4359;color:#F3EAFF;font-weight:600;font-size:15px;text-decoration:none">Docs</a>
+          <a href="/privacy" style="display:inline-flex;min-height:44px;align-items:center;padding:10px 22px;border-radius:999px;border:1px solid #4C4359;color:#F3EAFF;font-weight:600;font-size:15px;text-decoration:none">Privacy</a>
+          <a href="https://github.com/freroxx/toolz/releases" style="display:inline-flex;min-height:44px;align-items:center;padding:10px 22px;border-radius:999px;border:1px solid #4C4359;color:#F3EAFF;font-weight:600;font-size:15px;text-decoration:none">GitHub Releases</a>
+          <a href="/llms.txt" title="Plain-text index of the Toolz site, tools, and documentation for AI agents" style="display:inline-flex;min-height:44px;align-items:center;padding:10px 22px;border-radius:999px;border:1px solid #4C4359;color:#F3EAFF;font-weight:600;font-size:15px;text-decoration:none">Docs index (llms.txt)</a>
+          <a href="/llms-full.txt" title="Every Toolz document as plain text in one file, no JavaScript needed" style="display:inline-flex;min-height:44px;align-items:center;padding:10px 22px;border-radius:999px;border:1px solid #4C4359;color:#F3EAFF;font-weight:600;font-size:15px;text-decoration:none">All documentation (text)</a>
         </nav>
         <p id="boot-error" hidden style="margin:8px 0 0;font-size:14px;line-height:1.5;color:#FFB785;max-width:480px">
-          The interactive page did not start. Try reloading, or open
-          <a href="/downloads" style="color:#D5B9EE;font-weight:700">/downloads</a> directly.
+          The interactive Toolz site did not start on this device, so this is a
+          static fallback page — not the full site.
+          <a id="boot-reload" href="/" style="color:#D5B9EE;font-weight:700">Reload the page</a>
+          to try again, or jump straight to
+          <a href="/" style="color:#D5B9EE;font-weight:700">Home</a> ·
+          <a href="/tools" style="color:#D5B9EE;font-weight:700">Tools</a> ·
+          <a href="/downloads" style="color:#D5B9EE;font-weight:700">Downloads</a> ·
+          <a href="/specs" style="color:#D5B9EE;font-weight:700">Phone specs</a> ·
+          <a href="/news" style="color:#D5B9EE;font-weight:700">News</a> ·
+          <a href="/docs" style="color:#D5B9EE;font-weight:700">Docs</a> ·
+          <a href="/privacy" style="color:#D5B9EE;font-weight:700">Privacy</a> ·
+          <a href="https://github.com/freroxx/toolz/releases" style="color:#D5B9EE;font-weight:700">GitHub Releases</a>.
         </p>
         <noscript>
-          <p style="margin:0;font-size:14px;color:#C5B4DB">
-            Toolz needs JavaScript for the interactive site. Get the app from
+          <p style="margin:0;font-size:14px;line-height:1.5;color:#C5B4DB;max-width:520px">
+            Toolz needs JavaScript for the interactive site. You can still open
+            <a href="/" style="color:#D5B9EE;font-weight:700">Home</a>,
+            <a href="/tools" style="color:#D5B9EE;font-weight:700">Tools</a>,
+            <a href="/downloads" style="color:#D5B9EE;font-weight:700">Downloads</a>,
+            <a href="/specs" style="color:#D5B9EE;font-weight:700">Phone specs</a>,
+            <a href="/news" style="color:#D5B9EE;font-weight:700">News</a>,
+            <a href="/docs" style="color:#D5B9EE;font-weight:700">Docs</a>,
+            <a href="/privacy" style="color:#D5B9EE;font-weight:700">Privacy</a>, or get the app from
             <a href="https://github.com/freroxx/toolz/releases" style="color:#D5B9EE;font-weight:700">GitHub Releases</a>.
           </p>
         </noscript>
