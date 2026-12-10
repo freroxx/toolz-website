@@ -110,7 +110,15 @@ async function postBot<T>(action: string, pw: string, extra?: Record<string, unk
 function failureText(err: unknown, action: string): string {
   const msg = err instanceof ApiError ? err.message : 'Unexpected response from the server';
   const clean = msg.endsWith('.') ? msg.slice(0, -1) : msg;
-  return `${action}: ${clean}. Check the connection, then try again.`;
+  const hint =
+    err instanceof ApiError && err.status === 429
+      ? 'Wait a moment, then try again.'
+      : 'Check the connection, then try again.';
+  return `${action}: ${clean}. ${hint}`;
+}
+
+function isTransientStatus(status: number): boolean {
+  return status === 0 || status === 429 || status >= 500;
 }
 
 function authText(err: unknown): string {
@@ -165,15 +173,38 @@ export default function DeviceFinder() {
   const [log, setLog] = useState<LogEntry[]>([]);
   const [retryingDevId, setRetryingDevId] = useState<string | null>(null);
   const [resetArmed, setResetArmed] = useState(false);
+  const [failuresStale, setFailuresStale] = useState(false);
+  const [looping, setLooping] = useState(false);
 
   const pwRef = useRef('');
   const pwInputRef = useRef<HTMLInputElement | null>(null);
   const runningRef = useRef(false);
   const loopActiveRef = useRef(false);
+  const loopGenRef = useRef(0);
+  const busyRef = useRef<string | null>(null);
+  const retryingRef = useRef<string | null>(null);
+  const failuresRef = useRef<Failure[]>([]);
+  const stateVersionRef = useRef(0);
   const mountedRef = useRef(true);
   const logKeyRef = useRef(0);
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sleepRef = useRef<{ id: ReturnType<typeof setTimeout>; done: () => void } | null>(null);
+
+  // Synchronous busy mirror: state updates are async, so a second click in
+  // the same tick would otherwise slip past a `busy` guard and double-fire.
+  function markBusy(v: string | null) {
+    busyRef.current = v;
+    setBusy(v);
+  }
+
+  function markRetrying(v: string | null) {
+    retryingRef.current = v;
+    setRetryingDevId(v);
+  }
+
+  function markFailuresStale() {
+    if (failuresRef.current.length > 0) setFailuresStale(true);
+  }
 
   const running = state?.status === 'running';
 
@@ -326,7 +357,7 @@ export default function DeviceFinder() {
   async function handleUnlock(e: React.FormEvent) {
     e.preventDefault();
     if (busy === 'unlock' || !pw) return;
-    setBusy('unlock');
+    markBusy('unlock');
     setAuthError(null);
     setBanner(null);
     pwRef.current = pw;
@@ -352,13 +383,13 @@ export default function DeviceFinder() {
       // Focus stays in the password field so the fix is immediate.
       pwInputRef.current?.focus();
     } finally {
-      if (mountedRef.current) setBusy(null);
+      if (mountedRef.current) markBusy(null);
     }
   }
 
   async function handleStart() {
     if (busy || running) return;
-    setBusy('start');
+    markBusy('start');
     setBanner(null);
     try {
       const next = await postBot<BotState>('bot-start', pwRef.current);
@@ -373,13 +404,13 @@ export default function DeviceFinder() {
       if (err instanceof ApiError && isAuthStatus(err.status)) handleAuthFailure(err);
       else setBanner(failureText(err, 'Start failed'));
     } finally {
-      if (mountedRef.current) setBusy(null);
+      if (mountedRef.current) markBusy(null);
     }
   }
 
   async function handlePause() {
     if (busy || !running) return;
-    setBusy('pause');
+    markBusy('pause');
     setBanner(null);
     // Stop the local loop first so it exits after the in-flight step.
     runningRef.current = false;
@@ -393,13 +424,13 @@ export default function DeviceFinder() {
       if (err instanceof ApiError && isAuthStatus(err.status)) handleAuthFailure(err);
       else setBanner(failureText(err, 'Pause failed'));
     } finally {
-      if (mountedRef.current) setBusy(null);
+      if (mountedRef.current) markBusy(null);
     }
   }
 
   async function handleStepOnce() {
     if (busy || running) return;
-    setBusy('step');
+    markBusy('step');
     setBanner(null);
     try {
       const step = await postBot<StepResponse>('bot-step', pwRef.current);
@@ -430,13 +461,13 @@ export default function DeviceFinder() {
       if (err instanceof ApiError && isAuthStatus(err.status)) handleAuthFailure(err);
       else setBanner(failureText(err, 'Step failed'));
     } finally {
-      if (mountedRef.current) setBusy(null);
+      if (mountedRef.current) markBusy(null);
     }
   }
 
   async function handleRefresh() {
     if (busy) return;
-    setBusy('refresh');
+    markBusy('refresh');
     setBanner(null);
     try {
       const fresh = await fetchState();
@@ -447,7 +478,7 @@ export default function DeviceFinder() {
       if (err instanceof ApiError && isAuthStatus(err.status)) handleAuthFailure(err);
       else setBanner(failureText(err, 'State refresh failed'));
     } finally {
-      if (mountedRef.current) setBusy(null);
+      if (mountedRef.current) markBusy(null);
     }
   }
 
@@ -464,7 +495,7 @@ export default function DeviceFinder() {
     }
     disarmReset();
     void (async () => {
-      setBusy('reset');
+      markBusy('reset');
       setBanner(null);
       runningRef.current = false;
       try {
@@ -478,14 +509,14 @@ export default function DeviceFinder() {
         if (err instanceof ApiError && isAuthStatus(err.status)) handleAuthFailure(err);
         else setBanner(failureText(err, 'Reset failed'));
       } finally {
-        if (mountedRef.current) setBusy(null);
+        if (mountedRef.current) markBusy(null);
       }
     })();
   }
 
   async function handleRetry(failure: Failure) {
     if (busy || retryingDevId) return;
-    setRetryingDevId(failure.devId);
+    markRetrying(failure.devId);
     setBanner(null);
     try {
       const resp = await postBot<RetryResponse>('bot-retry', pwRef.current, { devId: failure.devId });
@@ -510,7 +541,7 @@ export default function DeviceFinder() {
       if (err instanceof ApiError && isAuthStatus(err.status)) handleAuthFailure(err);
       else setBanner(failureText(err, 'Retry failed'));
     } finally {
-      if (mountedRef.current) setRetryingDevId(null);
+      if (mountedRef.current) markRetrying(null);
     }
   }
 

@@ -20,8 +20,10 @@ import { randomUUID } from 'node:crypto';
 // daily seeder) and persists counters. Auth already passed in sync-devices
 // (cron bearer or SYNC_PASSWORD with lockout) before dispatch reaches here.
 
-const BOT_STATE_KEY = 'bot:state';
-const BOT_FAILURES_KEY = 'bot:failures';
+const BOT_STATE_KEY = 'bot:v2:state';
+const BOT_FAILURES_KEY = 'bot:v2:failures';
+const LEGACY_BOT_STATE_KEY = 'bot:state';
+const LEGACY_BOT_FAILURES_KEY = 'bot:failures';
 const GSM_CURSOR_KEY = 'sync:gsm_cursor';
 const SINGLE_FETCH_TIMEOUT_MS = 15_000;
 
@@ -121,6 +123,18 @@ async function listFailures(
   return out.slice(0, 50);
 }
 
+async function cleanupLegacyBotKeys(redis: Redis): Promise<void> {
+  try {
+    const failuresExists = Number(await redis.exists(LEGACY_BOT_FAILURES_KEY).catch(() => 0)) > 0;
+    const stateExists = Number(await redis.exists(LEGACY_BOT_STATE_KEY).catch(() => 0)) > 0;
+    if (!failuresExists && !stateExists) return;
+    await redis.del(LEGACY_BOT_FAILURES_KEY, LEGACY_BOT_STATE_KEY);
+    console.info('[device-bot] deleted legacy bot keys bot:failures bot:state');
+  } catch {
+    // Cleanup is best effort. The v2 keys stay isolated either way.
+  }
+}
+
 async function recordFailure(
   redis: Redis,
   devId: string,
@@ -183,6 +197,10 @@ export async function handleBotAction(
   redis: Redis,
   action: string,
 ): Promise<boolean> {
+  if (action === 'bot-start') {
+    await cleanupLegacyBotKeys(redis);
+  }
+
   if (action === 'bot-state') {
     await stateResponse(redis, res, await readState(redis));
     return true;

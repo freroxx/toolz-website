@@ -5,6 +5,81 @@ import { clientIp, guardAdminOrigin, methodGuard, sendError, sendJson } from './
 import { isAuthLocked, recordAuthFailure, clearAuthFailures } from './_lib/ratelimit.js';
 import { seedSpecsHandler } from './_lib/seed-specs.js';
 import { handleBotAction } from './_lib/device-bot.js';
+import { getRawCatalog, parseCatalogDevices } from './_lib/gsmarena.js';
+
+const BRAND_ALIASES: Readonly<Record<string, string>> = {
+  lge: 'lg',
+  tct: 'alcatel',
+  samsung: 'samsung',
+  hp: 'hp',
+  redmi: 'xiaomi',
+  poco: 'xiaomi',
+  bqru: 'bq',
+  'sony ericsson': 'sony',
+};
+
+const EXCLUDED_SUBSTRINGS = [
+  'android tv',
+  'google tv',
+  'fire tv',
+  'apple tv',
+  'bravia',
+  'chromecast',
+  'mi tv',
+  'shield tv',
+  'nvidia shield',
+  'wear os',
+  'smartwatch',
+  'mi band',
+  'galaxy fit',
+  'fitbit',
+  'amazfit band',
+  'huawei band',
+  'honor band',
+  'chromebook',
+  'chromebox',
+  'chromebase',
+  'automotive',
+  'android auto',
+  'echo dot',
+  'echo show',
+  'nest hub',
+  'nest mini',
+  'homepod',
+  'google home',
+] as const;
+
+export function isPhoneOrTabletDevice(brand: string, name: string, model: string): boolean {
+  const combined = `${brand} ${name} ${model}`.toLowerCase();
+  if (/\btv\b/.test(combined)) return false;
+  if (/\bwatch\b/.test(combined)) return false;
+  return !EXCLUDED_SUBSTRINGS.some((needle) => combined.includes(needle));
+}
+
+export function normalizeBrandKey(brand: string): string {
+  return brand.toLowerCase().trim().replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export function brandAllowedByCatalog(
+  brand: string,
+  catalogBrandsLower: ReadonlySet<string>,
+): boolean {
+  const lower = brand.toLowerCase().trim().replace(/\s+/g, ' ');
+  const normalized = normalizeBrandKey(brand);
+  const coreBeforeParen = lower.split('(')[0].trim().replace(/\s+/g, ' ');
+  const parenMatch = lower.match(/\(([^)]*)\)/);
+  const parenContent = parenMatch ? parenMatch[1].trim().replace(/\s+/g, ' ') : '';
+  const candidates = [
+    normalized,
+    coreBeforeParen,
+    parenContent,
+    BRAND_ALIASES[normalized],
+    BRAND_ALIASES[coreBeforeParen],
+  ];
+  return candidates.some(
+    (candidate) => candidate !== undefined && candidate !== '' && catalogBrandsLower.has(candidate),
+  );
+}
 
 function buildModelKeys(manufacturer: string, marketName: string, model: string): Array<[string, string]> {
   const fullName = manufacturer ? `${manufacturer} ${marketName}` : marketName;
@@ -73,14 +148,48 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const rawDevices = (await response.json()) as Array<Record<string, unknown>>;
   let processedKeys = 0;
+  let keptDevices = 0;
+  let excludedDevices = 0;
   let chunkCount = 0;
   let pipe = redis.pipeline();
+
+  let brandFilter: ReadonlySet<string> | null = null;
+  try {
+    const rawCatalog = await getRawCatalog(redis);
+    const catalogDevices = parseCatalogDevices(rawCatalog);
+    const catalogBrandSet = new Set<string>();
+    for (const entry of catalogDevices) {
+      const lowered = String(entry.brand).toLowerCase().trim();
+      if (lowered) catalogBrandSet.add(lowered);
+    }
+    if (catalogBrandSet.size > 0) brandFilter = catalogBrandSet;
+  } catch {
+    brandFilter = null;
+  }
 
   for (const item of rawDevices) {
     const manufacturer = String(item.brand || item.manufacturer || '').trim();
     const marketName = String(item.name || item.market_name || '').trim();
     const model = String(item.model || '').trim();
     if (!marketName) continue;
+
+    const excluded =
+      !isPhoneOrTabletDevice(manufacturer, marketName, model) ||
+      (brandFilter !== null && !brandAllowedByCatalog(manufacturer, brandFilter));
+    if (excluded) {
+      excludedDevices++;
+      for (const [key] of buildModelKeys(manufacturer, marketName, model)) {
+        pipe.del(key);
+        chunkCount++;
+        if (chunkCount >= 2000) {
+          await pipe.exec();
+          pipe = redis.pipeline();
+          chunkCount = 0;
+        }
+      }
+      continue;
+    }
+    keptDevices++;
 
     for (const [key, value] of buildModelKeys(manufacturer, marketName, model)) {
       pipe.set(key, value);
@@ -100,5 +209,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     success: true,
     processedKeys,
     sourceDevices: rawDevices.length,
+    keptDevices,
+    excludedDevices,
   });
 }
