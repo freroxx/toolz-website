@@ -20,7 +20,11 @@ import {
   indexKey,
   isInvalidSpecQuery,
   isSpecPayload,
+  normalizeDeviceName,
+  normalizeSourceSlug,
+  payloadDevId,
   payloadMatchesIndex,
+  sourceSlug,
   type CatalogResponse,
   type DevicebotSuggestion,
   type IndexDeviceEntry,
@@ -112,11 +116,20 @@ function nextPageParam(
     if (!specsExhausted) {
       return { phase: "specs", specsOffset: specsNext, indexOffset: lastParam.indexOffset };
     }
-    // Empty or short specs page: continue into the index phase whenever
-    // the index still has devices (indexTotal known from page 1).
+    // Specs exhausted. A present indexTotal of 0 is a valid empty index:
+    // end here with both counts. An absent indexTotal (undefined) means
+    // the catalog lookup failed, which is retryable: probe the index
+    // phase once instead of ending on specs alone.
     const idxTotal = knownIndexTotal(lastPage, pages);
     if (idxTotal === 0) return undefined;
-    return { phase: "index", specsOffset: specsNext, indexOffset: lastParam.indexOffset };
+    // Index-phase specs requests start deliberately beyond the end of
+    // the specs set (raw fetched count, at least the known total when
+    // there is one) so the server returns an empty specs slice instead
+    // of re-sending the last specs page; dedupe by device key in the
+    // flattened accumulation guards against duplicates regardless.
+    const specsBeyondEnd =
+      typeof lastPage.total === "number" ? Math.max(specsNext, lastPage.total) : specsNext;
+    return { phase: "index", specsOffset: specsBeyondEnd, indexOffset: lastParam.indexOffset };
   }
   const rawIndexCount = Array.isArray(lastPage.indexDevices) ? lastPage.indexDevices.length : 0;
   if (rawIndexCount === 0) return undefined;
@@ -127,9 +140,10 @@ function nextPageParam(
       ? { phase: "index", specsOffset: lastParam.specsOffset, indexOffset: nextIndexOffset }
       : undefined;
   }
-  return rawIndexCount < INDEX_PAGE_SIZE
-    ? undefined
-    : { phase: "index", specsOffset: lastParam.specsOffset, indexOffset: nextIndexOffset };
+  // The single index probe also omitted indexTotal: catalog failure is
+  // still unknown, so stop paging here. The end state falls back to
+  // specs-only copy while the hero keeps any remembered index total.
+  return undefined;
 }
 
 /* ── Page ───────────────────────────────────────────────────────────────
@@ -167,6 +181,17 @@ const SpecPage = () => {
   const [extraOrigin, setExtraOrigin] = useState(() => new Map<string, string>());
   const [failedIndexKeys, setFailedIndexKeys] = useState(() => new Set<string>());
   const enrichmentOriginRef = useRef<string | null>(null);
+  // Ref mirrors read by the enrichment dialog close handler, which can
+  // fire after the extras state that produced its closure has moved on.
+  const enrichedExtrasRef = useRef<SpecPayload[]>([]);
+  enrichedExtrasRef.current = enrichedExtras;
+  const extraOriginRef = useRef(extraOrigin);
+  extraOriginRef.current = extraOrigin;
+  // Set only on an enrichment success hand-off to the datasheet dialog:
+  // suppresses the enrichment close-focus restore, and asks the
+  // datasheet dialog to focus its close button on open. Cleared once
+  // the datasheet has mounted (effect below).
+  const detailsHandoffRef = useRef(false);
   // Visual paging over the loaded pages: reveal in PAGE_SIZE steps while
   // the server feeds 60 at a time. Reset whenever query or brand changes.
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -278,7 +303,10 @@ const SpecPage = () => {
               limit: FETCH_SIZE,
               indexLimit: 0,
             })
-          : buildSpecApiUrl({
+          : // specsOffset is already beyond the end of the specs set by
+            // the time the index phase starts, so this slice comes back
+            // empty instead of re-sending the last specs page.
+            buildSpecApiUrl({
               q,
               brand,
               offset: param.specsOffset,
@@ -343,22 +371,82 @@ const SpecPage = () => {
     .reverse()
     .find((p) => typeof p.indexTotal === "number")?.indexTotal;
 
-  // Combined rows: enriched first, then index rows. Enriched-flagged
-  // index entries and entries already covered by a loaded (or fetched)
-  // payload drop their slot; a fetched payload renders in place of the
-  // index row it was loaded from.
+  // Combined rows: enriched first, then index rows. An index entry drops
+  // its slot only when a loaded payload actually matches it; the enriched
+  // flag alone never hides a row, so an enriched entry whose payload was
+  // not loaded (brand divergence, partial loads) still renders as an
+  // index row and its tap reaches the devicebot cache. Match lookup is
+  // by precomputed maps (devId, source slug, normalized name) built once
+  // per pass over the loaded payloads, never per-entry scans. A fetched
+  // extra renders in place of the index row it was loaded from, matched
+  // by match key or by origin.
   const combinedRows = useMemo<CombinedRow[]>(() => {
     const rows: CombinedRow[] = devices.map((device) => ({ kind: "spec", device }));
+
+    type MatchMaps = {
+      byDevId: Map<string, SpecPayload>;
+      bySlug: Map<string, SpecPayload>;
+      byName: Map<string, SpecPayload>;
+    };
+    const buildMatchMaps = (payloads: SpecPayload[]): MatchMaps => {
+      const byDevId = new Map<string, SpecPayload>();
+      const bySlug = new Map<string, SpecPayload>();
+      const byName = new Map<string, SpecPayload>();
+      for (const p of payloads) {
+        const id = payloadDevId(p);
+        if (id && /^\d+$/.test(id) && !byDevId.has(id)) byDevId.set(id, p);
+        const slug = normalizeSourceSlug(sourceSlug(p.source_url ?? ""));
+        if (slug && !bySlug.has(slug)) bySlug.set(slug, p);
+        const name = normalizeDeviceName(p.matched_device ?? "");
+        if (name && !byName.has(name)) byName.set(name, p);
+      }
+      return { byDevId, bySlug, byName };
+    };
+    const findIn = (maps: MatchMaps, entry: IndexDeviceEntry): SpecPayload | undefined => {
+      const entryId = String(entry.devId ?? "").trim();
+      if (entryId && /^\d+$/.test(entryId)) {
+        const hit = maps.byDevId.get(entryId);
+        if (hit) return hit;
+      }
+      const slug = normalizeSourceSlug(sourceSlug(entry.sourceUrl ?? ""));
+      if (slug) {
+        const hit = maps.bySlug.get(slug);
+        if (hit) return hit;
+      }
+      const name = normalizeDeviceName(entry.name ?? "");
+      if (name) {
+        const hit = maps.byName.get(name);
+        if (hit) return hit;
+      }
+      const modelSlug = normalizeSourceSlug(
+        normalizeDeviceName(entry.model ?? "").replace(/\s+/g, "-")
+      );
+      if (modelSlug) {
+        const hit = maps.bySlug.get(modelSlug);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+
+    const deviceMaps = buildMatchMaps(devices);
+    const extraMaps = buildMatchMaps(enrichedExtras);
+    const extraByOrigin = new Map<string, SpecPayload>();
+    for (const x of enrichedExtras) {
+      const origin = extraOrigin.get(deviceKey(x));
+      if (origin && !extraByOrigin.has(origin)) extraByOrigin.set(origin, x);
+    }
+
     const usedExtraKeys = new Set<string>();
     for (const entry of indexEntries) {
-      if (entry.enriched) continue;
-      if (devices.some((d) => payloadMatchesIndex(d, entry))) continue;
-      const extra = enrichedExtras.find(
-        (x) =>
-          !usedExtraKeys.has(deviceKey(x)) &&
-          (payloadMatchesIndex(x, entry) ||
-            extraOrigin.get(deviceKey(x)) === indexKey(entry))
-      );
+      if (findIn(deviceMaps, entry)) continue;
+      const originExtra = extraByOrigin.get(indexKey(entry));
+      let extra: SpecPayload | undefined;
+      if (originExtra && !usedExtraKeys.has(deviceKey(originExtra))) {
+        extra = originExtra;
+      } else {
+        const hit = findIn(extraMaps, entry);
+        if (hit && !usedExtraKeys.has(deviceKey(hit))) extra = hit;
+      }
       if (extra) {
         usedExtraKeys.add(deviceKey(extra));
         rows.push({ kind: "spec", device: extra });
@@ -463,6 +551,7 @@ const SpecPage = () => {
         next.delete(originKey);
         return next;
       });
+      detailsHandoffRef.current = true;
       setDetails(existing ?? payload);
       setIndexDetails(null);
       return;
@@ -494,7 +583,14 @@ const SpecPage = () => {
     );
   }, [devicebotQuery.data, devicebotQuery.isError, indexDetails, deviceByKey]);
 
+  // The hand-off flag is consumed by the datasheet mount render; clear
+  // it once that mount has committed so later opens keep Radix defaults.
+  useEffect(() => {
+    if (details && detailsHandoffRef.current) detailsHandoffRef.current = false;
+  }, [details]);
+
   const openIndexEntry = useCallback((entry: IndexDeviceEntry) => {
+    detailsHandoffRef.current = false;
     const key = indexKey(entry);
     enrichmentOriginRef.current = key;
     setFailedIndexKeys((prev) => {
@@ -516,25 +612,42 @@ const SpecPage = () => {
   }, [devicebotQuery]);
 
   const openSuggestion = useCallback((suggestion: DevicebotSuggestion) => {
-    setIndexDetails({
-      entry: {
-        name: suggestion.name,
-        model: suggestion.model,
-        image: suggestion.image,
-        sourceUrl: suggestion.source_url,
-        enriched: false,
-      },
-      status: "loading",
+    // Attribute the refetch outcome (extra origin, failed badge) to the
+    // suggestion row, not to the index row that produced the suggestions.
+    detailsHandoffRef.current = false;
+    const entry: IndexDeviceEntry = {
+      name: suggestion.name,
+      model: suggestion.model,
+      image: suggestion.image,
+      sourceUrl: suggestion.source_url,
+      enriched: false,
+      devId: "",
+    };
+    const key = indexKey(entry);
+    enrichmentOriginRef.current = key;
+    setFailedIndexKeys((prev) => {
+      if (!prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
     });
+    setIndexDetails({ entry, status: "loading" });
   }, []);
 
-  // Reset visual paging when the query or brand changes, during render so
-  // the old page size never paints a frame of the new result set. A
-  // same-query refetch (data identity only) must not collapse a deep list.
+  // Reset visual paging and enrichment leftovers when the query or brand
+  // changes, during render so the old page size never paints a frame of
+  // the new result set. A same-query refetch (data identity only) must
+  // not collapse a deep list. The enrichment dialog closes with its
+  // entry, whose row may no longer be in the new results.
   const pagingKey = `${filter}|${debouncedSearch}`;
   if (prevPagingKey !== pagingKey) {
     setPrevPagingKey(pagingKey);
     setVisibleCount(PAGE_SIZE);
+    setEnrichedExtras([]);
+    setExtraOrigin(new Map());
+    setFailedIndexKeys(new Set());
+    setIndexDetails(null);
+    enrichmentOriginRef.current = null;
   }
 
   const visibleRows = useMemo(
@@ -587,7 +700,16 @@ const SpecPage = () => {
     );
   };
 
+  const openSpecDetails = (device: SpecPayload) => {
+    detailsHandoffRef.current = false;
+    setDetails(device);
+  };
+
   const specSheetTotal = total ?? devices.length;
+  // A numeric indexTotal (including a valid 0) reports both counts. The
+  // specs-only copy below is reached only when indexTotal is absent
+  // (undefined): the degraded catalog-failure case, where paging has
+  // already stopped after the single index probe.
   const resultsLabel =
     isError && !catalog
       ? "Couldn't load devices"
@@ -597,11 +719,11 @@ const SpecPage = () => {
           ? `${specSheetTotal.toLocaleString()} spec sheets · ${indexTotal.toLocaleString()} devices indexed`
           : typeof total === "number" && total > 0
             ? visibleRows.length === total
-              ? `${total} devices`
-              : `Showing ${visibleRows.length} of ${total} devices`
+              ? `${total.toLocaleString()} devices`
+              : `Showing ${visibleRows.length.toLocaleString()} of ${total.toLocaleString()} devices`
             : loadedCount > PAGE_SIZE
-              ? `Showing ${visibleRows.length} of ${loadedCount} devices`
-              : `${loadedCount} device${loadedCount === 1 ? "" : "s"}`;
+              ? `Showing ${visibleRows.length.toLocaleString()} of ${loadedCount.toLocaleString()} devices`
+              : `${loadedCount.toLocaleString()} device${loadedCount === 1 ? "" : "s"}`;
 
   // Live announcements track the result totals, filter, and query only.
   // The visible "Showing X of Y" count changes on every paged load, and
@@ -613,10 +735,10 @@ const SpecPage = () => {
       : isLoading && !catalog
         ? "Loading devices"
         : typeof indexTotal === "number"
-          ? `${specSheetTotal} spec sheets, ${indexTotal} devices indexed${
+          ? `${specSheetTotal.toLocaleString()} spec sheets, ${indexTotal.toLocaleString()} devices indexed${
               filter !== "All" ? `, ${filter}` : ""
             }${debouncedSearch ? `, for "${debouncedSearch}"` : ""}`
-          : `${total ?? devices.length} device${(total ?? devices.length) === 1 ? "" : "s"}${
+          : `${(total ?? devices.length).toLocaleString()} device${(total ?? devices.length) === 1 ? "" : "s"}${
               filter !== "All" ? `, ${filter}` : ""
             }${debouncedSearch ? `, for "${debouncedSearch}"` : ""}`;
 
@@ -629,7 +751,14 @@ const SpecPage = () => {
   // row, else the index row itself, else search.
   const makeIndexCloseAutoFocus = (entry: IndexDeviceEntry) => (event: Event) => {
     event.preventDefault();
-    const extra = enrichedExtras.find((x) => payloadMatchesIndex(x, entry));
+    // Enrichment handed off to the datasheet dialog: do not pull focus
+    // back to the list behind it. The datasheet focuses on open instead.
+    if (detailsHandoffRef.current) return;
+    const entryKey = indexKey(entry);
+    const extra = enrichedExtrasRef.current.find(
+      (x) =>
+        payloadMatchesIndex(x, entry) || extraOriginRef.current.get(deviceKey(x)) === entryKey
+    );
     if (extra) {
       const opener = [...document.querySelectorAll<HTMLElement>("[data-spec-open]")].find(
         (el) => el.dataset.specOpen === deviceKey(extra)
@@ -666,7 +795,7 @@ const SpecPage = () => {
       <main id="main-content" className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
         {/* Hero: one bold spend (the display headline), everything else
             quiet. The count is the real index size from the API. */}
-        <section className="pb-10 pt-12 sm:pb-12 sm:pt-16">
+        <section className="pb-12 pt-12 sm:pb-14 sm:pt-16">
           <div className="min-w-0 max-w-3xl">
             <h1 className="m3-display-medium m3-display-medium-emphasized text-balance text-on-surface">
               Find any phone and read every spec.
@@ -677,15 +806,21 @@ const SpecPage = () => {
               {typeof indexedTotal === "number" && (
                 <>
                   {" "}
-                  <span className="m3-body-large-emphasized tabular-nums text-on-surface">
-                    {indexedTotal.toLocaleString()} spec sheets
+                  <span className="whitespace-nowrap">
+                    <span className="m3-body-large-emphasized tabular-nums text-on-surface">
+                      {indexedTotal.toLocaleString()}
+                    </span>{" "}
+                    spec sheets
                   </span>{" "}
                   loaded
                   {typeof rememberedIndexTotal === "number" && (
                     <>
                       , with{" "}
-                      <span className="m3-body-large-emphasized tabular-nums text-on-surface">
-                        {rememberedIndexTotal.toLocaleString()} devices
+                      <span className="whitespace-nowrap">
+                        <span className="m3-body-large-emphasized tabular-nums text-on-surface">
+                          {rememberedIndexTotal.toLocaleString()}
+                        </span>{" "}
+                        devices
                       </span>{" "}
                       indexed
                     </>
@@ -757,7 +892,7 @@ const SpecPage = () => {
 
             {/* Results column */}
             <div className="min-w-0 lg:col-start-2 lg:row-start-1">
-              <p className="flex flex-wrap items-center gap-x-2 px-1 pb-5 pt-5 text-[14px] text-on-surface-variant lg:pt-0">
+              <p className="flex flex-wrap items-center gap-x-2 px-1 pb-4 pt-4 text-[14px] text-on-surface-variant lg:pt-0">
                 <span className="font-medium tabular-nums text-on-surface">{resultsLabel}</span>
                 {filter !== "All" && <span>· {filter}</span>}
                 {debouncedSearch && <span>· “{debouncedSearch}”</span>}
@@ -802,7 +937,7 @@ const SpecPage = () => {
                             compareDisabled={
                               compareFull && !compareKeys.has(deviceKey(row.device))
                             }
-                            onOpen={() => setDetails(row.device)}
+                            onOpen={() => openSpecDetails(row.device)}
                             onToggleCompare={() => toggleCompare(row.device)}
                           />
                         ) : (
@@ -907,7 +1042,7 @@ const SpecPage = () => {
             transition={DASH_MOTION.spatial}
             className="pointer-events-none fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] flex justify-center sm:inset-x-0 sm:bottom-6"
           >
-            <div className="pointer-events-auto flex w-full max-w-[540px] items-center gap-2 rounded-[28px] bg-surface-container-highest p-2 pl-3 shadow-lg sm:w-auto sm:max-w-none sm:rounded-full">
+            <div className="pointer-events-auto flex w-full max-w-[540px] items-center gap-1.5 rounded-[28px] bg-surface-container-highest p-1.5 pl-2 shadow-lg sm:w-auto sm:max-w-none sm:gap-2 sm:p-2 sm:pl-3">
               <div className="flex shrink-0 items-center">
                 {compareDevices.map((d, i) => (
                   <button
@@ -928,8 +1063,9 @@ const SpecPage = () => {
                     aria-label={`Remove ${d.matched_device} from compare`}
                     title={`Remove ${d.matched_device}`}
                     className={cn(
-                      "relative -ml-2 h-11 w-11 overflow-hidden rounded-full border-2 border-surface-container-highest bg-white transition-colors duration-200 ease-out first:ml-0 [@media(hover:hover)]:hover:border-primary-container",
-                      FOCUS
+                      "relative -ml-3 h-11 w-11 overflow-hidden rounded-full border-2 border-surface-container-highest bg-white transition-transform duration-200 ease-out motion-reduce:transition-none first:ml-0 active:scale-95 motion-reduce:active:scale-100 sm:-ml-2",
+                      FOCUS,
+                      "focus-visible:ring-offset-surface-container-highest"
                     )}
                     style={{ zIndex: 10 - i }}
                   >
@@ -957,8 +1093,9 @@ const SpecPage = () => {
                   onClick={() => setCompareList([])}
                   aria-label="Clear compare"
                   className={cn(
-                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-error/10 [@media(hover:hover)]:hover:text-error",
-                    FOCUS
+                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors duration-200 ease-out motion-reduce:transition-none active:bg-error/15 [@media(hover:hover)]:hover:bg-error/10 [@media(hover:hover)]:hover:text-error",
+                    FOCUS,
+                    "focus-visible:ring-offset-surface-container-highest"
                   )}
                 >
                   <Trash2 size={16} />
@@ -967,7 +1104,10 @@ const SpecPage = () => {
                   data-compare-open="true"
                   onClick={() => compareList.length >= 2 && setCompareOpen(true)}
                   disabled={compareList.length < 2}
-                  className={cn(BTN_FILLED, "h-11 flex-1 px-5 sm:flex-none")}
+                  className={cn(
+                    BTN_FILLED,
+                    "h-11 flex-1 px-4 sm:flex-none sm:px-5 focus-visible:ring-offset-surface-container-highest"
+                  )}
                 >
                   <ArrowLeftRight size={15} />
                   Compare
@@ -983,6 +1123,7 @@ const SpecPage = () => {
         {detailsDevice && (
           <SpecDetailsDialog
             device={detailsDevice}
+            focusCloseOnOpen={detailsHandoffRef.current}
             compareSelected={compareKeys.has(deviceKey(detailsDevice))}
             compareDisabled={compareFull && !compareKeys.has(deviceKey(detailsDevice))}
             onToggleCompare={() => toggleCompare(detailsDevice)}

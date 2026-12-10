@@ -1,7 +1,9 @@
 import { useMemo, useRef } from "react";
-import { Check, ExternalLink, Plus, RefreshCw, Search, Trash2, WifiOff, X } from "lucide-react";
+import { m as motion, useReducedMotion } from "framer-motion";
+import { Check, ExternalLink, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { DASH_MOTION } from "@/lib/motion";
 import { isSafeWebHref } from "@/lib/newsStyle";
 import {
   MAX_COMPARE,
@@ -23,32 +25,54 @@ import {
   DIALOG_CHROME,
   FOCUS,
 } from "./spec-tokens";
-import { DeviceImage, FactRow, SectionIcon, StateCard } from "./spec-ui";
+import { DeviceImage, FactRow, SectionIcon } from "./spec-ui";
+
+/* GSMArena source links only: https on gsmarena.com or a subdomain of it,
+   on top of the generic safe-href gate. Anything else renders no anchor. */
+function isGsmarenaHttpsHref(url: string): boolean {
+  if (!url || !isSafeWebHref(url)) return false;
+  try {
+    const parsed = new URL(url.trim());
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === "gsmarena.com" || host.endsWith(".gsmarena.com");
+  } catch {
+    return false;
+  }
+}
 
 /* ── Datasheet dialog ───────────────────────────────────────────────────
    Full-screen sheet on phones, large adaptive dialog on sm+. The header
    and the action footer stay pinned (shrink-0) around a min-h-0 flex-1
    scroll region, so compare/source actions can never be stranded below
-   the fold on short landscape viewports. Sections are flat tonal tables:
-   one 28dp surface per section, hairline row dividers, no icon chips. */
+   the fold on short landscape viewports. The sticky summary aside is
+   capped below the dialog chrome and scrolls internally, so its fact
+   rows stay reachable when the viewport is short. Sections are flat
+   tonal tables: one 28dp surface per section, hairline row dividers. */
 export const SpecDetailsDialog = ({
   device,
   compareSelected,
   compareDisabled,
   onToggleCompare,
   onCloseAutoFocus,
+  focusCloseOnOpen = false,
 }: {
   device: SpecPayload;
   compareSelected: boolean;
   compareDisabled: boolean;
   onToggleCompare: () => void;
   onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
+  /* Enrichment hand-off only: the close button Radix renders after the
+     children is not the first focusable here (section nav is), so an
+     enrichment success explicitly lands focus on it instead. */
+  focusCloseOnOpen?: boolean;
 }) => {
   const sections = Object.entries(device.specifications ?? {}).filter(
     ([, data]) => Object.keys(data ?? {}).length > 0
   );
   const sourceUrl = device.source_url?.trim() ?? "";
   const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   // Scroll only the dialog's own container (not the page behind it), landing
   // below the sticky section nav (row 44px + py-3 = 68px, plus 8px breathing).
@@ -69,7 +93,22 @@ export const SpecDetailsDialog = ({
 
   return (
     <DialogContent
+      ref={contentRef}
       onCloseAutoFocus={onCloseAutoFocus}
+      onOpenAutoFocus={
+        focusCloseOnOpen
+          ? (event) => {
+              event.preventDefault();
+              const root = contentRef.current;
+              if (!root) return;
+              const buttons = [...root.querySelectorAll<HTMLButtonElement>("button")];
+              const closeButton =
+                buttons.find((b) => b.textContent?.trim() === "Close") ??
+                buttons[buttons.length - 1];
+              (closeButton ?? root).focus({ preventScroll: true });
+            }
+          : undefined
+      }
       className={cn(
         "flex h-[100dvh] max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 bg-surface-container-low p-0 shadow-2xl sm:mx-auto sm:h-auto sm:max-h-[92dvh] sm:w-[94vw] sm:rounded-[28px] lg:max-w-6xl",
         DIALOG_CHROME
@@ -89,7 +128,7 @@ export const SpecDetailsDialog = ({
       {/* Scrollable body */}
       <div ref={scrollRef} className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div className="grid lg:grid-cols-[320px_minmax(0,1fr)]">
-          <aside className="p-4 sm:p-6 lg:sticky lg:top-0 lg:self-start lg:border-r lg:border-outline-variant/40">
+          <aside className="custom-scrollbar p-4 sm:p-6 lg:sticky lg:top-0 lg:max-h-[calc(92dvh-176px)] lg:self-start lg:overflow-y-auto lg:border-r lg:border-outline-variant/40 lg:overscroll-contain">
             <DeviceImage device={device} className="mx-auto aspect-[4/3] w-full max-w-[420px] lg:max-w-[280px]" />
 
             <dl className="mx-auto mt-4 w-full max-w-[420px] divide-y divide-outline-variant/30 lg:max-w-none">
@@ -110,7 +149,7 @@ export const SpecDetailsDialog = ({
                     key={section}
                     onClick={() => jumpTo(i)}
                     className={cn(
-                      "inline-flex h-11 shrink-0 items-center rounded-full bg-surface-container-high px-4 text-[14px] font-medium text-on-surface-variant transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-surface-container-highest [@media(hover:hover)]:hover:text-on-surface",
+                      "inline-flex h-11 shrink-0 items-center rounded-full bg-surface-container px-4 text-[14px] font-medium text-on-surface-variant transition-colors duration-200 ease-out motion-reduce:transition-none [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface active:bg-on-surface/[0.08]",
                       FOCUS
                     )}
                   >
@@ -173,17 +212,17 @@ export const SpecDetailsDialog = ({
                 ? `Compare is full (${MAX_COMPARE} devices)`
                 : undefined
             }
-            className={cn(compareSelected ? BTN_TONAL : BTN_FILLED, "h-12 flex-1 px-6 sm:flex-none")}
+            className={cn(compareSelected ? BTN_TONAL : BTN_FILLED, "h-12 flex-1 px-4 sm:flex-none sm:px-6")}
           >
             {compareSelected ? <Check size={16} strokeWidth={2.5} /> : <Plus size={16} />}
             {compareSelected ? "Added to compare" : "Add to compare"}
           </button>
-          {sourceUrl && isSafeWebHref(sourceUrl) && (
+          {sourceUrl && isGsmarenaHttpsHref(sourceUrl) && (
             <a
               href={sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={cn(BTN_OUTLINED, "h-12 flex-1 px-6 sm:flex-none")}
+              className={cn(BTN_OUTLINED, "h-12 flex-1 px-4 sm:flex-none sm:px-6")}
             >
               View on GSMArena
               <ExternalLink size={14} />
@@ -196,38 +235,50 @@ export const SpecDetailsDialog = ({
 };
 
 /* ── Datasheet loading skeleton ─────────────────────────────────────────
-   Mirrors the SpecDetailsDialog geometry (aside image, fact rows, section
-   blocks) so the loading state occupies the same shape as the sheet that
-   replaces it. */
+   Mirrors the SpecDetailsDialog geometry (header handled by the caller,
+   image well, fact rows, section nav chips, section cards) so the
+   loading state occupies the same shape as the sheet that replaces it,
+   at phone full-screen and desktop dialog widths alike. */
 export const SpecDetailsSkeleton = ({ name }: { name: string }) => (
   <>
     <p className="sr-only">Loading specifications for {name}</p>
     <div aria-hidden="true" className="grid lg:grid-cols-[320px_minmax(0,1fr)]">
-      <aside className="p-4 sm:p-6 lg:sticky lg:top-0 lg:self-start lg:border-r lg:border-outline-variant/40">
+      <aside className="custom-scrollbar p-4 sm:p-6 lg:sticky lg:top-0 lg:max-h-[calc(92dvh-176px)] lg:self-start lg:overflow-y-auto lg:border-r lg:border-outline-variant/40 lg:overscroll-contain">
         <div className="mx-auto aspect-[4/3] w-full max-w-[420px] animate-pulse rounded-[16px] bg-surface-container-high motion-reduce:animate-none lg:max-w-[280px]" />
-        <div className="mx-auto mt-4 w-full max-w-[420px] space-y-3 lg:max-w-none">
+        <div className="mx-auto mt-4 w-full max-w-[420px] divide-y divide-outline-variant/30 lg:max-w-none">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center justify-between gap-4">
+            <div key={i} className="flex items-center justify-between gap-4 py-2.5">
               <div className="h-3 w-16 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
               <div className="h-3 w-24 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
             </div>
           ))}
         </div>
       </aside>
-      <div className="min-w-0 space-y-3 px-4 pb-6 sm:px-6">
-        {[0, 1].map((s) => (
-          <div key={s} className="rounded-[28px] bg-surface-container p-5 sm:p-6">
-            <div className="h-5 w-32 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
-            <div className="mt-4 space-y-3">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="flex items-center justify-between gap-4">
-                  <div className="h-3 w-24 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
-                  <div className="h-3 w-2/5 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
-                </div>
-              ))}
+      <div className="min-w-0">
+        <div className="flex gap-2 overflow-hidden px-4 py-3 sm:px-6">
+          {[96, 128, 80].map((w, i) => (
+            <div
+              key={i}
+              style={{ width: w }}
+              className="h-11 shrink-0 animate-pulse rounded-full bg-surface-container motion-reduce:animate-none"
+            />
+          ))}
+        </div>
+        <div className="space-y-3 px-4 pb-6 sm:px-6">
+          {[0, 1].map((s) => (
+            <div key={s} className="rounded-[28px] bg-surface-container p-5 sm:p-6">
+              <div className="h-5 w-32 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
+              <div className="mt-2 divide-y divide-outline-variant/25">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="flex items-center justify-between gap-4 py-3">
+                    <div className="h-3 w-24 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
+                    <div className="h-3 w-2/5 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   </>
@@ -236,7 +287,11 @@ export const SpecDetailsSkeleton = ({ name }: { name: string }) => (
 /* ── Enrichment dialog ──────────────────────────────────────────────────
    Loads a full spec sheet for an index row on demand. One dialog root
    across loading, error, and suggestion states; it never renders specs
-   and never offers compare. Success hands off to SpecDetailsDialog. */
+   and never offers compare. Success hands off to SpecDetailsDialog.
+   The device header stays pinned across every state, so a state swap
+   only replaces the body under it (faded with the shared effects preset)
+   instead of moving the device name. Each settled state has one focal
+   point: its heading, with actions or the pick list below it. */
 export const DeviceEnrichmentDialog = ({
   entry,
   status,
@@ -255,13 +310,14 @@ export const DeviceEnrichmentDialog = ({
   onOpenSuggestion: (suggestion: DevicebotSuggestion) => void;
   onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
 }) => {
+  const reduceMotion = useReducedMotion();
   const title =
     status === "error"
       ? "Could not load specifications"
       : status === "suggestion"
         ? `No exact match for ${entry.name}`
         : `${entry.name} specifications`;
-  const safeSourceUrl = sourceUrl && isSafeWebHref(sourceUrl) ? sourceUrl : "";
+  const safeSourceUrl = sourceUrl && isGsmarenaHttpsHref(sourceUrl) ? sourceUrl : "";
   return (
     <DialogContent
       onCloseAutoFocus={onCloseAutoFocus}
@@ -272,58 +328,77 @@ export const DeviceEnrichmentDialog = ({
     >
       <DialogTitle className="sr-only">{title}</DialogTitle>
 
-      {status === "loading" && (
-        <div className="shrink-0 border-b border-outline-variant/40 px-4 pb-4 pt-4 pr-16 sm:px-6 sm:pr-20">
-          <p className="m3-label-medium text-on-surface-variant">{getBrand(entry.name)}</p>
-          <p className="m3-headline-small m3-headline-small-emphasized mt-0.5">{entry.name}</p>
-        </div>
-      )}
+      <div className="shrink-0 border-b border-outline-variant/40 px-4 pb-4 pt-4 pr-16 sm:px-6 sm:pr-20">
+        <p className="m3-label-medium text-on-surface-variant">{getBrand(entry.name)}</p>
+        <p className="m3-headline-small m3-headline-small-emphasized mt-0.5">{entry.name}</p>
+      </div>
 
       <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
         {status === "loading" ? (
           <SpecDetailsSkeleton name={entry.name} />
         ) : (
-          <div className="px-4 py-6 sm:px-6">
-            {status === "error" ? (
-              <StateCard
-                icon={<WifiOff size={24} />}
-                title="Could not load specifications"
-                text={`Check your connection and try again. ${entry.name} is still listed in the index.`}
-              >
-                <button onClick={onRetry} className={cn(BTN_FILLED, "h-12 px-6")}>
-                  <RefreshCw size={15} />
-                  Try again
-                </button>
-                {safeSourceUrl && (
-                  <a
-                    href={safeSourceUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(BTN_OUTLINED, "h-12 px-6")}
-                  >
-                    View on GSMArena
-                    <ExternalLink size={14} />
-                  </a>
-                )}
-              </StateCard>
-            ) : (
-              <StateCard
-                icon={<Search size={24} />}
-                title={`No exact match for ${entry.name}`}
-                text="Try one of these devices."
-              >
-                {(suggestions ?? []).map((s) => (
-                  <button
-                    key={`${s.model}|${s.name}`}
-                    onClick={() => onOpenSuggestion(s)}
-                    className={cn(BTN_OUTLINED, "h-12 min-w-0 max-w-full px-5")}
-                  >
-                    <span className="min-w-0 truncate">{s.name}</span>
-                  </button>
-                ))}
-              </StateCard>
-            )}
-          </div>
+          <motion.div
+            key={status}
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={DASH_MOTION.effects}
+            className="px-4 py-8 sm:px-6 sm:py-10"
+          >
+            <div className="max-w-2xl">
+              {status === "error" ? (
+                <>
+                  <p className="m3-headline-small m3-headline-small-emphasized text-balance">
+                    Could not load specifications
+                  </p>
+                  <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-on-surface-variant">
+                    {`Check your connection and try again. ${entry.name} is still listed in the index.`}
+                  </p>
+                  <div className="mt-6 flex flex-wrap gap-2">
+                    <button onClick={onRetry} className={cn(BTN_FILLED, "h-12 px-6")}>
+                      <RefreshCw size={15} />
+                      Try again
+                    </button>
+                    {safeSourceUrl && (
+                      <a
+                        href={safeSourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={cn(BTN_OUTLINED, "h-12 px-6")}
+                      >
+                        View on GSMArena
+                        <ExternalLink size={14} />
+                      </a>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="m3-headline-small m3-headline-small-emphasized text-balance">
+                    No exact match
+                  </p>
+                  <p className="mt-2 text-[14px] leading-relaxed text-on-surface-variant">
+                    Try one of these devices.
+                  </p>
+                  <div className="mt-5 space-y-2">
+                    {(suggestions ?? []).map((s) => (
+                      <button
+                        key={`${s.model}|${s.name}`}
+                        onClick={() => onOpenSuggestion(s)}
+                        className={cn(
+                          "flex min-h-12 w-full items-center rounded-[16px] bg-surface-container px-4 py-3 text-left transition-colors duration-200 ease-out motion-reduce:transition-none active:bg-on-surface/[0.08] [@media(hover:hover)]:hover:bg-surface-container-high",
+                          FOCUS
+                        )}
+                      >
+                        <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-on-surface">
+                          {s.name}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </motion.div>
         )}
       </div>
     </DialogContent>
@@ -351,6 +426,7 @@ export const CompareDialog = ({
   // Stable landing spot when a remove button unmounts itself (3 -> 2 devices):
   // without this, focus falls to <body> while the dialog is still open.
   const diffToggleRef = useRef<HTMLButtonElement>(null);
+  const reduceMotion = useReducedMotion();
   const groups = useMemo(() => buildCompareRows(devices), [devices]);
   const diffCount = useMemo(
     () => groups.reduce((n, g) => n + g.rows.filter((r) => r.differs).length, 0),
@@ -431,7 +507,7 @@ export const CompareDialog = ({
             {devices.map((d) => (
               <div
                 key={deviceKey(d)}
-                className="relative min-w-0 rounded-[24px] bg-surface-container p-3 text-center"
+                className="relative min-w-0 rounded-[28px] bg-surface-container p-3 text-center"
               >
                 <button
                   onClick={() => {
@@ -442,7 +518,7 @@ export const CompareDialog = ({
                   }}
                   aria-label={`Remove ${d.matched_device}`}
                   className={cn(
-                    "absolute right-1.5 top-1.5 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-error/15 [@media(hover:hover)]:hover:text-error",
+                    "absolute right-1.5 top-1.5 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant transition-colors duration-200 ease-out motion-reduce:transition-none active:bg-error/20 [@media(hover:hover)]:hover:bg-error/15 [@media(hover:hover)]:hover:text-error",
                     FOCUS
                   )}
                 >
@@ -456,7 +532,12 @@ export const CompareDialog = ({
             ))}
           </div>
 
-          <div key={diffOnly ? "diff" : "all"} className="animate-in fade-in-0 duration-200 motion-reduce:animate-none">
+          <motion.div
+            key={diffOnly ? "diff" : "all"}
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={DASH_MOTION.effects}
+          >
             {visibleGroups.length === 0 ? (
               <div className="mt-6 rounded-[28px] bg-surface-container p-8 text-center text-[14px] text-on-surface-variant">
                 These devices match on every listed spec.
@@ -473,7 +554,7 @@ export const CompareDialog = ({
                       key={`${g.section}-${r.key}`}
                       className={cn(
                         "grid gap-3 border-t border-outline-variant/20 px-1 py-3 text-[14px]",
-                        r.differs && "rounded-[16px] border-transparent bg-primary-container/25"
+                        r.differs && "rounded-[16px] border-transparent bg-primary-container/15"
                       )}
                       style={{ gridTemplateColumns: template }}
                     >
@@ -495,7 +576,7 @@ export const CompareDialog = ({
                 </section>
               ))
             )}
-          </div>
+          </motion.div>
         </div>
       </div>
     </DialogContent>

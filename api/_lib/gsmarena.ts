@@ -235,6 +235,19 @@ export async function fetchHtml(
 
       const resp = await fetch(url, { headers, signal: combinedSignal });
       if (typeof resp.status === 'number') lastStatus = resp.status;
+      if (resp.url) {
+        try {
+          const finalUrl = new URL(resp.url);
+          const isGsmarenaHost =
+            finalUrl.hostname === 'gsmarena.com' || finalUrl.hostname.endsWith('.gsmarena.com');
+          const isProxyApiHost = isProxy && finalUrl.hostname === 'api.scraperapi.com';
+          if (!isGsmarenaHost && !isProxyApiHost) {
+            try { await resp.body?.cancel(); } catch { /* body may already be disturbed */ }
+            sawTurnstile = true;
+            return { text: null, status: resp.status, turnstile: true };
+          }
+        } catch { /* unparseable final url: keep prior tolerant behavior */ }
+      }
       const text = await readCappedText(resp);
       if (text === null) return { text: null, status: resp.status };
 
@@ -287,8 +300,11 @@ export async function fetchHtml(
 
 function isValidCatalogShape(data: unknown): boolean {
   if (!Array.isArray(data)) return false;
-  return (data.length >= 2 && Array.isArray(data[1])) || data.length > 1000;
+  const pairDevices = data.length >= 2 && Array.isArray(data[1]) ? data[1].length : 0;
+  return pairDevices > 1000 || data.length > 1000;
 }
+
+let catalogInFlight: Promise<unknown> | null = null;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function getRawCatalog(redis: Redis | null, opts?: { forceRefresh?: boolean }): Promise<any | null> {
@@ -317,41 +333,59 @@ export async function getRawCatalog(redis: Redis | null, opts?: { forceRefresh?:
     try {
       const cached = await redis.get<string>(cacheKey);
       if (cached) {
-        return typeof cached === 'string' ? JSON.parse(cached) : cached;
+        let parsed: unknown = null;
+        try {
+          parsed = typeof cached === 'string' ? JSON.parse(cached) : cached;
+        } catch {
+          parsed = null;
+        }
+        if (isValidCatalogShape(parsed)) return parsed;
       }
     } catch { /* fall through to fetch */ }
   }
 
-  console.info(`[Quicksearch] Fetching catalog index from ${indexUrl}`);
-  const ac = new AbortController();
-  const timer = setTimeout(() => ac.abort(), 8_000);
-  try {
-    const resp = await fetch(indexUrl, {
-      headers: { 'User-Agent': randomUA() },
-      signal: ac.signal,
-    });
-    if (!resp.ok) return null;
-
+  const fetchCatalog = async (): Promise<unknown> => {
+    console.info(`[Quicksearch] Fetching catalog index from ${indexUrl}`);
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), 8_000);
     try {
-      const finalUrl = new URL(resp.url || '');
-      if (finalUrl.hostname !== 'gsmarena.com' && !finalUrl.hostname.endsWith('.gsmarena.com')) {
+      const resp = await fetch(indexUrl, {
+        headers: { 'User-Agent': randomUA() },
+        signal: ac.signal,
+      });
+      if (!resp.ok) return null;
+
+      try {
+        const finalUrl = new URL(resp.url || '');
+        if (finalUrl.hostname !== 'gsmarena.com' && !finalUrl.hostname.endsWith('.gsmarena.com')) {
+          return null;
+        }
+      } catch {
         return null;
       }
+
+      const raw = await readCappedText(resp);
+      if (raw === null) return null;
+      const data = JSON.parse(raw);
+      if (redis && isValidCatalogShape(data)) {
+        await redis.set(cacheKey, JSON.stringify(data), { ex: CATALOG_TTL_SEC }).catch(() => {});
+      }
+      return data;
     } catch {
       return null;
+    } finally {
+      clearTimeout(timer);
     }
+  };
 
-    const raw = await readCappedText(resp);
-    if (raw === null) return null;
-    const data = JSON.parse(raw);
-    if (redis && isValidCatalogShape(data)) {
-      await redis.set(cacheKey, JSON.stringify(data), { ex: CATALOG_TTL_SEC }).catch(() => {});
-    }
-    return data;
-  } catch {
-    return null;
+  if (opts?.forceRefresh) return fetchCatalog();
+  if (catalogInFlight) return catalogInFlight;
+  const inFlight = fetchCatalog();
+  catalogInFlight = inFlight;
+  try {
+    return await inFlight;
   } finally {
-    clearTimeout(timer);
+    if (catalogInFlight === inFlight) catalogInFlight = null;
   }
 }
 
@@ -439,16 +473,57 @@ function searchableTokenSet(searchable: string): Set<string> {
   );
 }
 
+const candidateTokenCache = new WeakMap<CatalogDevice, Set<string>>();
+
+function cachedCandidateTokenSet(dev: CatalogDevice): Set<string> {
+  let set = candidateTokenCache.get(dev);
+  if (!set) {
+    set = searchableTokenSet(dev.searchable);
+    candidateTokenCache.set(dev, set);
+  }
+  return set;
+}
+
 function scoreCandidate(dev: CatalogDevice, cleanQ: string, tokens: string[]): number {
   const searchable = dev.searchable.toLowerCase();
-  const candidateTokens = searchableTokenSet(searchable);
+  const candidateTokens = cachedCandidateTokenSet(dev);
+  const perTokenWeight = tokens.length > 0 ? 100 / tokens.length : 0;
+  let matchedWeight = 0;
+  let exactDigitMatches = 0;
+
   for (const t of tokens) {
-    if (/\d/.test(t) && !candidateTokens.has(t)) return 0;
+    const isDigitToken = /\d/.test(t);
+    if (candidateTokens.has(t)) {
+      matchedWeight += perTokenWeight;
+      if (isDigitToken) exactDigitMatches += 1;
+      continue;
+    }
+    let prefixMatch = false;
+    if (isDigitToken) {
+      for (const candidateToken of candidateTokens) {
+        if (candidateToken.startsWith(t) || t.startsWith(candidateToken)) {
+          prefixMatch = true;
+          break;
+        }
+      }
+    }
+    if (prefixMatch) {
+      matchedWeight += perTokenWeight * 0.25;
+    } else if (searchable.includes(t)) {
+      matchedWeight += perTokenWeight;
+    } else {
+      return 0;
+    }
   }
-  if (!tokens.every((t) => searchable.includes(t))) return 0;
+
+  // Exact digit-token eligibility is kept on purpose: allowing a prefix-only
+  // digit match would make OnePlus 12 match a lone 12R entry. Prefix points
+  // only help candidates that already have at least one exact digit token.
+  const hasDigitToken = tokens.some((t) => /\d/.test(t));
+  if (hasDigitToken && exactDigitMatches === 0) return 0;
 
   const fullLower = dev.fullName.toLowerCase();
-  let score = (tokens.filter((t) => searchable.includes(t)).length / tokens.length) * 100;
+  let score = matchedWeight;
 
   if (cleanQ === fullLower) {
     score += 2000;
@@ -554,6 +629,12 @@ export async function discoverDeviceUrl(
     candidateQueries.push(cleanPunctuation);
   }
 
+  const unanchoredMatch = upperRaw.match(/([ASFGMEZT])(\d{2,3})[0-9A-Z]*/);
+  if (unanchoredMatch) {
+    const unanchoredParsed = samsungMarketName(unanchoredMatch[1], unanchoredMatch[2]);
+    if (unanchoredParsed) candidateQueries.push(unanchoredParsed);
+  }
+
   const uniqueCandidates = [...new Set(candidateQueries.filter((q) => q && q.length >= 2))];
 
   let best: { match: QuicksearchMatch; score: number; candidate: string } | null = null;
@@ -563,6 +644,8 @@ export async function discoverDeviceUrl(
     const top = ranked[0];
     if (top.score >= 100 && (!best || top.score > best.score)) {
       best = { match: top.match, score: top.score, candidate: q };
+      // Scoring scale caps at base 100 plus the exact-name bonus of 2000.
+      if (best.score >= 2100) break;
     }
   }
 
@@ -597,10 +680,34 @@ export function parseSpecPage(html: string): ExtractionResult {
   if (bigpicEl.length) {
     img = bigpicEl.attr('src') || '';
   }
-  if (img && !img.startsWith('http')) {
-    img = `https://www.gsmarena.com/${img.replace(/^\//, '')}`;
+  if (img) {
+    const trimmedImg = img.trim();
+    let candidate = '';
+    if (/^https?:\/\//i.test(trimmedImg)) {
+      candidate = trimmedImg;
+    } else if (trimmedImg.startsWith('//')) {
+      candidate = `https:${trimmedImg}`;
+    } else if (/^[a-z][a-z0-9+.-]*:/i.test(trimmedImg)) {
+      candidate = '';
+    } else {
+      candidate = `https://www.gsmarena.com/${trimmedImg.replace(/^\//, '')}`;
+    }
+    img = '';
+    if (candidate) {
+      try {
+        const parsedImg = new URL(candidate);
+        if (
+          (parsedImg.protocol === 'https:' || parsedImg.protocol === 'http:') &&
+          (parsedImg.hostname === 'gsmarena.com' || parsedImg.hostname.endsWith('.gsmarena.com'))
+        ) {
+          parsedImg.protocol = 'https:';
+          img = parsedImg.toString();
+        }
+      } catch {
+        img = '';
+      }
+    }
   }
-  img = img.replace(/^http:\/\//i, 'https://');
 
   $('#specs-list table').each((_, table) => {
     const ownIn = (root: unknown, selector: string) =>
@@ -648,7 +755,19 @@ export async function extractDeviceSpecs(
   let res = await fetchHtml(url, signal, { timeoutMs: 7_000, directOnly });
   let parsed: ExtractionResult | null = res.text && !res.turnstile ? parseSpecPage(res.text) : null;
 
-  if (!hasSpecifications(parsed) && !directOnly && signal && !signal.aborted) {
+  const sweep1Blocked = Boolean(
+    res.turnstile ||
+    (res.text && isTurnstile(res.text)) ||
+    res.status === 403 ||
+    res.status === 429
+  );
+  const needsSweep2 =
+    !hasSpecifications(parsed) &&
+    !directOnly &&
+    signal &&
+    !signal.aborted &&
+    (sweep1Blocked || res.text === null);
+  if (needsSweep2) {
     const retryRes = await fetchHtml(url, signal, { timeoutMs: 10_000, forceProxy: true, render: false });
     const retryParsed = retryRes.text && !retryRes.turnstile ? parseSpecPage(retryRes.text) : null;
     if (hasSpecifications(retryParsed)) return retryParsed as ExtractionResult;
@@ -717,11 +836,15 @@ function isValidPayload(payload: unknown): payload is SpecPayload {
 }
 
 function passesSanity(specs: Record<string, Record<string, string>>): boolean {
-  return (
-    Object.values(specs).filter(
-      (section) => section && typeof section === 'object' && Object.keys(section).length > 0
-    ).length >= 2
-  );
+  let nonEmptySections = 0;
+  let totalKeys = 0;
+  for (const section of Object.values(specs)) {
+    if (!section || typeof section !== 'object') continue;
+    const keyCount = Object.keys(section).length;
+    if (keyCount > 0) nonEmptySections += 1;
+    totalKeys += keyCount;
+  }
+  return nonEmptySections >= 1 && totalKeys >= 3;
 }
 
 function parseCachedPayload(cached: unknown): unknown {
@@ -753,54 +876,118 @@ export async function writeSpecsCache(
   payload: SpecsPayloadAlias,
   targetDeviceUrl: string,
   opts?: { nx?: boolean }
-): Promise<void> {
+): Promise<{ written: boolean }> {
   const deviceId = getDeviceId(targetDeviceUrl);
-  const pipe = redis.pipeline();
-
-  if (deviceId) {
-    if (opts?.nx) {
-      pipe.set(`specs:url:${deviceId}`, JSON.stringify(payload), { nx: true });
-    } else {
-      pipe.set(`specs:url:${deviceId}`, JSON.stringify(payload));
-    }
-  }
-
   const searchQuery = typeof payload.search_query === 'string' ? payload.search_query : '';
-  if (searchQuery) {
-    pipe.set(`url_map:${searchQuery.toLowerCase()}`, targetDeviceUrl, { ex: URL_MAP_TTL_SEC });
-  }
-
   const matchedDevice = typeof payload.matched_device === 'string' ? payload.matched_device : '';
-  if (matchedDevice && matchedDevice.toLowerCase() !== searchQuery.toLowerCase()) {
-    pipe.set(`url_map:${matchedDevice.toLowerCase()}`, targetDeviceUrl, { ex: URL_MAP_TTL_SEC });
+  const newMember =
+    deviceId && matchedDevice ? `${matchedDevice.toLowerCase()}|${deviceId}` : null;
+
+  let oldMember: string | null = null;
+  if (deviceId && matchedDevice && typeof redis.hget === 'function') {
+    try {
+      const oldName: unknown = await redis.hget('specs:index_names', deviceId);
+      if (typeof oldName === 'string' && oldName && oldName.toLowerCase() !== matchedDevice.toLowerCase()) {
+        oldMember = `${oldName.toLowerCase()}|${deviceId}`;
+      }
+    } catch { /* orphan cleanup is best effort */ }
   }
 
-  if (deviceId && matchedDevice) {
-    pipe.zadd('specs:index', { score: 0, member: `${matchedDevice.toLowerCase()}|${deviceId}` });
-    pipe.hset('specs:index_names', { [deviceId]: matchedDevice });
+  const addUrlMapWrites = (pipe: ReturnType<Redis['pipeline']>): void => {
+    if (searchQuery) {
+      pipe.set(`url_map:${searchQuery.toLowerCase()}`, targetDeviceUrl, { ex: URL_MAP_TTL_SEC });
+    }
+    if (matchedDevice && matchedDevice.toLowerCase() !== searchQuery.toLowerCase()) {
+      pipe.set(`url_map:${matchedDevice.toLowerCase()}`, targetDeviceUrl, { ex: URL_MAP_TTL_SEC });
+    }
+  };
+
+  const addIndexWrites = (pipe: ReturnType<Redis['pipeline']>): void => {
+    if (deviceId && matchedDevice && newMember) {
+      pipe.zadd('specs:index', { score: 0, member: newMember });
+      if (oldMember && typeof pipe.zrem === 'function') {
+        pipe.zrem('specs:index', oldMember);
+      }
+      pipe.hset('specs:index_names', { [deviceId]: matchedDevice });
+    }
+  };
+
+  if (opts?.nx && deviceId) {
+    let won = false;
+    try {
+      won = (await redis.set(`specs:url:${deviceId}`, JSON.stringify(payload), { nx: true })) === 'OK';
+    } catch (e) {
+      console.error('[Cache] NX write failed:', e);
+      won = false;
+    }
+    if (!won) {
+      const pipe = redis.pipeline();
+      addUrlMapWrites(pipe);
+      await pipe.exec().catch((e) => console.error('[Cache] Pipeline write failed:', e));
+      return { written: false };
+    }
+    const pipe = redis.pipeline();
+    addUrlMapWrites(pipe);
+    addIndexWrites(pipe);
+    await pipe.exec().catch((e) => console.error('[Cache] Pipeline write failed:', e));
+    return { written: true };
   }
 
+  const pipe = redis.pipeline();
+  if (deviceId) {
+    pipe.set(`specs:url:${deviceId}`, JSON.stringify(payload));
+  }
+  addUrlMapWrites(pipe);
+  addIndexWrites(pipe);
   await pipe.exec().catch((e) => console.error('[Cache] Pipeline write failed:', e));
+  return { written: true };
 }
 
 export async function scanKeys(redis: Redis, pattern: string): Promise<string[]> {
   const out = new Set<string>();
+  const visitedCursors = new Set<string>(['0']);
+  const startedAt = Date.now();
   let cursor = '0';
   for (let i = 0; i < 10_000; i++) {
+    if (Date.now() - startedAt > 10_000) break;
     const res = (await redis.scan(cursor, { match: pattern, count: 1000 })) as unknown;
-    if (!Array.isArray(res) || res.length < 2) break;
-    const next = String(res[0]);
-    const batch = res[1];
-    if (Array.isArray(batch)) {
-      for (const entry of batch) {
-        if (typeof entry === 'string' && entry) {
-          out.add(entry);
-        } else if (entry && typeof entry === 'object' && typeof (entry as { key?: unknown }).key === 'string') {
-          out.add((entry as { key: string }).key);
-        }
+    let cursorRaw: unknown;
+    let batch: unknown[] = [];
+    if (Array.isArray(res)) {
+      if (res.length < 1) break;
+      cursorRaw = res[0];
+      if (Array.isArray(res[1])) {
+        batch = res[1];
+      } else if (res.length > 2) {
+        batch = res.slice(1);
+      } else if (typeof res[1] === 'string') {
+        batch = [res[1]];
+      }
+    } else if (res && typeof res === 'object') {
+      const obj = res as Record<string, unknown>;
+      cursorRaw = obj.cursor ?? obj.nextCursor ?? obj.next_cursor;
+      const keysRaw = obj.keys ?? obj.result ?? obj.data;
+      if (Array.isArray(keysRaw)) batch = keysRaw;
+    } else {
+      break;
+    }
+
+    for (const entry of batch) {
+      if (typeof entry === 'string' && entry) {
+        out.add(entry);
+      } else if (entry && typeof entry === 'object' && typeof (entry as { key?: unknown }).key === 'string') {
+        out.add((entry as { key: string }).key);
       }
     }
-    if (!next || next === '0' || next === cursor) break;
+
+    const next =
+      typeof cursorRaw === 'number' || typeof cursorRaw === 'string'
+        ? String(cursorRaw).trim()
+        : '';
+    if (next === '0') break;
+    if (!/^\d+$/.test(next)) break;
+    if (visitedCursors.has(next)) break;
+    visitedCursors.add(next);
     cursor = next;
   }
   return [...out];
@@ -808,6 +995,22 @@ export async function scanKeys(redis: Redis, pattern: string): Promise<string[]>
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+const RELEASE_LOCK_SCRIPT =
+  "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end";
+
+export async function releaseTokenLock(redis: Redis, key: string, token: string): Promise<void> {
+  try {
+    if (typeof redis.eval !== 'function') throw new Error('eval unavailable');
+    await redis.eval(RELEASE_LOCK_SCRIPT, [key], [token]);
+    return;
+  } catch {
+    try {
+      const current: unknown = await redis.get(key);
+      if (current === token) await redis.del(key);
+    } catch { /* lock release is best effort */ }
+  }
 }
 
 export async function lookupSpecByModel(args: {
@@ -828,6 +1031,7 @@ export async function lookupSpecByModel(args: {
   let targetDeviceUrl: string | null = null;
   let matchedDeviceName = cleanInput;
   let suggestImage = '';
+  let loadedCatalog: CatalogDevice[] | null = null;
 
   type CacheRead =
     | { status: 'hit'; payload: SpecPayload }
@@ -845,8 +1049,33 @@ export async function lookupSpecByModel(args: {
       return { status: 'hit', payload: { ...payload, cached: true } };
     }
     await redis.del(`specs:url:${deviceId}`).catch(() => {});
+    const evictedName =
+      isPlainObject(payload) && typeof payload.matched_device === 'string'
+        ? payload.matched_device
+        : '';
+    if (evictedName && typeof redis.zrem === 'function') {
+      try {
+        await redis.zrem('specs:index', `${evictedName.toLowerCase()}|${deviceId}`);
+      } catch { /* index cleanup is best effort */ }
+    }
+    if (typeof redis.hdel === 'function') {
+      try {
+        await redis.hdel('specs:index_names', deviceId);
+      } catch { /* index cleanup is best effort */ }
+    }
     console.error('[Cache] Invalid cached payload evicted:', deviceId);
     return { status: 'invalid' };
+  }
+
+  async function loadCatalogOnce(): Promise<CatalogDevice[]> {
+    if (loadedCatalog !== null) return loadedCatalog;
+    try {
+      const rawCatalog = await getRawCatalog(redis);
+      loadedCatalog = parseCatalogDevices(rawCatalog);
+    } catch {
+      loadedCatalog = [];
+    }
+    return loadedCatalog;
   }
 
   try {
@@ -873,17 +1102,26 @@ export async function lookupSpecByModel(args: {
       }
     }
 
-    if (redis) {
-      let acquireFailed = false;
+    if (args.rateLimit && redis) {
+      const limited = await rateLimited(
+        redis,
+        args.rateLimit.ip,
+        args.rateLimit.route,
+        args.rateLimit.limit ?? 60
+      );
+      if (limited) return { kind: 'rate_limited' };
+    }
+
+    // forceRefresh skips lock acquisition and polling entirely.
+    if (redis && !args.forceRefresh) {
       try {
         lockAcquired = (await redis.set(lockKey, lockToken, { nx: true, ex: 25 })) === 'OK';
       } catch (e) {
         console.error('[Lock] Redis acquire failed:', e);
-        acquireFailed = true;
         lockAcquired = false;
       }
 
-      if (!lockAcquired && !acquireFailed) {
+      if (!lockAcquired) {
         console.info(`[Lock] Waiting for concurrent scrape: "${cleanInput}"`);
         const deadline = Math.min(Date.now() + 10_000, startTime + TOTAL_BUDGET_MS);
         let delay = 300;
@@ -918,21 +1156,22 @@ export async function lookupSpecByModel(args: {
             break;
           }
         }
+        if (!lockAcquired) {
+          if (args.signal.aborted) {
+            return { kind: 'extract_failed', source_url: targetDeviceUrl ?? '' };
+          }
+          return { kind: 'rate_limited' };
+        }
       }
     }
 
-    if (args.rateLimit && redis) {
-      const limited = await rateLimited(
-        redis,
-        args.rateLimit.ip,
-        args.rateLimit.route,
-        args.rateLimit.limit ?? 60
-      );
-      if (limited) return { kind: 'rate_limited' };
+    if (args.signal.aborted) {
+      return { kind: 'extract_failed', source_url: targetDeviceUrl ?? '' };
     }
 
     if (!targetDeviceUrl) {
-      const discovery = await discoverDeviceUrl(cleanInput, redis);
+      const catalog = await loadCatalogOnce();
+      const discovery = await discoverDeviceUrl(cleanInput, redis, { catalog });
       if (discovery) {
         targetDeviceUrl = discovery.url;
         matchedDeviceName = discovery.matchedName;
@@ -947,8 +1186,7 @@ export async function lookupSpecByModel(args: {
     if (!targetDeviceUrl) {
       let suggestions: Suggestion[] = [];
       try {
-        const rawCatalog = await getRawCatalog(redis);
-        const catalog = parseCatalogDevices(rawCatalog);
+        const catalog = await loadCatalogOnce();
         if (catalog.length > 0) {
           suggestions = searchCatalogRanked(catalog, cleanInput, 5)
             .filter((entry) => entry.score > 0)
@@ -971,6 +1209,10 @@ export async function lookupSpecByModel(args: {
         await redis.set(urlMapKey, targetDeviceUrl, { ex: URL_MAP_TTL_SEC }).catch(() => {});
         return { kind: 'hit', payload: rechecked.payload };
       }
+    }
+
+    if (args.signal.aborted) {
+      return { kind: 'extract_failed', source_url: targetDeviceUrl ?? '' };
     }
 
     console.info(`[Extraction] Fetching: ${targetDeviceUrl}`);
@@ -996,12 +1238,7 @@ export async function lookupSpecByModel(args: {
     return { kind: 'hit', payload };
   } finally {
     if (redis && lockAcquired) {
-      try {
-        const current = await redis.get<string>(lockKey);
-        if (current === lockToken) {
-          await redis.del(lockKey);
-        }
-      } catch { /* lock release is best effort */ }
+      await releaseTokenLock(redis, lockKey, lockToken);
     }
   }
 }

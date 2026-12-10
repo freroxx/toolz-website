@@ -9,6 +9,7 @@ import {
   getDeviceId,
   getRawCatalog,
   parseCatalogDevices,
+  releaseTokenLock,
   scanKeys,
   writeSpecsCache,
   type ExtractionResult,
@@ -25,42 +26,37 @@ const STATS_KEY = 'sync:gsm_stats';
 const STATS_TTL_SEC = 86400 * 7;
 const INDEX_KEY = 'specs:index';
 const INDEX_NAMES_KEY = 'specs:index_names';
+const INDEX_COMPLETE_KEY = 'specs:index:complete';
+const BACKFILL_CURSOR_KEY = 'specs:index:backfill_cursor';
 const TIME_BUDGET_MS = 18_000;
 const FETCH_TIMEOUT_MS = 7_000;
 const USER_LOCK_TTL_SEC = 15;
 const POLITE_DELAY_MS = 500;
 const EXISTS_PREFETCH = 10;
-const BACKFILL_MAX_KEYS = 20_000;
 const BACKFILL_MGET_BATCH = 100;
 const BACKFILL_PIPELINE_OPS = 500;
+const BACKFILL_TIME_SLICE_MS = 12_000;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// Release a token lock only when the stored value is still our token.
-async function releaseTokenLock(redis: Redis, key: string, token: string): Promise<void> {
-  try {
-    const current: unknown = await redis.get(key);
-    if (current === token) await redis.del(key);
-  } catch {
-    /* ignore */
-  }
-}
-
-// Mirror of the lib sanity rule: at least 2 sections with a non-empty value.
+// Mirror of the lib sanity rule: at least 1 section with at least 3 total keys.
 function hasEnoughSections(
   specs: Record<string, Record<string, string>> | null,
 ): boolean {
   if (!specs || typeof specs !== 'object') return false;
-  let nonEmpty = 0;
+  let nonEmptySections = 0;
+  let totalKeys = 0;
   for (const section of Object.values(specs)) {
     if (!section || typeof section !== 'object') continue;
-    if (Object.values(section).some((v) => typeof v === 'string' && v.trim().length > 0)) {
-      nonEmpty++;
-    }
+    const validKeys = Object.values(section).filter(
+      (v) => typeof v === 'string' && v.trim().length > 0,
+    ).length;
+    if (validKeys > 0) nonEmptySections += 1;
+    totalKeys += validKeys;
   }
-  return nonEmpty >= 2;
+  return nonEmptySections >= 1 && totalKeys >= 3;
 }
 
 function parseStoredPayload(raw: unknown): Record<string, unknown> | null {
@@ -78,11 +74,31 @@ function parseStoredPayload(raw: unknown): Record<string, unknown> | null {
 // One-time index build from previously cached payloads. Idempotent: ZADD and
 // HSET overwrite the same member/field with the same values on a re-run.
 async function backfillIndex(redis: Redis): Promise<number> {
+  const sliceStartedAt = Date.now();
   const allKeys = (await scanKeys(redis, 'specs:url:*')).filter(Boolean).sort();
-  const keys = allKeys.slice(0, BACKFILL_MAX_KEYS);
+
+  let cursorKey = '';
+  try {
+    const storedCursor: unknown = await redis.get(BACKFILL_CURSOR_KEY);
+    if (typeof storedCursor === 'string') cursorKey = storedCursor;
+    else if (storedCursor !== null && storedCursor !== undefined) cursorKey = String(storedCursor);
+  } catch { /* start from the beginning on cursor read failure */ }
+
+  let startIdx = 0;
+  if (cursorKey) {
+    const atCursor = allKeys.indexOf(cursorKey);
+    if (atCursor >= 0) {
+      startIdx = atCursor + 1;
+    } else {
+      const firstAfter = allKeys.findIndex((key) => key > cursorKey);
+      startIdx = firstAfter >= 0 ? firstAfter : allKeys.length;
+    }
+  }
+
   let backfilled = 0;
   let pipe = redis.pipeline();
   let ops = 0;
+  let lastProcessedKey = cursorKey;
 
   const flush = async (): Promise<void> => {
     if (ops === 0) return;
@@ -91,8 +107,9 @@ async function backfillIndex(redis: Redis): Promise<number> {
     ops = 0;
   };
 
-  for (let i = 0; i < keys.length; i += BACKFILL_MGET_BATCH) {
-    const chunk = keys.slice(i, i + BACKFILL_MGET_BATCH);
+  for (let i = startIdx; i < allKeys.length; i += BACKFILL_MGET_BATCH) {
+    if (Date.now() - sliceStartedAt > BACKFILL_TIME_SLICE_MS) break;
+    const chunk = allKeys.slice(i, i + BACKFILL_MGET_BATCH);
     const rawPayloads = await redis.mget<unknown[]>(...chunk);
     for (const raw of rawPayloads ?? []) {
       const payload = parseStoredPayload(raw);
@@ -110,8 +127,21 @@ async function backfillIndex(redis: Redis): Promise<number> {
       backfilled++;
       if (ops >= BACKFILL_PIPELINE_OPS) await flush();
     }
+    await flush();
+    lastProcessedKey = chunk[chunk.length - 1] ?? lastProcessedKey;
+    if (lastProcessedKey) {
+      await redis.set(BACKFILL_CURSOR_KEY, lastProcessedKey);
+    }
   }
-  await flush();
+
+  const scanComplete =
+    allKeys.length === 0 ||
+    startIdx >= allKeys.length ||
+    lastProcessedKey === allKeys[allKeys.length - 1];
+  if (scanComplete) {
+    await redis.set(INDEX_COMPLETE_KEY, '1');
+    await redis.del(BACKFILL_CURSOR_KEY).catch(() => {});
+  }
   return backfilled;
 }
 
@@ -142,6 +172,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (!isCron) {
     if (!providedPw || !timingSafeEqualStr(providedPw, SYNC_PASSWORD.trim())) {
+      console.error(
+        `[seed-specs] auth failed cronSecretSet=${Boolean(process.env.CRON_SECRET)} providedPasswordMissing=${!providedPw} authHeaderPresent=${typeof authHeader === 'string' && authHeader.length > 0}`,
+      );
       await recordAuthFailure(redis, 'sync-specs', ip);
       return sendError(res, 401, 'Authentication failed');
     }
@@ -166,16 +199,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return sendError(res, 429, 'Seed run already in progress');
     }
     mutexAcquired = true;
-    await redis.set(SEED_COOLDOWN_KEY, 'active', { ex: SEED_COOLDOWN_SEC });
 
     const rawCatalog = await getRawCatalog(redis, { forceRefresh: true });
     const catalog = parseCatalogDevices(rawCatalog);
     if (!rawCatalog || catalog.length <= 1000) {
       return sendError(res, 500, 'Catalog unavailable');
     }
+    await redis.set(SEED_COOLDOWN_KEY, 'active', { ex: SEED_COOLDOWN_SEC });
 
     let backfilled = 0;
-    if ((await redis.zcard(INDEX_KEY)) === 0) {
+    const indexMarker: unknown = await redis.get(INDEX_COMPLETE_KEY);
+    if (indexMarker === null || indexMarker === undefined || indexMarker === '') {
       backfilled = await backfillIndex(redis);
     }
 
@@ -303,6 +337,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ) {
           errors++;
           consecutiveErrors++;
+          consecutiveBlocked = 0;
           await advance(nextIdx, nextDevId);
           if (consecutiveErrors >= 3) {
             stopReason = 'errors';
@@ -318,8 +353,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             suggestImage: image,
             startedAt,
           });
-          await writeSpecsCache(redis, payload, url, { nx: true });
-          seeded++;
+          const cacheWrite = await writeSpecsCache(redis, payload, url, { nx: true });
+          if (cacheWrite.written) {
+            seeded++;
+          } else {
+            skippedCached++;
+          }
           consecutiveBlocked = 0;
           consecutiveErrors = 0;
           await advance(nextIdx, nextDevId);

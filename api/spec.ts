@@ -158,11 +158,15 @@ function getBrand(deviceName: string): string {
 }
 
 // Redmi and Poco are Xiaomi sub-brands, so they show under the Xiaomi filter.
-const XIAOMI_FAMILY = new Set(['Xiaomi', 'Redmi', 'Poco']);
-
 function brandMatchesFilter(brand: string, filter: string): boolean {
-  if (filter === 'Xiaomi') return XIAOMI_FAMILY.has(brand);
-  return brand === filter;
+  const normalizedBrand = String(brand ?? '').trim().toLowerCase();
+  const normalizedFilter = String(filter ?? '').trim().toLowerCase();
+  if (normalizedFilter === 'xiaomi') {
+    return (
+      normalizedBrand === 'xiaomi' || normalizedBrand === 'redmi' || normalizedBrand === 'poco'
+    );
+  }
+  return normalizedBrand === normalizedFilter;
 }
 
 /** Canonical-cased brand filter, or null when empty/"All" (no filter). */
@@ -241,19 +245,33 @@ interface SpecPayload {
 }
 
 /** Load payloads in batched mget calls so one request stays bounded. */
-async function loadPayloads(redis: Redis, keys: string[]): Promise<SpecPayload[]> {
+async function loadPayloads(
+  redis: Redis,
+  keys: string[],
+  members?: readonly string[],
+): Promise<SpecPayload[]> {
   const out: SpecPayload[] = [];
+  const dropped: Array<{ devId: string; member: string | null }> = [];
   for (let i = 0; i < keys.length; i += MGET_BATCH) {
     const chunk = keys.slice(i, i + MGET_BATCH);
     if (chunk.length === 0) continue;
     const rawPayloads = await redis.mget<unknown[]>(...chunk);
-    for (const p of rawPayloads ?? []) {
-      if (!p) continue;
+    const batch = rawPayloads ?? [];
+    for (let idx = 0; idx < chunk.length; idx += 1) {
+      const key = chunk[idx];
+      const devId = key.startsWith('specs:url:') ? key.slice('specs:url:'.length) : key;
+      const member = members ? (members[i + idx] ?? null) : null;
+      const p = batch[idx];
+      if (!p) {
+        if (devId) dropped.push({ devId, member });
+        continue;
+      }
       let payload: SpecPayload;
       if (typeof p === 'string') {
         try {
           payload = JSON.parse(p) as SpecPayload;
         } catch {
+          if (devId) dropped.push({ devId, member });
           continue;
         }
       } else {
@@ -261,13 +279,44 @@ async function loadPayloads(redis: Redis, keys: string[]): Promise<SpecPayload[]
       }
       if (payload && payload.matched_device && payload.specifications) {
         out.push(payload);
+      } else if (devId) {
+        dropped.push({ devId, member });
       }
     }
+  }
+
+  if (dropped.length > 0) {
+    for (const entry of dropped) {
+      if (!entry.member && entry.devId && typeof redis.hget === 'function') {
+        try {
+          const storedName: unknown = await redis.hget('specs:index_names', entry.devId);
+          if (typeof storedName === 'string' && storedName) {
+            entry.member = `${storedName.toLowerCase()}|${entry.devId}`;
+          }
+        } catch { /* name lookup for reconcile is best effort */ }
+      }
+    }
+    try {
+      const pipe = redis.pipeline();
+      let queued = false;
+      for (const entry of dropped) {
+        if (entry.member && typeof pipe.zrem === 'function') {
+          pipe.zrem('specs:index', entry.member);
+          queued = true;
+        }
+        if (entry.devId && typeof pipe.hdel === 'function') {
+          pipe.hdel('specs:index_names', entry.devId);
+          queued = true;
+        }
+      }
+      if (queued) await pipe.exec();
+    } catch { /* dead member reconcile is best effort */ }
   }
   return out;
 }
 
 interface IndexDevice {
+  devId: string;
   name: string;
   model: string;
   image: string;
@@ -275,9 +324,19 @@ interface IndexDevice {
   enriched: boolean;
 }
 
+const CATALOG_MEMO_TTL_MS = 60_000;
+let catalogMemo: { at: number; entries: CatalogDevice[] } | null = null;
+
+function unwrapExistsResult(result: unknown): number {
+  let val: unknown = (result as { result?: unknown } | null)?.result ?? result;
+  if (Array.isArray(val)) val = val[val.length - 1];
+  return Number(val) || 0;
+}
+
 /**
- * Resolve one catalog index page. Catalog failures degrade to an empty
- * index rather than failing the enriched segment response.
+ * Resolve one catalog index page. A null return signals full catalog
+ * failure so the handler omits both index fields. An empty but valid
+ * catalog returns a zero total with no entries.
  */
 async function resolveCatalogIndex(args: {
   redis: Redis | null;
@@ -286,21 +345,26 @@ async function resolveCatalogIndex(args: {
   normalizedQuery: string;
   indexOffset: number;
   indexLimit: number;
-}): Promise<{ indexTotal: number; indexDevices: IndexDevice[] }> {
-  let rawCatalog: unknown = null;
-  try {
-    rawCatalog = await getRawCatalog(args.redis);
-  } catch {
-    rawCatalog = null;
-  }
-  if (!rawCatalog) return { indexTotal: 0, indexDevices: [] };
+}): Promise<{ indexTotal: number; indexDevices: IndexDevice[] } | null> {
+  let entries: CatalogDevice[];
+  if (catalogMemo && Date.now() - catalogMemo.at < CATALOG_MEMO_TTL_MS) {
+    entries = catalogMemo.entries;
+  } else {
+    let rawCatalog: unknown = null;
+    try {
+      rawCatalog = await getRawCatalog(args.redis);
+    } catch {
+      rawCatalog = null;
+    }
+    if (!rawCatalog) return null;
 
-  let entries: CatalogDevice[] = [];
-  try {
-    const parsed = parseCatalogDevices(rawCatalog);
-    entries = Array.isArray(parsed) ? parsed : [];
-  } catch {
-    entries = [];
+    try {
+      const parsed = parseCatalogDevices(rawCatalog);
+      entries = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return null;
+    }
+    catalogMemo = { at: Date.now(), entries };
   }
 
   const filtered = entries.filter((entry) => {
@@ -350,8 +414,7 @@ async function resolveCatalogIndex(args: {
         for (const entry of chunk) pipe.exists(`specs:url:${String(entry.devId)}`);
         const rawResults = (await pipe.exec()) as unknown[];
         rawResults.forEach((r, idx) => {
-          const val = (r as { result?: unknown } | null)?.result ?? r;
-          enrichedFlags[start + idx] = Number(val) > 0;
+          enrichedFlags[start + idx] = unwrapExistsResult(r) > 0;
         });
       } catch {
         // Enriched flags stay false for this chunk on pipeline failure.
@@ -362,6 +425,7 @@ async function resolveCatalogIndex(args: {
   const indexDevices = slice.map((entry, idx) => {
     const { url, image } = buildCatalogDeviceUrl(entry);
     return {
+      devId: String(entry.devId),
       name: entry.fullName,
       model: entry.fullName,
       image,
@@ -382,7 +446,9 @@ async function resolveCatalogIndex(args: {
 async function fetchSpecByModel(model: string): Promise<SpecPayload | null> {
   const internalBase = `https://${process.env.VERCEL_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || 'toolz-app.vercel.app'}`;
   try {
-    const fetchResp = await fetch(`${internalBase}/api/specs?model=${encodeURIComponent(model)}`);
+    const fetchResp = await fetch(`${internalBase}/api/specs?model=${encodeURIComponent(model)}`, {
+      signal: AbortSignal.timeout(10_000),
+    });
     if (!fetchResp.ok) return null;
     const spec = (await fetchResp.json()) as SpecPayload;
     return spec && spec.specifications ? spec : null;
@@ -411,11 +477,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Legacy gate: a 1-character query never filtered and never auto-enriched.
   const activeQuery =
     searchedModel && searchedModel.length >= 2 ? searchedModel : '';
-  const hasIndexLimit = req.query.indexLimit !== undefined;
+  const rawIndexLimit = firstQueryValue(req.query.indexLimit);
+  const hasIndexLimit =
+    rawIndexLimit.trim() !== '' && Number.isFinite(Number(rawIndexLimit));
   const indexOffset = parseIndexOffset(firstQueryValue(req.query.indexOffset));
-  const indexLimit = hasIndexLimit
-    ? parseIndexLimit(firstQueryValue(req.query.indexLimit))
-    : 0;
+  const indexLimit = hasIndexLimit ? parseIndexLimit(rawIndexLimit) : 0;
 
   let redis: Redis | null = null;
   if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
@@ -433,8 +499,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   let autoEnriched = false;
 
   try {
-    const zcard = redis ? await redis.zcard('specs:index').catch(() => 0) : 0;
-    const useSpecsIndex = Boolean(redis && zcard > 0);
+    let zcard = 0;
+    let hasIndexMarker = false;
+    if (redis) {
+      try {
+        const marker: unknown = await redis.get('specs:index:complete');
+        hasIndexMarker =
+          marker !== null && marker !== undefined && String(marker) !== '';
+      } catch {
+        hasIndexMarker = false;
+      }
+      if (hasIndexMarker) {
+        zcard = await redis.zcard('specs:index').catch(() => 0);
+      }
+    }
+    const useSpecsIndex = Boolean(redis && hasIndexMarker && zcard > 0);
     const keys = redis && !useSpecsIndex ? await scanKeys(redis, 'specs:url:*') : [];
     const sortedKeys = [...keys].sort();
     totalInRedis = useSpecsIndex ? zcard : sortedKeys.length;
@@ -488,6 +567,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       devices = await loadPayloads(
         redis,
         members.map((m) => `specs:url:${indexMemberDevId(m)}`),
+        members,
       );
     } else if (redis && useSpecsIndex) {
       const allMembers = (
@@ -501,17 +581,50 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         matchesBrandByName(indexMemberName(m)),
       );
       if (activeQuery && qMatchedMembers.length === 0) {
-        // Mirrors the SCAN q-miss path: the fetched spec replaces the
-        // empty filtered list, then offset/limit slicing applies.
-        const autoList = await autoEnrichFiltered(indexKnownDevIds);
-        total = autoList.length;
-        devices = autoList.slice(offset, offset + limit);
+        // Probe the alias map first: a mapped cached payload counts as the
+        // enriched result and avoids the /api/specs fetch entirely.
+        let probedList: SpecPayload[] = [];
+        try {
+          const mappedUrl: unknown = await redis.get(`url_map:${cleanQ}`);
+          if (typeof mappedUrl === 'string' && mappedUrl) {
+            let mappedIsGsmarena = false;
+            try {
+              const parsedMapped = new URL(mappedUrl);
+              mappedIsGsmarena =
+                parsedMapped.hostname === 'gsmarena.com' ||
+                parsedMapped.hostname.endsWith('.gsmarena.com');
+            } catch {
+              mappedIsGsmarena = false;
+            }
+            const probedDevId = mappedIsGsmarena ? getDeviceId(mappedUrl) : null;
+            if (probedDevId) {
+              const loaded = await loadPayloads(redis, [`specs:url:${probedDevId}`]);
+              if (loaded.length > 0 && matchesBrand(loaded[0])) {
+                probedList = [loaded[0]];
+              }
+            }
+          }
+        } catch {
+          probedList = [];
+        }
+        if (probedList.length > 0) {
+          autoEnriched = true;
+          total = probedList.length;
+          devices = probedList.slice(offset, offset + limit);
+        } else {
+          // Mirrors the SCAN q-miss path: the fetched spec replaces the
+          // empty filtered list, then offset/limit slicing applies.
+          const autoList = await autoEnrichFiltered(indexKnownDevIds);
+          total = autoList.length;
+          devices = autoList.slice(offset, offset + limit);
+        }
       } else {
         total = filteredMembers.length;
         const sliceMembers = filteredMembers.slice(offset, offset + limit);
         devices = await loadPayloads(
           redis,
           sliceMembers.map((m) => `specs:url:${indexMemberDevId(m)}`),
+          sliceMembers,
         );
       }
     } else if (redis && sortedKeys.length > 0 && !isFiltered) {
@@ -563,7 +676,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           normalizedQuery: normalizedQ,
           indexOffset,
           indexLimit,
-        }).catch(() => ({ indexTotal: 0, indexDevices: [] as IndexDevice[] }))
+        }).catch(() => null)
       : null;
 
     return sendJson(
@@ -583,7 +696,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           ? { indexTotal: catalogIndex.indexTotal, indexDevices: catalogIndex.indexDevices }
           : {}),
       },
-      'public, max-age=30, s-maxage=120, stale-while-revalidate=300',
+      hasIndexLimit || autoEnriched
+        ? 'no-store'
+        : 'public, max-age=30, s-maxage=120, stale-while-revalidate=300',
     );
   } catch {
     return sendError(res, 500, 'Catalog loading error');

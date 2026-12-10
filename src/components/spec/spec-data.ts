@@ -24,6 +24,7 @@ export interface IndexDeviceEntry {
   image: string;
   sourceUrl: string;
   enriched: boolean;
+  devId: string;
 }
 
 export interface DevicebotSuggestion {
@@ -152,10 +153,12 @@ export function normalizeDeviceName(name: string): string {
 }
 
 export function indexKey(entry: IndexDeviceEntry): string {
+  const devId = String(entry.devId ?? "").trim();
+  if (devId) return `id:${devId}`;
   return `${normalizeDeviceName(entry.name)}|${normalizeDeviceName(entry.model)}`;
 }
 
-function sourceSlug(url: string): string {
+export function sourceSlug(url: string): string {
   const raw = (url ?? "").trim();
   if (!raw) return "";
   const withoutQuery = raw.split(/[?#]/)[0];
@@ -163,17 +166,43 @@ function sourceSlug(url: string): string {
   return last.replace(/\.php$/i, "").toLowerCase();
 }
 
+export function normalizeSourceSlug(slug: string): string {
+  return (slug ?? "").replace(/_/g, "-");
+}
+
+/* Numeric GSMArena id trailed at the end of the source page slug
+   (the `.php` suffix and any query already stripped by sourceSlug). */
+export function payloadDevId(payload: SpecPayload): string {
+  if (!payload) return "";
+  const match = sourceSlug(payload.source_url ?? "").match(/(\d+)$/);
+  return match ? match[1] : "";
+}
+
 export function payloadMatchesIndex(payload: SpecPayload, entry: IndexDeviceEntry): boolean {
   if (!payload || !entry) return false;
+  const payloadId = payloadDevId(payload);
+  const entryId = String(entry.devId ?? "").trim();
+  if (
+    payloadId &&
+    entryId &&
+    /^\d+$/.test(payloadId) &&
+    /^\d+$/.test(entryId) &&
+    String(payloadId) === String(entryId)
+  ) {
+    return true;
+  }
+  const payloadSlug = normalizeSourceSlug(sourceSlug(payload.source_url ?? ""));
+  if (payloadSlug) {
+    const entrySlug = normalizeSourceSlug(sourceSlug(entry.sourceUrl ?? ""));
+    if (entrySlug && payloadSlug === entrySlug) return true;
+  }
   const payloadName = normalizeDeviceName(payload.matched_device ?? "");
   if (payloadName && payloadName === normalizeDeviceName(entry.name ?? "")) return true;
-  const payloadSlug = sourceSlug(payload.source_url ?? "");
   if (!payloadSlug) return false;
-  const normSlug = (s: string) => s.replace(/_/g, "-");
-  const entrySlug = sourceSlug(entry.sourceUrl ?? "");
-  if (entrySlug && normSlug(payloadSlug) === normSlug(entrySlug)) return true;
-  const modelSlug = normalizeDeviceName(entry.model ?? "").replace(/\s+/g, "-");
-  return modelSlug !== "" && normSlug(payloadSlug) === normSlug(modelSlug);
+  const modelSlug = normalizeSourceSlug(
+    normalizeDeviceName(entry.model ?? "").replace(/\s+/g, "-")
+  );
+  return modelSlug !== "" && payloadSlug === modelSlug;
 }
 
 export function isSpecPayload(x: unknown): x is SpecPayload {

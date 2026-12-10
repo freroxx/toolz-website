@@ -72,10 +72,50 @@ function pageShell(title: string, body: string): string {
   );
 }
 
-function sendHtml(res: VercelResponse, html: string) {
+function sendHtml(res: VercelResponse, html: string, status = 200) {
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
-  return res.status(200).send(html);
+  return res.status(status).send(html);
+}
+
+function renderErrorHtml(
+  message: string,
+  suggestions: Array<{ name: string; model: string }> = [],
+): string {
+  const parts: string[] = [`<h1>${escapeHtml(message)}</h1>`];
+  if (suggestions.length > 0) {
+    const items = suggestions
+      .map((suggestion) => {
+        const model = suggestion.model || suggestion.name;
+        const href = `/api/devicebot?q=${encodeURIComponent(model)}&format=html`;
+        return `<li><a href="${escapeHtml(href)}">${escapeHtml(suggestion.name || model)}</a></li>`;
+      })
+      .join('\n');
+    parts.push(`<h2>Suggestions</h2>\n<ul>\n${items}\n</ul>`);
+  }
+  parts.push('<footer><p><a href="/specs">All Toolz devices</a></p></footer>');
+  return pageShell(message, parts.join('\n'));
+}
+
+function sendHtmlError(
+  res: VercelResponse,
+  status: number,
+  message: string,
+  suggestions: Array<{ name: string; model: string }> = [],
+) {
+  return sendHtml(res, renderErrorHtml(message, suggestions), status);
+}
+
+function gsmarenaHttpsUrl(value: unknown): string | null {
+  const url = safeHttpsUrl(value);
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname === 'gsmarena.com' || parsed.hostname.endsWith('.gsmarena.com')) {
+      return url;
+    }
+  } catch { /* fall through to plain text */ }
+  return null;
 }
 
 function renderIndexHtml(): string {
@@ -109,7 +149,7 @@ function renderHitHtml(payload: SpecPayload, timingMs: number): string {
   parts.push(
     `<p class="meta">Cached: ${payload.cached ? 'yes' : 'no'} &middot; Response time: ${escapeHtml(String(timingMs))} ms</p>`,
   );
-  const sourceHref = safeHttpsUrl(payload.source_url);
+  const sourceHref = gsmarenaHttpsUrl(payload.source_url);
   parts.push(
     sourceHref
       ? `<p>Source: <a href="${escapeHtml(sourceHref)}">GSMArena</a></p>`
@@ -164,6 +204,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const rawQ = req.query.q;
   if (Array.isArray(rawQ)) {
+    if (format === 'html') return sendHtmlError(res, 400, 'Invalid device query');
     return sendError(res, 400, 'Invalid device query');
   }
   const hasQ = typeof rawQ === 'string' && rawQ.trim().length > 0;
@@ -193,6 +234,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const sanitized = sanitizeDeviceToken(rawQ);
   if (!sanitized || sanitized.trim().length < 2) {
+    if (format === 'html') return sendHtmlError(res, 400, 'Invalid device query');
     return sendError(res, 400, 'Invalid device query');
   }
 
@@ -209,7 +251,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       redis,
       signal: controller.signal,
       rateLimit: redis
-        ? { ip: clientIp(req), route: 'devicebot', limit: 60 }
+        ? { ip: clientIp(req), route: 'specs', limit: 60 }
         : null,
       startTime,
     });
@@ -226,6 +268,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
       }
       case 'miss':
+        if (format === 'html') {
+          return sendHtmlError(
+            res,
+            404,
+            'Device not found in GSMArena catalog',
+            outcome.suggestions,
+          );
+        }
         return sendJson(res, 404, {
           error: 'Device not found in GSMArena catalog',
           query: outcome.query,
@@ -233,6 +283,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           timing_ms: timingMs,
         });
       case 'extract_failed':
+        if (format === 'html') {
+          return sendHtmlError(
+            res,
+            502,
+            'Failed to extract specifications from device page',
+          );
+        }
         return sendJson(res, 502, {
           error: 'Failed to extract specifications from device page',
           source_url: outcome.source_url,
@@ -240,6 +297,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
       case 'rate_limited':
         res.setHeader('Retry-After', '60');
+        if (format === 'html') return sendHtmlError(res, 429, 'Too many requests');
         return sendError(res, 429, 'Too many requests');
     }
     return sendError(res, 500, 'Device lookup failed');

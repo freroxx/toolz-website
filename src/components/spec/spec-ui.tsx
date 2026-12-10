@@ -70,8 +70,8 @@ export const DeviceImage = ({
 
 /* ── Search bar ─────────────────────────────────────────────────────────
    Filled tonal bar (M3 search-bar shape: full pill). Resting state is a
-   flat surface step — no ring, no shadow; elevation and the focus ring
-   arrive only on hover/focus. */
+   flat surface step with no ring or shadow; the focus ring is the only
+   focus cue, so the bar never lifts like a floating card. */
 export const SearchBar = ({
   value,
   onChange,
@@ -101,7 +101,7 @@ export const SearchBar = ({
       spellCheck={false}
       aria-label="Search phone models"
       aria-keyshortcuts="/ Control+K"
-      className="h-14 w-full rounded-full bg-surface-container-high pl-12 pr-16 text-[16px] text-on-surface outline-none transition-[background-color,box-shadow] duration-200 placeholder:text-on-surface-variant/70 focus:bg-surface-container-highest focus:shadow-md focus:ring-2 focus:ring-primary [@media(hover:hover)]:hover:bg-surface-container-highest [&::-webkit-search-cancel-button]:hidden"
+      className="h-14 w-full rounded-full bg-surface-container-high pl-12 pr-16 text-[16px] text-on-surface outline-none transition-colors duration-200 placeholder:text-on-surface-variant/70 focus:bg-surface-container-highest focus:ring-2 focus:ring-primary [@media(hover:hover)]:hover:bg-surface-container-highest [&::-webkit-search-cancel-button]:hidden"
     />
     <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
       {isFetching && (
@@ -266,9 +266,10 @@ export const DeviceEntry = ({
       onClick={onOpen}
       aria-label={`Open ${device.matched_device} specifications`}
       className={cn(
-        "absolute inset-0 z-10 rounded-[28px] transition-colors duration-200 ease-out",
-        compareSelected ? "active:bg-on-primary-container/[0.08]" : "active:bg-on-surface/[0.08]",
-        FOCUS
+        /* Inset ring: the article clips overflow at its rounded edge, so
+           an offset ring would be cut off where keyboard focus matters. */
+        "absolute inset-0 z-10 rounded-[28px] transition-colors duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+        compareSelected ? "active:bg-on-primary-container/[0.08]" : "active:bg-on-surface/[0.08]"
       )}
     />
     <div className="pointer-events-none flex min-w-0 flex-1 flex-col">
@@ -352,9 +353,11 @@ export const DeviceEntry = ({
 );
 
 /* ── Index entry ────────────────────────────────────────────────────────
-   Catalog row whose spec sheet is not loaded yet. Same article shell and
-   overlay-button pattern as DeviceEntry, with no compare path and an
-   honest status line under the name instead of spec facts. */
+   Catalog row whose spec sheet is not loaded yet. One tonal step below
+   the enriched rows, so the difference reads before a word does: flatter
+   surface, tonal photo well instead of the white enriched well, and a
+   quiet status line under the name instead of spec facts. No compare
+   path, and no image beyond the catalog photo or the brand monogram. */
 export const IndexDeviceRow = ({
   entry,
   onOpen,
@@ -368,14 +371,13 @@ export const IndexDeviceRow = ({
   const wellClass =
     "h-[76px] w-[76px] shrink-0 rounded-[16px] p-1.5 sm:aspect-[4/3] sm:h-auto sm:w-full sm:p-4 lg:aspect-[4/3] lg:h-auto lg:w-[168px] lg:shrink-0 lg:p-3 xl:w-[192px]";
   return (
-    <article className="relative flex min-w-0 flex-col overflow-hidden rounded-[28px] bg-surface-container p-3 text-on-surface transition-colors duration-200 ease-out motion-reduce:transition-none sm:p-4 [@media(hover:hover)]:hover:bg-surface-container-high">
+    <article className="relative flex min-w-0 flex-col overflow-hidden rounded-[28px] bg-surface-container-low p-3 text-on-surface transition-colors duration-200 ease-out motion-reduce:transition-none sm:p-4 [@media(hover:hover)]:hover:bg-surface-container">
       <button
         data-index-open={indexKey(entry)}
         onClick={onOpen}
         aria-label={`Load specifications for ${entry.name}`}
         className={cn(
-          "absolute inset-0 z-10 rounded-[28px] transition-colors duration-200 ease-out active:bg-on-surface/[0.08]",
-          FOCUS
+          "absolute inset-0 z-10 rounded-[28px] transition-colors duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary active:bg-on-surface/[0.08]"
         )}
       />
       <div className="pointer-events-none flex min-w-0 flex-1 flex-col">
@@ -383,7 +385,7 @@ export const IndexDeviceRow = ({
           {entry.image && !imgFailed ? (
             <div
               className={cn(
-                "flex items-center justify-center overflow-hidden rounded-[16px] bg-white",
+                "flex items-center justify-center overflow-hidden rounded-[16px] bg-surface-container",
                 wellClass
               )}
             >
@@ -400,12 +402,12 @@ export const IndexDeviceRow = ({
             <div
               aria-hidden="true"
               className={cn(
-                "flex items-center justify-center overflow-hidden rounded-[16px] bg-surface-container-high text-center",
+                "flex items-center justify-center overflow-hidden rounded-[16px] bg-surface-container text-center",
                 wellClass
               )}
             >
-              <span className="m3-label-medium truncate px-2 text-on-surface-variant">
-                {getBrand(entry.name)}
+              <span className="font-display text-[20px] font-bold leading-none text-on-surface-variant">
+                {getBrand(entry.name).charAt(0)}
               </span>
             </div>
           )}
@@ -414,7 +416,12 @@ export const IndexDeviceRow = ({
             <h3 className="mt-0.5 line-clamp-2 font-display text-[15px] font-bold leading-[1.3] sm:min-h-[2.6em] sm:text-[18px] sm:leading-snug lg:min-h-[2.6em] lg:text-[20px]">
               {entry.name}
             </h3>
-            <p className="mt-1 text-[12px] leading-snug text-on-surface-variant sm:text-[14px]">
+            <p
+              className={cn(
+                "mt-1.5 text-[12px] leading-snug",
+                failed ? "font-medium text-on-surface" : "text-on-surface-variant"
+              )}
+            >
               {failed
                 ? "Could not load this spec sheet. Tap to try again."
                 : "Spec sheet not loaded yet"}

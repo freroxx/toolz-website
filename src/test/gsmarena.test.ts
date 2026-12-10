@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { createHash } from 'node:crypto';
 import type { Redis } from '@upstash/redis';
 import {
   buildCatalogDeviceUrl,
   extractDeviceSpecs,
   getDeviceId,
+  getRawCatalog,
   isTurnstile,
   lookupSpecByModel,
   parseCatalogDevices,
@@ -14,6 +16,7 @@ import {
   searchCatalog,
   searchCatalogRanked,
   tokenizeQuery,
+  releaseTokenLock,
   writeSpecsCache,
   discoverDeviceUrl,
   URL_MAP_TTL_SEC,
@@ -77,6 +80,17 @@ describe('parseSpecPage', () => {
     const html = `<div id="specs-list"><table><tr><th>Body</th></tr><tr><td class="ttl">Dims</td><td class="nfo"></td></tr></table></div>`;
     expect(parseSpecPage(html).specifications).toBeNull();
   });
+
+  it('rejects off-host images and upgrades gsmarena http images', () => {
+    const evil = parseSpecPage(
+      '<div class="specs-photo-main"><img src="https://evil.example.com/vv/bigpic/x.jpg"></div>',
+    );
+    expect(evil.img).toBe('');
+    const good = parseSpecPage(
+      '<div class="specs-photo-main"><img src="http://www.gsmarena.com/vv/bigpic/x.jpg"></div>',
+    );
+    expect(good.img).toBe('https://www.gsmarena.com/vv/bigpic/x.jpg');
+  });
 });
 
 describe('parseCatalogDevices', () => {
@@ -114,6 +128,20 @@ describe('tokenizeQuery and catalog search', () => {
   it('does not match OnePlus 12 when only the 12R exists', () => {
     expect(searchCatalog(catalogFixture(), 'OnePlus 12')).toBeNull();
     expect(searchCatalogRanked(catalogFixture(), 'OnePlus 12')).toEqual([]);
+  });
+
+  it('credits a prefix digit token when another digit token matches exactly', () => {
+    const catalog = parseCatalogDevices([
+      { 1: 'Google' },
+      [
+        [1, 2001, 'Pixel 8 128GB', 'pixel 8 128gb', 'google-pixel-8-128gb.jpg', ''],
+        [1, 2002, 'Pixel 8 256GB', 'pixel 8 256gb', 'google-pixel-8-256gb.jpg', ''],
+      ],
+    ]);
+    const ranked = searchCatalogRanked(catalog, 'Pixel 8 128', 5);
+    expect(ranked).toHaveLength(1);
+    expect(ranked[0].match.matchedName).toBe('Google Pixel 8 128GB');
+    expect(ranked[0].score).toBeGreaterThan(100);
   });
 
   it('hits the exact Samsung Galaxy S24 Ultra', () => {
@@ -170,6 +198,16 @@ describe('discoverDeviceUrl with a supplied catalog', () => {
     const found = await discoverDeviceUrl('SM-S928B', null, { catalog: catalogFixture() });
     expect(found?.matchedName).toBe('Samsung Galaxy S24 Ultra');
     expect(found?.url).toContain('-1001.php');
+  });
+
+  it('resolves an unanchored bare Samsung code as a last candidate', async () => {
+    const catalog = parseCatalogDevices([
+      { 1: 'Samsung' },
+      [[1, 1055, 'Galaxy A55', 'galaxy a55', 'samsung-galaxy-a55.jpg', '']],
+    ]);
+    const found = await discoverDeviceUrl('phone A556B', null, { catalog });
+    expect(found?.matchedName).toBe('Samsung Galaxy A55');
+    expect(found?.url).toContain('-1055.php');
   });
 });
 
@@ -229,6 +267,7 @@ describe('readCappedText', () => {
 describe('extractDeviceSpecs', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it('marks turnstile pages as blocked under directOnly without a second sweep', async () => {
@@ -247,6 +286,16 @@ describe('extractDeviceSpecs', () => {
     expect(result.blocked).toBe(true);
     expect(result.specifications).toBeNull();
   });
+
+  it('does not run sweep 2 for a parsed empty normal 200 page', async () => {
+    vi.stubEnv('SCRAPER_API_KEY', 'test-key');
+    const fetchMock = vi.fn(async () => new Response('<html><body>No specs here</body></html>', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await extractDeviceSpecs('https://www.gsmarena.com/x-1.php', new AbortController().signal);
+    expect(result.specifications).toBeNull();
+    expect(result.blocked).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
 
 class FakePipeline {
@@ -261,6 +310,12 @@ class FakePipeline {
   zadd(key: string, scoreMember: { score: number; member: string }) {
     this.ops.push(() => {
       this.fake.recordZadd(key, scoreMember);
+    });
+    return this;
+  }
+  zrem(key: string, ...members: string[]) {
+    this.ops.push(() => {
+      this.fake.recordZrem(key, ...members);
     });
     return this;
   }
@@ -281,6 +336,7 @@ class FakeRedis {
   exByKey = new Map<string, number>();
   zsets = new Map<string, Map<string, number>>();
   hashes = new Map<string, Map<string, string>>();
+  evalCalls: Array<{ script: string; keys: string[]; args: unknown[] }> = [];
 
   recordSet(key: string, value: unknown, opts?: { nx?: boolean; ex?: number }): string | null {
     if (opts?.nx && this.store.has(key)) return null;
@@ -297,6 +353,41 @@ class FakeRedis {
     for (const [field, value] of Object.entries(kv)) {
       (this.hashes.get(key) as Map<string, string>).set(field, value);
     }
+  }
+  recordZrem(key: string, ...members: string[]) {
+    const zset = this.zsets.get(key);
+    if (!zset) return;
+    for (const member of members) zset.delete(member);
+  }
+  async hget(key: string, field: string): Promise<string | null> {
+    return this.hashes.get(key)?.get(field) ?? null;
+  }
+  async hdel(key: string, ...fields: string[]): Promise<number> {
+    const hash = this.hashes.get(key);
+    if (!hash) return 0;
+    let removed = 0;
+    for (const field of fields) {
+      if (hash.delete(field)) removed += 1;
+    }
+    return removed;
+  }
+  async zrem(key: string, ...members: string[]): Promise<number> {
+    const zset = this.zsets.get(key);
+    if (!zset) return 0;
+    let removed = 0;
+    for (const member of members) {
+      if (zset.delete(member)) removed += 1;
+    }
+    return removed;
+  }
+  async eval(script: string, keys: string[], args: unknown[]): Promise<number> {
+    this.evalCalls.push({ script, keys: [...keys], args: [...args] });
+    const key = keys[0] ?? '';
+    if (this.store.get(key) === args[0]) {
+      this.store.delete(key);
+      return 1;
+    }
+    return 0;
   }
   async get<T>(key: string): Promise<T | null> {
     return (this.store.has(key) ? this.store.get(key) : null) as T | null;
@@ -429,6 +520,52 @@ describe('lookupSpecByModel Tier 1 paths with fake redis', () => {
   });
 });
 
+describe('lookupSpecByModel sanity thresholds', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function specPage(rows: Array<[string, string]>): string {
+    const rowHtml = rows
+      .map(([key, value]) => `<tr><td class="ttl">${key}</td><td class="nfo">${value}</td></tr>`)
+      .join('');
+    return `<html><body><h1 class="specs-phone-name-title">Google Pixel 8</h1><div id="specs-list"><table><tr><th>Display</th></tr>${rowHtml}</table></div></body></html>`;
+  }
+
+  it('passes sanity for one section with three keys', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('url_map:pixel 8', PIXEL_URL);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(specPage([
+      ['Type', 'OLED'],
+      ['Size', '6.2 inches'],
+      ['Resolution', '1080 x 2400'],
+    ]), { status: 200 })));
+    const outcome = await lookupSpecByModel({
+      model: 'Pixel 8',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+    });
+    expect(outcome.kind).toBe('hit');
+    if (outcome.kind === 'hit') {
+      expect(Object.keys(outcome.payload.specifications.Display)).toHaveLength(3);
+    }
+  });
+
+  it('fails sanity for one section with one key', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('url_map:pixel 8', PIXEL_URL);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(specPage([
+      ['Type', 'OLED'],
+    ]), { status: 200 })));
+    const outcome = await lookupSpecByModel({
+      model: 'Pixel 8',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+    });
+    expect(outcome).toEqual({ kind: 'extract_failed', source_url: PIXEL_URL });
+  });
+});
+
 describe('writeSpecsCache', () => {
   it('writes specs, both url_map aliases, and the index in one pipeline', async () => {
     const fake = new FakeRedis();
@@ -446,9 +583,30 @@ describe('writeSpecsCache', () => {
   it('honours nx for the specs key', async () => {
     const fake = new FakeRedis();
     fake.store.set('specs:url:2001', 'original');
-    await writeSpecsCache(asRedis(fake), validPayload() as never, PIXEL_URL, { nx: true });
+    const result = await writeSpecsCache(asRedis(fake), validPayload() as never, PIXEL_URL, { nx: true });
     expect(fake.store.get('specs:url:2001')).toBe('original');
     expect(fake.store.get('url_map:pixel 8')).toBe(PIXEL_URL);
+    expect(result.written).toBe(false);
+    expect(fake.zsets.get('specs:index')?.has('google pixel 8|2001')).toBeFalsy();
+    expect(fake.hashes.get('specs:index_names')?.has('2001')).toBeFalsy();
+  });
+
+  it('returns written true when the nx write wins', async () => {
+    const fake = new FakeRedis();
+    const result = await writeSpecsCache(asRedis(fake), validPayload() as never, PIXEL_URL, { nx: true });
+    expect(result.written).toBe(true);
+    expect(fake.zsets.get('specs:index')?.get('google pixel 8|2001')).toBe(0);
+    expect(fake.hashes.get('specs:index_names')?.get('2001')).toBe('Google Pixel 8');
+  });
+
+  it('removes the orphaned index member when the matched name changes', async () => {
+    const fake = new FakeRedis();
+    fake.zsets.set('specs:index', new Map([['google pixel 8 old|2001', 0]]));
+    fake.hashes.set('specs:index_names', new Map([['2001', 'Google Pixel 8 Old']]));
+    await writeSpecsCache(asRedis(fake), validPayload() as never, PIXEL_URL);
+    expect(fake.zsets.get('specs:index')?.has('google pixel 8 old|2001')).toBe(false);
+    expect(fake.zsets.get('specs:index')?.get('google pixel 8|2001')).toBe(0);
+    expect(fake.hashes.get('specs:index_names')?.get('2001')).toBe('Google Pixel 8');
   });
 });
 
@@ -462,5 +620,110 @@ describe('scanKeys', () => {
     const keys = await scanKeys(asRedis(fake), 'specs:url:*');
     expect(keys).toHaveLength(1765);
     expect(new Set(keys).size).toBe(1765);
+  });
+
+  it('breaks on a repeated cursor instead of looping', async () => {
+    const fake = new FakeRedis();
+    const pages: Record<string, [string, string[]]> = {
+      '0': ['1', ['specs:url:1']],
+      '1': ['2', ['specs:url:2']],
+      '2': ['1', ['specs:url:3']],
+    };
+    fake.scan = vi.fn(async (cursor: string | number) => pages[String(cursor)] ?? (['0', []] as [string, string[]]));
+    const keys = await scanKeys(asRedis(fake), 'specs:url:*');
+    expect(new Set(keys)).toEqual(new Set(['specs:url:1', 'specs:url:2', 'specs:url:3']));
+    expect(fake.scan).toHaveBeenCalledTimes(3);
+  });
+
+  it('breaks on a non-numeric cursor after collecting the batch', async () => {
+    const fake = new FakeRedis();
+    fake.scan = vi.fn(async () => ['bogus', ['specs:url:1']] as [string, string[]]);
+    const keys = await scanKeys(asRedis(fake), 'specs:url:*');
+    expect(keys).toEqual(['specs:url:1']);
+    expect(fake.scan).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats flattened scan results as cursor plus keys', async () => {
+    const fake = new FakeRedis();
+    fake.scan = vi.fn(
+      async () => ['0', 'specs:url:9', 'specs:url:10'] as unknown as [string, string[]],
+    );
+    const keys = await scanKeys(asRedis(fake), 'specs:url:*');
+    expect(new Set(keys)).toEqual(new Set(['specs:url:9', 'specs:url:10']));
+  });
+});
+
+describe('releaseTokenLock', () => {
+  it('releases through the CAS eval script only for the matching token', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('lock:specs:pixel 8', 'token-a');
+    await releaseTokenLock(asRedis(fake), 'lock:specs:pixel 8', 'token-b');
+    expect(fake.store.get('lock:specs:pixel 8')).toBe('token-a');
+    expect(fake.evalCalls).toHaveLength(1);
+    expect(fake.evalCalls[0].script).toContain("redis.call('get',KEYS[1])==ARGV[1]");
+    expect(fake.evalCalls[0].keys).toEqual(['lock:specs:pixel 8']);
+    expect(fake.evalCalls[0].args).toEqual(['token-b']);
+    await releaseTokenLock(asRedis(fake), 'lock:specs:pixel 8', 'token-a');
+    expect(fake.store.has('lock:specs:pixel 8')).toBe(false);
+  });
+
+  it('falls back to get compare del when eval fails', async () => {
+    const del = vi.fn(async () => 1);
+    const fallbackRedis = {
+      eval: vi.fn(async () => {
+        throw new Error('eval unavailable');
+      }),
+      get: vi.fn(async () => 'token-a'),
+      del,
+    } as unknown as Redis;
+    await releaseTokenLock(fallbackRedis, 'lock:specs:pixel 8', 'token-a');
+    expect(del).toHaveBeenCalledWith('lock:specs:pixel 8');
+  });
+});
+
+describe('getRawCatalog cache shape and singleflight', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function largeCatalogResponse(): Response {
+    const devices = Array.from({ length: 1001 }, (_, i) => [
+      1,
+      1000 + i,
+      `Model ${i}`,
+      '',
+      `model-${i}.jpg`,
+      '',
+    ]);
+    const resp = new Response(JSON.stringify([{ 1: 'Samsung' }, devices]), { status: 200 });
+    Object.defineProperty(resp, 'url', {
+      value: 'https://www.gsmarena.com/quicksearch-82698.jpg',
+    });
+    return resp;
+  }
+
+  it('treats a cached catalog with too few devices as a miss', async () => {
+    const fake = new FakeRedis();
+    const indexUrl = 'https://www.gsmarena.com/quicksearch-82698.jpg';
+    const cacheKey = `cache:gsm_quicksearch_catalog:${createHash('sha256').update(indexUrl).digest('hex').slice(0, 12)}`;
+    fake.store.set(cacheKey, JSON.stringify([[{ 1: 'Samsung' }], [[1, 1, 'Tiny', '', 'tiny.jpg', '']]]));
+    const fetchMock = vi.fn(async () => largeCatalogResponse());
+    vi.stubGlobal('fetch', fetchMock);
+    const data = await getRawCatalog(asRedis(fake));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(Array.isArray(data?.[1])).toBe(true);
+    expect((data[1] as unknown[]).length).toBe(1001);
+  });
+
+  it('shares one in-flight fetch across concurrent calls', async () => {
+    const fetchMock = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return largeCatalogResponse();
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const [first, second] = await Promise.all([getRawCatalog(null), getRawCatalog(null)]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((first[1] as unknown[]).length).toBe(1001);
+    expect(second).toBe(first);
   });
 });
