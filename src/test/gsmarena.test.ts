@@ -1,0 +1,466 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { Redis } from '@upstash/redis';
+import {
+  buildCatalogDeviceUrl,
+  extractDeviceSpecs,
+  getDeviceId,
+  isTurnstile,
+  lookupSpecByModel,
+  parseCatalogDevices,
+  parseSamsungDynamic,
+  parseSpecPage,
+  readCappedText,
+  scanKeys,
+  searchCatalog,
+  searchCatalogRanked,
+  tokenizeQuery,
+  writeSpecsCache,
+  discoverDeviceUrl,
+  URL_MAP_TTL_SEC,
+  type CatalogDevice,
+} from '../../api/_lib/gsmarena';
+
+function catalogFixture(): CatalogDevice[] {
+  return parseCatalogDevices([
+    { 1: 'Samsung', 2: 'Google', 3: 'OnePlus' },
+    [
+      [1, 1002, 'Galaxy S24', 'galaxy s24', 'samsung-galaxy-s24.jpg', ''],
+      [1, 1001, 'Galaxy S24 Ultra', 'galaxy s24 ultra', 'samsung-galaxy-s24-ultra.jpg', ''],
+      [2, 2002, 'Pixel 8a', 'pixel 8a', 'google-pixel-8a.jpg', ''],
+      [2, 2001, 'Pixel 8', 'pixel 8', 'google-pixel-8.jpg', ''],
+      [3, 3001, '12R', 'oneplus 12r oppo', 'oneplus-12r.jpg', ''],
+    ],
+  ]);
+}
+
+describe('parseSpecPage', () => {
+  it('merges duplicate sections with later keys winning', () => {
+    const html = `
+      <html><body>
+      <h1 class="specs-phone-name-title">Samsung Galaxy S24 Ultra</h1>
+      <div id="specs-list">
+        <table><tr><th>Network</th></tr>
+          <tr><td class="ttl">Technology</td><td class="nfo">GSM</td></tr>
+        </table>
+        <table><tr><th>Network</th></tr>
+          <tr><td class="ttl">Technology</td><td class="nfo">LTE</td></tr>
+          <tr><td class="ttl">Bands</td><td class="nfo">5G bands</td></tr>
+        </table>
+      </div></body></html>`;
+    const result = parseSpecPage(html);
+    expect(result.name).toBe('Samsung Galaxy S24 Ultra');
+    expect(result.specifications).toEqual({
+      Network: { Technology: 'LTE', Bands: '5G bands' },
+    });
+  });
+
+  it('excludes rows from nested tables and omits empty groups', () => {
+    const html = `
+      <html><body><div id="specs-list">
+        <table><tr><th>Display</th></tr>
+          <tr><td class="ttl">Type</td>
+            <td class="nfo">AMOLED<table><tr><td class="ttl">Nested</td><td class="nfo">bad</td></tr></table></td></tr>
+        </table>
+        <table><tr><th>Empty</th></tr>
+          <tr><td class="ttl">OnlyKey</td><td class="nfo"></td></tr>
+        </table>
+      </div></body></html>`;
+    const result = parseSpecPage(html);
+    expect(result.specifications).toBeTruthy();
+    expect(Object.keys(result.specifications as object)).toEqual(['Display']);
+    const display = (result.specifications as Record<string, Record<string, string>>).Display;
+    expect(display.Type).toContain('AMOLED');
+    expect(display.Nested).toBeUndefined();
+  });
+
+  it('returns null specifications when every group is empty', () => {
+    const html = `<div id="specs-list"><table><tr><th>Body</th></tr><tr><td class="ttl">Dims</td><td class="nfo"></td></tr></table></div>`;
+    expect(parseSpecPage(html).specifications).toBeNull();
+  });
+});
+
+describe('parseCatalogDevices', () => {
+  it('does not throw when brands are null and coerces devId to string', () => {
+    const devices = parseCatalogDevices([
+      null,
+      [[1, 12345, 'Galaxy S24 Ultra', 's24 ultra', 'galaxy-s24-ultra.jpg', '']],
+    ]);
+    expect(devices).toHaveLength(1);
+    expect(devices[0].devId).toBe('12345');
+    expect(devices[0].brand).toBe('');
+    expect(devices[0].fullName).toBe('Galaxy S24 Ultra');
+  });
+
+  it('parses brand names and searchable text for the normal shape', () => {
+    const devices = catalogFixture();
+    const s24 = devices.find((d) => d.devId === '1001');
+    expect(s24?.brand).toBe('Samsung');
+    expect(s24?.fullName).toBe('Samsung Galaxy S24 Ultra');
+    expect(s24?.searchable).toContain('galaxy s24 ultra');
+  });
+});
+
+describe('tokenizeQuery and catalog search', () => {
+  it('keeps single digit tokens but drops single letters and stop words', () => {
+    expect(tokenizeQuery('Pixel 8 a 5G SM')).toEqual(['pixel', '8']);
+  });
+
+  it('matches Pixel 8 rather than Pixel 8a', () => {
+    const match = searchCatalog(catalogFixture(), 'Pixel 8');
+    expect(match?.matchedName).toBe('Google Pixel 8');
+    expect(match?.matchedUrl).toContain('-2001.php');
+  });
+
+  it('does not match OnePlus 12 when only the 12R exists', () => {
+    expect(searchCatalog(catalogFixture(), 'OnePlus 12')).toBeNull();
+    expect(searchCatalogRanked(catalogFixture(), 'OnePlus 12')).toEqual([]);
+  });
+
+  it('hits the exact Samsung Galaxy S24 Ultra', () => {
+    const match = searchCatalog(catalogFixture(), 'Samsung Galaxy S24 Ultra');
+    expect(match?.matchedName).toBe('Samsung Galaxy S24 Ultra');
+    expect(match?.matchedUrl).toContain('-1001.php');
+  });
+
+  it('ranks the exact base model above the Ultra', () => {
+    const ranked = searchCatalogRanked(catalogFixture(), 'Samsung Galaxy S24', 5);
+    expect(ranked.length).toBeGreaterThanOrEqual(2);
+    expect(ranked[0].match.matchedName).toBe('Samsung Galaxy S24');
+    expect(ranked[1].match.matchedName).toBe('Samsung Galaxy S24 Ultra');
+    expect(ranked[0].score).toBeGreaterThan(ranked[1].score);
+  });
+});
+
+describe('getDeviceId', () => {
+  it('extracts the numeric id ignoring query and hash', () => {
+    expect(getDeviceId('https://www.gsmarena.com/google-pixel-8-2001.php?x=1#frag')).toBe('2001');
+  });
+
+  it('handles trailing slashes', () => {
+    expect(getDeviceId('https://www.gsmarena.com/google-pixel-8-2001.php/')).toBe('2001');
+    expect(getDeviceId('https://www.gsmarena.com/google-pixel-8-2001/')).toBe('2001');
+  });
+
+  it('returns null for non-numeric endings, null input, and invalid URLs', () => {
+    expect(getDeviceId('https://www.gsmarena.com/google-pixel-8a.php')).toBeNull();
+    expect(getDeviceId(null)).toBeNull();
+    expect(getDeviceId('not a url')).toBeNull();
+  });
+});
+
+describe('parseSamsungDynamic', () => {
+  it('prefers an explicit SM code anywhere in the string', () => {
+    expect(parseSamsungDynamic('handset SM-S928B unit')).toBe('Samsung Galaxy S24 Ultra');
+  });
+
+  it('accepts an anchored bare code', () => {
+    expect(parseSamsungDynamic('S928B')).toBe('Samsung Galaxy S24 Ultra');
+    expect(parseSamsungDynamic('SM-A556B')).toBe('Samsung Galaxy A55');
+    expect(parseSamsungDynamic('A556B')).toBe('Samsung Galaxy A55');
+  });
+
+  it('rejects unanchored bare codes without a prefix and unknown generations', () => {
+    expect(parseSamsungDynamic('phone A556B')).toBeNull();
+    expect(parseSamsungDynamic('SM-S998B')).toBeNull();
+  });
+});
+
+describe('discoverDeviceUrl with a supplied catalog', () => {
+  it('resolves SM-S928B through the trailing-letter stripped builtin lookup', async () => {
+    const found = await discoverDeviceUrl('SM-S928B', null, { catalog: catalogFixture() });
+    expect(found?.matchedName).toBe('Samsung Galaxy S24 Ultra');
+    expect(found?.url).toContain('-1001.php');
+  });
+});
+
+describe('buildCatalogDeviceUrl', () => {
+  const base: CatalogDevice = {
+    devId: '1001',
+    brand: 'Samsung',
+    model: 'Galaxy S24 Ultra',
+    fullName: 'Samsung Galaxy S24 Ultra',
+    searchable: '',
+    img: 'samsung-galaxy-s24-ultra.jpg',
+  };
+
+  it('builds the plain variant', () => {
+    expect(buildCatalogDeviceUrl(base)).toEqual({
+      url: 'https://www.gsmarena.com/samsung-galaxy-s24-ultra-1001.php',
+      image: 'https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s24-ultra.jpg',
+    });
+  });
+
+  it('strips -thumb2 and -new from the slug but keeps the image file', () => {
+    expect(buildCatalogDeviceUrl({ ...base, devId: '2001', img: 'google-pixel-8-thumb2.jpg' }).url)
+      .toBe('https://www.gsmarena.com/google-pixel-8-2001.php');
+    expect(buildCatalogDeviceUrl({ ...base, devId: '2001', img: 'google-pixel-8-new.jpg' }).url)
+      .toBe('https://www.gsmarena.com/google-pixel-8-2001.php');
+    expect(buildCatalogDeviceUrl({ ...base, img: 'google-pixel-8-thumb2.jpg' }).image)
+      .toBe('https://fdn2.gsmarena.com/vv/bigpic/google-pixel-8-thumb2.jpg');
+  });
+
+  it('returns an empty image when the entry has no image file', () => {
+    expect(buildCatalogDeviceUrl({ ...base, img: '' }).image).toBe('');
+  });
+});
+
+describe('isTurnstile', () => {
+  it('detects challenge markers and ignores plain pages and JSON', () => {
+    expect(isTurnstile('<div class="cf-turnstile"></div>')).toBe(true);
+    expect(isTurnstile('<p>Please verify you are human</p>')).toBe(true);
+    expect(isTurnstile('<html><body>Phone specs</body></html>')).toBe(false);
+    expect(isTurnstile('{"ok":true}')).toBe(false);
+    expect(isTurnstile('')).toBe(false);
+  });
+});
+
+describe('readCappedText', () => {
+  it('cancels the body before returning null on an oversized content-length', async () => {
+    const cancel = vi.fn(async () => undefined);
+    const resp = {
+      headers: { get: (name: string) => (name === 'content-length' ? String(50 * 1024 * 1024) : null) },
+      body: { cancel, getReader: vi.fn() },
+    } as unknown as Response;
+    await expect(readCappedText(resp, 1024)).resolves.toBeNull();
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('extractDeviceSpecs', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('marks turnstile pages as blocked under directOnly without a second sweep', async () => {
+    const fetchMock = vi.fn(async () => new Response('<div>cf-turnstile verify you are human</div>', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await extractDeviceSpecs('https://www.gsmarena.com/x-1.php', new AbortController().signal, { directOnly: true });
+    expect(result.blocked).toBe(true);
+    expect(result.specifications).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks 403 responses as blocked under directOnly', async () => {
+    const fetchMock = vi.fn(async () => new Response('forbidden', { status: 403 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await extractDeviceSpecs('https://www.gsmarena.com/x-1.php', new AbortController().signal, { directOnly: true });
+    expect(result.blocked).toBe(true);
+    expect(result.specifications).toBeNull();
+  });
+});
+
+class FakePipeline {
+  ops: Array<() => void> = [];
+  constructor(private fake: FakeRedis) {}
+  set(key: string, value: unknown, opts?: { nx?: boolean; ex?: number }) {
+    this.ops.push(() => {
+      this.fake.recordSet(key, value, opts);
+    });
+    return this;
+  }
+  zadd(key: string, scoreMember: { score: number; member: string }) {
+    this.ops.push(() => {
+      this.fake.recordZadd(key, scoreMember);
+    });
+    return this;
+  }
+  hset(key: string, kv: Record<string, string>) {
+    this.ops.push(() => {
+      this.fake.recordHset(key, kv);
+    });
+    return this;
+  }
+  async exec() {
+    for (const op of this.ops) op();
+    return this.ops.map(() => 'OK');
+  }
+}
+
+class FakeRedis {
+  store = new Map<string, unknown>();
+  exByKey = new Map<string, number>();
+  zsets = new Map<string, Map<string, number>>();
+  hashes = new Map<string, Map<string, string>>();
+
+  recordSet(key: string, value: unknown, opts?: { nx?: boolean; ex?: number }): string | null {
+    if (opts?.nx && this.store.has(key)) return null;
+    this.store.set(key, value);
+    if (opts?.ex) this.exByKey.set(key, opts.ex);
+    return 'OK';
+  }
+  recordZadd(key: string, scoreMember: { score: number; member: string }) {
+    if (!this.zsets.has(key)) this.zsets.set(key, new Map());
+    (this.zsets.get(key) as Map<string, number>).set(scoreMember.member, scoreMember.score);
+  }
+  recordHset(key: string, kv: Record<string, string>) {
+    if (!this.hashes.has(key)) this.hashes.set(key, new Map());
+    for (const [field, value] of Object.entries(kv)) {
+      (this.hashes.get(key) as Map<string, string>).set(field, value);
+    }
+  }
+  async get<T>(key: string): Promise<T | null> {
+    return (this.store.has(key) ? this.store.get(key) : null) as T | null;
+  }
+  async set(key: string, value: unknown, opts?: { nx?: boolean; ex?: number }): Promise<string | null> {
+    return this.recordSet(key, value, opts);
+  }
+  async del(...keys: string[]): Promise<number> {
+    let removed = 0;
+    for (const key of keys) {
+      if (this.store.delete(key)) removed += 1;
+    }
+    return removed;
+  }
+  async mget(...keys: string[]): Promise<unknown[]> {
+    return keys.map((key) => (this.store.has(key) ? this.store.get(key) : null));
+  }
+  async incr(key: string): Promise<number> {
+    const next = Number(this.store.get(key) ?? 0) + 1;
+    this.store.set(key, next);
+    return next;
+  }
+  async expire(): Promise<number> {
+    return 1;
+  }
+  async scan(cursor: string | number, opts?: { match?: string; count?: number }): Promise<[string, string[]]> {
+    const pattern = opts?.match ?? '*';
+    const prefix = pattern.endsWith('*') ? pattern.slice(0, -1) : pattern;
+    const all = [...this.store.keys()].filter((key) => key.startsWith(prefix));
+    const start = Number(cursor);
+    const pageSize = 2;
+    const batch = all.slice(start, start + pageSize);
+    const next = start + pageSize >= all.length ? '0' : String(start + pageSize);
+    return [next, batch];
+  }
+  pipeline(): FakePipeline {
+    return new FakePipeline(this);
+  }
+}
+
+function asRedis(fake: FakeRedis): Redis {
+  return fake as unknown as Redis;
+}
+
+const PIXEL_URL = 'https://www.gsmarena.com/google-pixel-8-2001.php';
+
+function validPayload(overrides: Record<string, unknown> = {}) {
+  return {
+    search_query: 'Pixel 8',
+    search_name: 'Google Pixel 8',
+    matched_device: 'Google Pixel 8',
+    source_url: PIXEL_URL,
+    image: '',
+    specifications: {
+      Network: { Technology: 'GSM / LTE / 5G' },
+      Display: { Type: 'OLED' },
+    },
+    timing_ms: 42,
+    cached: false,
+    ...overrides,
+  };
+}
+
+describe('lookupSpecByModel Tier 1 paths with fake redis', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new Error('offline');
+    }));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('serves a valid cached payload and preserves its original search fields', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('url_map:pixel 8 alt', PIXEL_URL);
+    fake.store.set('specs:url:2001', JSON.stringify(validPayload()));
+    const outcome = await lookupSpecByModel({
+      model: 'Pixel 8 alt',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+    });
+    expect(outcome.kind).toBe('hit');
+    if (outcome.kind === 'hit') {
+      expect(outcome.payload.search_query).toBe('Pixel 8');
+      expect(outcome.payload.cached).toBe(true);
+      expect(outcome.payload.specifications.Display.Type).toBe('OLED');
+    }
+  });
+
+  it('evicts an invalid cached payload and falls through to a miss with no suggestions', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('url_map:pixel 8', PIXEL_URL);
+    fake.store.set('specs:url:2001', JSON.stringify({ matched_device: '', specifications: {} }));
+    const outcome = await lookupSpecByModel({
+      model: 'Pixel 8',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+    });
+    expect(outcome).toEqual({ kind: 'miss', query: 'Pixel 8', suggestions: [] });
+    expect(fake.store.has('specs:url:2001')).toBe(false);
+    expect(fake.store.has('lock:specs:pixel 8')).toBe(false);
+  });
+
+  it('evicts a url_map pointing off gsmarena and falls through to discovery', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('url_map:pixel 8', 'https://evil.example.com/google-pixel-8-2001.php');
+    fake.store.set('specs:url:2001', JSON.stringify(validPayload()));
+    const outcome = await lookupSpecByModel({
+      model: 'Pixel 8',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+    });
+    expect(outcome.kind).toBe('miss');
+    expect(fake.store.has('url_map:pixel 8')).toBe(false);
+  });
+
+  it('returns rate_limited before discovery when the limiter trips', async () => {
+    const fake = new FakeRedis();
+    fake.incr = vi.fn(async () => 61);
+    const outcome = await lookupSpecByModel({
+      model: 'Pixel 8',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+      rateLimit: { ip: '203.0.113.9', route: 'specs', limit: 60 },
+    });
+    expect(outcome).toEqual({ kind: 'rate_limited' });
+    expect(fake.store.has('lock:specs:pixel 8')).toBe(false);
+  });
+});
+
+describe('writeSpecsCache', () => {
+  it('writes specs, both url_map aliases, and the index in one pipeline', async () => {
+    const fake = new FakeRedis();
+    const payload = validPayload() as never;
+    await writeSpecsCache(asRedis(fake), payload, PIXEL_URL);
+    const stored = JSON.parse(String(fake.store.get('specs:url:2001')));
+    expect(stored.search_query).toBe('Pixel 8');
+    expect(fake.store.get('url_map:pixel 8')).toBe(PIXEL_URL);
+    expect(fake.store.get('url_map:google pixel 8')).toBe(PIXEL_URL);
+    expect(fake.exByKey.get('url_map:pixel 8')).toBe(URL_MAP_TTL_SEC);
+    expect(fake.zsets.get('specs:index')?.get('google pixel 8|2001')).toBe(0);
+    expect(fake.hashes.get('specs:index_names')?.get('2001')).toBe('Google Pixel 8');
+  });
+
+  it('honours nx for the specs key', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('specs:url:2001', 'original');
+    await writeSpecsCache(asRedis(fake), validPayload() as never, PIXEL_URL, { nx: true });
+    expect(fake.store.get('specs:url:2001')).toBe('original');
+    expect(fake.store.get('url_map:pixel 8')).toBe(PIXEL_URL);
+  });
+});
+
+describe('scanKeys', () => {
+  it('walks every page and collects the full specs keyspace', async () => {
+    const fake = new FakeRedis();
+    for (let i = 0; i < 1765; i++) {
+      fake.store.set(`specs:url:${1000 + i}`, 'x');
+    }
+    fake.store.set('url_map:other', PIXEL_URL);
+    const keys = await scanKeys(asRedis(fake), 'specs:url:*');
+    expect(keys).toHaveLength(1765);
+    expect(new Set(keys).size).toBe(1765);
+  });
+});

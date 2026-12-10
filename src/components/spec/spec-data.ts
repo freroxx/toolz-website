@@ -18,6 +18,21 @@ export interface SpecPayload {
   cached?: boolean;
 }
 
+export interface IndexDeviceEntry {
+  name: string;
+  model: string;
+  image: string;
+  sourceUrl: string;
+  enriched: boolean;
+}
+
+export interface DevicebotSuggestion {
+  name: string;
+  model: string;
+  source_url: string;
+  image: string;
+}
+
 export interface CatalogResponse {
   totalInRedis: number;
   count: number;
@@ -27,6 +42,8 @@ export interface CatalogResponse {
   query: string;
   autoEnriched: boolean;
   devices: SpecPayload[];
+  indexTotal?: number;
+  indexDevices?: IndexDeviceEntry[];
 }
 
 export interface SpecsQueryParams {
@@ -34,20 +51,33 @@ export interface SpecsQueryParams {
   brand: string;
   offset: number;
   limit: number;
+  indexOffset?: number;
+  indexLimit?: number;
 }
 
 export function buildSpecApiUrl(params: SpecsQueryParams): string {
-  const { q, brand, offset, limit } = params;
+  const { q, brand, offset, limit, indexOffset, indexLimit } = params;
   let url = `/api/spec?json=1&q=${encodeURIComponent(q)}&offset=${offset}&limit=${limit}`;
   if (brand && brand !== "All") {
     url += `&brand=${encodeURIComponent(brand)}`;
   }
+  if (indexOffset !== undefined) {
+    url += `&indexOffset=${indexOffset}`;
+  }
+  if (indexLimit !== undefined) {
+    url += `&indexLimit=${indexLimit}`;
+  }
   return url;
+}
+
+export function buildDevicebotUrl(model: string): string {
+  return `/api/devicebot?q=${encodeURIComponent(model)}`;
 }
 
 export const FALLBACK_IMG = "https://fdn2.gsmarena.com/vv/bigpic/smartphone.jpg";
 export const MAX_COMPARE = 3;
 export const PAGE_SIZE = 30;
+export const INDEX_PAGE_SIZE = 120;
 
 export const BRANDS = [
   "All",
@@ -115,6 +145,46 @@ export function brandMatchesFilter(brand: string, filter: string): boolean {
 // and keying compare state on the name alone selects/removes both at once.
 export function deviceKey(device: SpecPayload): string {
   return `${(device.matched_device ?? "").trim()}|${(device.source_url ?? "").trim().replace(/\/+$/, "")}`;
+}
+
+export function normalizeDeviceName(name: string): string {
+  return (name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function indexKey(entry: IndexDeviceEntry): string {
+  return `${normalizeDeviceName(entry.name)}|${normalizeDeviceName(entry.model)}`;
+}
+
+function sourceSlug(url: string): string {
+  const raw = (url ?? "").trim();
+  if (!raw) return "";
+  const withoutQuery = raw.split(/[?#]/)[0];
+  const last = withoutQuery.split("/").filter(Boolean).pop() ?? "";
+  return last.replace(/\.php$/i, "").toLowerCase();
+}
+
+export function payloadMatchesIndex(payload: SpecPayload, entry: IndexDeviceEntry): boolean {
+  if (!payload || !entry) return false;
+  const payloadName = normalizeDeviceName(payload.matched_device ?? "");
+  if (payloadName && payloadName === normalizeDeviceName(entry.name ?? "")) return true;
+  const payloadSlug = sourceSlug(payload.source_url ?? "");
+  if (!payloadSlug) return false;
+  const normSlug = (s: string) => s.replace(/_/g, "-");
+  const entrySlug = sourceSlug(entry.sourceUrl ?? "");
+  if (entrySlug && normSlug(payloadSlug) === normSlug(entrySlug)) return true;
+  const modelSlug = normalizeDeviceName(entry.model ?? "").replace(/\s+/g, "-");
+  return modelSlug !== "" && normSlug(payloadSlug) === normSlug(modelSlug);
+}
+
+export function isSpecPayload(x: unknown): x is SpecPayload {
+  if (typeof x !== "object" || x === null || Array.isArray(x)) return false;
+  const rec = x as Record<string, unknown>;
+  if (typeof rec.matched_device !== "string" || !rec.matched_device.trim()) return false;
+  const specs = rec.specifications;
+  if (typeof specs !== "object" || specs === null || Array.isArray(specs)) return false;
+  const proto = Object.getPrototypeOf(specs);
+  if (proto !== Object.prototype && proto !== null) return false;
+  return Object.keys(specs).length > 0;
 }
 
 // Mirror the API's sanitizeDeviceToken: its 400 verdicts are permanent, so a

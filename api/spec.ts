@@ -3,6 +3,13 @@ import { Redis } from '@upstash/redis';
 import { applyPublicCors, clientIp, methodGuard, sendError, sendJson } from './_lib/http.js';
 import { rateLimited } from './_lib/ratelimit.js';
 import { sanitizeDeviceToken } from './_lib/validate.js';
+import {
+  buildCatalogDeviceUrl,
+  getDeviceId,
+  getRawCatalog,
+  parseCatalogDevices,
+  type CatalogDevice,
+} from './_lib/gsmarena.js';
 
 const DEFAULT_SEED_MODELS = [
   'Samsung Galaxy S24 Ultra',
@@ -186,6 +193,33 @@ function parseLimit(raw: string): number {
   return Math.min(MAX_LIMIT, Math.max(1, Math.floor(n)));
 }
 
+function parseIndexOffset(raw: string): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.floor(n));
+}
+
+function parseIndexLimit(raw: string): number {
+  if (raw.trim() === '') return 0;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 0;
+  return Math.min(MAX_LIMIT, Math.max(0, Math.floor(n)));
+}
+
+function normalizeSearchText(value: string): string {
+  return value.toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function indexMemberName(member: string): string {
+  const idx = member.lastIndexOf('|');
+  return idx >= 0 ? member.slice(0, idx) : member;
+}
+
+function indexMemberDevId(member: string): string {
+  const idx = member.lastIndexOf('|');
+  return idx >= 0 ? member.slice(idx + 1) : member;
+}
+
 function compareDevices(
   a: { matched_device?: string; source_url?: string },
   b: { matched_device?: string; source_url?: string },
@@ -233,6 +267,112 @@ async function loadPayloads(redis: Redis, keys: string[]): Promise<SpecPayload[]
   return out;
 }
 
+interface IndexDevice {
+  name: string;
+  model: string;
+  image: string;
+  sourceUrl: string;
+  enriched: boolean;
+}
+
+/**
+ * Resolve one catalog index page. Catalog failures degrade to an empty
+ * index rather than failing the enriched segment response.
+ */
+async function resolveCatalogIndex(args: {
+  redis: Redis | null;
+  brandFilter: string | null;
+  activeQuery: string;
+  normalizedQuery: string;
+  indexOffset: number;
+  indexLimit: number;
+}): Promise<{ indexTotal: number; indexDevices: IndexDevice[] }> {
+  let rawCatalog: unknown = null;
+  try {
+    rawCatalog = await getRawCatalog(args.redis);
+  } catch {
+    rawCatalog = null;
+  }
+  if (!rawCatalog) return { indexTotal: 0, indexDevices: [] };
+
+  let entries: CatalogDevice[] = [];
+  try {
+    const parsed = parseCatalogDevices(rawCatalog);
+    entries = Array.isArray(parsed) ? parsed : [];
+  } catch {
+    entries = [];
+  }
+
+  const filtered = entries.filter((entry) => {
+    if (!entry || typeof entry !== 'object') return false;
+    if (args.brandFilter && !brandMatchesFilter(String(entry.brand ?? ''), args.brandFilter)) {
+      return false;
+    }
+    if (!args.activeQuery) return true;
+    const q = args.normalizedQuery;
+    return (
+      normalizeSearchText(String(entry.searchable ?? '')).includes(q) ||
+      normalizeSearchText(String(entry.fullName ?? '')).includes(q)
+    );
+  });
+
+  filtered.sort((a, b) => {
+    const an = String(a.fullName ?? '').toLowerCase();
+    const bn = String(b.fullName ?? '').toLowerCase();
+    if (an < bn) return -1;
+    if (an > bn) return 1;
+    const ad = String(a.devId ?? '');
+    const bd = String(b.devId ?? '');
+    if (ad < bd) return -1;
+    if (ad > bd) return 1;
+    return 0;
+  });
+
+  const seen = new Set<string>();
+  const deduped: CatalogDevice[] = [];
+  for (const entry of filtered) {
+    const devId = String(entry.devId ?? '');
+    if (seen.has(devId)) continue;
+    seen.add(devId);
+    deduped.push(entry);
+  }
+
+  const indexTotal = deduped.length;
+  const slice = deduped.slice(args.indexOffset, args.indexOffset + args.indexLimit);
+  const enrichedFlags = slice.map(() => false);
+
+  if (args.redis && slice.length > 0) {
+    const redis = args.redis;
+    for (let start = 0; start < slice.length; start += MAX_LIMIT) {
+      const chunk = slice.slice(start, start + MAX_LIMIT);
+      try {
+        const pipe = redis.pipeline();
+        for (const entry of chunk) pipe.exists(`specs:url:${String(entry.devId)}`);
+        const rawResults = (await pipe.exec()) as unknown[];
+        rawResults.forEach((r, idx) => {
+          const val = (r as { result?: unknown } | null)?.result ?? r;
+          enrichedFlags[start + idx] = Number(val) > 0;
+        });
+      } catch {
+        // Enriched flags stay false for this chunk on pipeline failure.
+      }
+    }
+  }
+
+  const indexDevices = slice.map((entry, idx) => {
+    const { url, image } = buildCatalogDeviceUrl(entry);
+    return {
+      name: entry.fullName,
+      model: entry.fullName,
+      image,
+      sourceUrl: url,
+      enriched: enrichedFlags[idx] ?? false,
+    };
+  });
+
+  return { indexTotal, indexDevices };
+}
+
 /**
  * Fetch one spec from /api/specs on this deployment.
  * Never build the internal URL from Host/x-forwarded-proto headers: both
@@ -271,6 +411,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Legacy gate: a 1-character query never filtered and never auto-enriched.
   const activeQuery =
     searchedModel && searchedModel.length >= 2 ? searchedModel : '';
+  const hasIndexLimit = req.query.indexLimit !== undefined;
+  const indexOffset = parseIndexOffset(firstQueryValue(req.query.indexOffset));
+  const indexLimit = hasIndexLimit
+    ? parseIndexLimit(firstQueryValue(req.query.indexLimit))
+    : 0;
 
   let redis: Redis | null = null;
   if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
@@ -288,11 +433,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   let autoEnriched = false;
 
   try {
-    const keys = redis ? await scanKeys(redis, 'specs:url:*') : [];
+    const zcard = redis ? await redis.zcard('specs:index').catch(() => 0) : 0;
+    const useSpecsIndex = Boolean(redis && zcard > 0);
+    const keys = redis && !useSpecsIndex ? await scanKeys(redis, 'specs:url:*') : [];
     const sortedKeys = [...keys].sort();
-    totalInRedis = sortedKeys.length;
+    totalInRedis = useSpecsIndex ? zcard : sortedKeys.length;
+    const scanKnownDevIds = new Set(
+      sortedKeys.map((k) =>
+        k.startsWith('specs:url:') ? k.slice('specs:url:'.length) : k,
+      ),
+    );
     const isFiltered = Boolean(activeQuery || brandFilter);
     const cleanQ = activeQuery.toLowerCase();
+    const normalizedQ = normalizeSearchText(activeQuery);
 
     const matchesQuery = (dev: SpecPayload): boolean => {
       if (!activeQuery) return true;
@@ -303,25 +456,65 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const matchesBrand = (dev: SpecPayload): boolean =>
       !brandFilter ||
       brandMatchesFilter(getBrand(dev.matched_device || ''), brandFilter);
+    const matchesBrandByName = (name: string): boolean =>
+      !brandFilter || brandMatchesFilter(getBrand(name), brandFilter);
+    const matchesQueryByName = (name: string): boolean =>
+      !activeQuery || normalizeSearchText(name).includes(normalizedQ);
 
     // Fetch a missed query via /api/specs (which caches specs:url:*), then
     // apply the brand filter. totalInRedis only grows when the fetched
-    // device is not already present under its specs:url key.
-    const autoEnrichFiltered = async (): Promise<SpecPayload[]> => {
+    // device is not already present under its specs:url key. A null
+    // device id from getDeviceId counts as not present, so the count grows.
+    const autoEnrichFiltered = async (
+      knownDevIds: ReadonlySet<string>,
+    ): Promise<SpecPayload[]> => {
       const newSpec = await fetchSpecByModel(activeQuery);
       if (!newSpec) return [];
       autoEnriched = true;
-      const slug = (newSpec.source_url || '').split('/').pop()?.replace('.php', '') ?? '';
-      const parts = slug.split('-');
-      const last = parts[parts.length - 1] ?? '';
-      const deviceId = /^\d+$/.test(last) ? last : slug;
+      const deviceId = getDeviceId(newSpec.source_url || null);
       const alreadyIndexed =
-        deviceId !== '' && sortedKeys.includes(`specs:url:${deviceId}`);
+        deviceId !== null && knownDevIds.has(String(deviceId));
       if (!alreadyIndexed) totalInRedis += 1;
       return matchesBrand(newSpec) ? [newSpec] : [];
     };
 
-    if (redis && sortedKeys.length > 0 && !isFiltered) {
+    if (redis && useSpecsIndex && !isFiltered) {
+      // ZSET lex order (nameLower|devId) differs from sorted key order.
+      // Frontend dedupes rows, so only ordering changes on this path.
+      total = totalInRedis;
+      const members = (
+        (await redis.zrange<string[]>('specs:index', offset, offset + limit - 1)) ?? []
+      ).map((m) => String(m));
+      devices = await loadPayloads(
+        redis,
+        members.map((m) => `specs:url:${indexMemberDevId(m)}`),
+      );
+    } else if (redis && useSpecsIndex) {
+      const allMembers = (
+        (await redis.zrange<string[]>('specs:index', 0, -1)) ?? []
+      ).map((m) => String(m));
+      const indexKnownDevIds = new Set(allMembers.map((m) => indexMemberDevId(m)));
+      const qMatchedMembers = allMembers.filter((m) =>
+        matchesQueryByName(indexMemberName(m)),
+      );
+      const filteredMembers = qMatchedMembers.filter((m) =>
+        matchesBrandByName(indexMemberName(m)),
+      );
+      if (activeQuery && qMatchedMembers.length === 0) {
+        // Mirrors the SCAN q-miss path: the fetched spec replaces the
+        // empty filtered list, then offset/limit slicing applies.
+        const autoList = await autoEnrichFiltered(indexKnownDevIds);
+        total = autoList.length;
+        devices = autoList.slice(offset, offset + limit);
+      } else {
+        total = filteredMembers.length;
+        const sliceMembers = filteredMembers.slice(offset, offset + limit);
+        devices = await loadPayloads(
+          redis,
+          sliceMembers.map((m) => `specs:url:${indexMemberDevId(m)}`),
+        );
+      }
+    } else if (redis && sortedKeys.length > 0 && !isFiltered) {
       // No q/brand filter: page over sorted keys and fetch only this slice.
       total = totalInRedis;
       devices = await loadPayloads(redis, sortedKeys.slice(offset, offset + limit));
@@ -330,13 +523,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const queryMatched = allDevices.filter(matchesQuery);
       let filtered = queryMatched.filter(matchesBrand);
       if (activeQuery && queryMatched.length === 0) {
-        filtered = await autoEnrichFiltered();
+        filtered = await autoEnrichFiltered(scanKnownDevIds);
       }
       filtered.sort(compareDevices);
       total = filtered.length;
       devices = filtered.slice(offset, offset + limit);
     } else if (activeQuery) {
-      const filtered = await autoEnrichFiltered();
+      const filtered = await autoEnrichFiltered(scanKnownDevIds);
       total = filtered.length;
       devices = filtered.slice(offset, offset + limit);
     } else if (!searchedModel) {
@@ -362,6 +555,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       devices = [];
     }
 
+    const catalogIndex = hasIndexLimit
+      ? await resolveCatalogIndex({
+          redis,
+          brandFilter,
+          activeQuery,
+          normalizedQuery: normalizedQ,
+          indexOffset,
+          indexLimit,
+        }).catch(() => ({ indexTotal: 0, indexDevices: [] as IndexDevice[] }))
+      : null;
+
     return sendJson(
       res,
       200,
@@ -375,6 +579,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         autoEnriched,
         attribution: 'Specifications indexed from GSMArena via Toolz cache.',
         devices,
+        ...(catalogIndex
+          ? { indexTotal: catalogIndex.indexTotal, indexDevices: catalogIndex.indexDevices }
+          : {}),
       },
       'public, max-age=30, s-maxage=120, stale-while-revalidate=300',
     );

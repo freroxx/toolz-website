@@ -5,7 +5,8 @@
     "api/releases.ts": { "maxDuration": 15 },
     "api/specs.ts": { "maxDuration": 25 },
     "api/spec.ts": { "maxDuration": 25 },
-    "api/devicebot.ts": { "maxDuration": 10 },
+    "api/devicebot.ts": { "maxDuration": 25 },
+    "api/seed-specs.ts": { "maxDuration": 25 },
     "api/sync-devices.ts": { "maxDuration": 25 },
     "api/reset.ts": { "maxDuration": 25 },
     "api/info.ts": { "maxDuration": 10 },
@@ -19,6 +20,10 @@
     {
       "path": "/api/sync-devices",
       "schedule": "0 0 1,15 * *"
+    },
+    {
+      "path": "/api/seed-specs",
+      "schedule": "0 3 * * *"
     }
   ],
   "headers": [

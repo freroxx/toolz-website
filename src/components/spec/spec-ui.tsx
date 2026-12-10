@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import {
   ArrowLeftRight,
   Battery,
@@ -22,6 +22,8 @@ import {
   getChipSummary,
   getDisplaySummary,
   handleImgError,
+  indexKey,
+  type IndexDeviceEntry,
   type SpecPayload,
 } from "./spec-data";
 import { FOCUS } from "./spec-tokens";
@@ -348,6 +350,81 @@ export const DeviceEntry = ({
     </button>
   </article>
 );
+
+/* ── Index entry ────────────────────────────────────────────────────────
+   Catalog row whose spec sheet is not loaded yet. Same article shell and
+   overlay-button pattern as DeviceEntry, with no compare path and an
+   honest status line under the name instead of spec facts. */
+export const IndexDeviceRow = ({
+  entry,
+  onOpen,
+  failed = false,
+}: {
+  entry: IndexDeviceEntry;
+  onOpen: () => void;
+  failed?: boolean;
+}) => {
+  const [imgFailed, setImgFailed] = useState(false);
+  const wellClass =
+    "h-[76px] w-[76px] shrink-0 rounded-[16px] p-1.5 sm:aspect-[4/3] sm:h-auto sm:w-full sm:p-4 lg:aspect-[4/3] lg:h-auto lg:w-[168px] lg:shrink-0 lg:p-3 xl:w-[192px]";
+  return (
+    <article className="relative flex min-w-0 flex-col overflow-hidden rounded-[28px] bg-surface-container p-3 text-on-surface transition-colors duration-200 ease-out motion-reduce:transition-none sm:p-4 [@media(hover:hover)]:hover:bg-surface-container-high">
+      <button
+        data-index-open={indexKey(entry)}
+        onClick={onOpen}
+        aria-label={`Load specifications for ${entry.name}`}
+        className={cn(
+          "absolute inset-0 z-10 rounded-[28px] transition-colors duration-200 ease-out active:bg-on-surface/[0.08]",
+          FOCUS
+        )}
+      />
+      <div className="pointer-events-none flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 items-center gap-3 sm:block lg:flex lg:items-center lg:gap-5">
+          {entry.image && !imgFailed ? (
+            <div
+              className={cn(
+                "flex items-center justify-center overflow-hidden rounded-[16px] bg-white",
+                wellClass
+              )}
+            >
+              <img
+                src={entry.image}
+                alt={entry.name}
+                className="max-h-full max-w-full object-contain"
+                loading="lazy"
+                decoding="async"
+                onError={() => setImgFailed(true)}
+              />
+            </div>
+          ) : (
+            <div
+              aria-hidden="true"
+              className={cn(
+                "flex items-center justify-center overflow-hidden rounded-[16px] bg-surface-container-high text-center",
+                wellClass
+              )}
+            >
+              <span className="m3-label-medium truncate px-2 text-on-surface-variant">
+                {getBrand(entry.name)}
+              </span>
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="m3-label-medium text-on-surface-variant">{getBrand(entry.name)}</p>
+            <h3 className="mt-0.5 line-clamp-2 font-display text-[15px] font-bold leading-[1.3] sm:min-h-[2.6em] sm:text-[18px] sm:leading-snug lg:min-h-[2.6em] lg:text-[20px]">
+              {entry.name}
+            </h3>
+            <p className="mt-1 text-[12px] leading-snug text-on-surface-variant sm:text-[14px]">
+              {failed
+                ? "Could not load this spec sheet. Tap to try again."
+                : "Spec sheet not loaded yet"}
+            </p>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+};
 
 /* ── Loading skeleton (mirrors the entry grid at every breakpoint) ────── */
 export const DeviceEntrySkeleton = () => (

@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import { Check, ExternalLink, Plus, Trash2, X } from "lucide-react";
+import { Check, ExternalLink, Plus, RefreshCw, Search, Trash2, WifiOff, X } from "lucide-react";
 import { DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { isSafeWebHref } from "@/lib/newsStyle";
@@ -11,6 +11,8 @@ import {
   getBrand,
   getChipSummary,
   getDisplaySummary,
+  type DevicebotSuggestion,
+  type IndexDeviceEntry,
   type SpecPayload,
 } from "./spec-data";
 import {
@@ -21,7 +23,7 @@ import {
   DIALOG_CHROME,
   FOCUS,
 } from "./spec-tokens";
-import { DeviceImage, FactRow, SectionIcon } from "./spec-ui";
+import { DeviceImage, FactRow, SectionIcon, StateCard } from "./spec-ui";
 
 /* ── Datasheet dialog ───────────────────────────────────────────────────
    Full-screen sheet on phones, large adaptive dialog on sm+. The header
@@ -188,6 +190,141 @@ export const SpecDetailsDialog = ({
             </a>
           )}
         </div>
+      </div>
+    </DialogContent>
+  );
+};
+
+/* ── Datasheet loading skeleton ─────────────────────────────────────────
+   Mirrors the SpecDetailsDialog geometry (aside image, fact rows, section
+   blocks) so the loading state occupies the same shape as the sheet that
+   replaces it. */
+export const SpecDetailsSkeleton = ({ name }: { name: string }) => (
+  <>
+    <p className="sr-only">Loading specifications for {name}</p>
+    <div aria-hidden="true" className="grid lg:grid-cols-[320px_minmax(0,1fr)]">
+      <aside className="p-4 sm:p-6 lg:sticky lg:top-0 lg:self-start lg:border-r lg:border-outline-variant/40">
+        <div className="mx-auto aspect-[4/3] w-full max-w-[420px] animate-pulse rounded-[16px] bg-surface-container-high motion-reduce:animate-none lg:max-w-[280px]" />
+        <div className="mx-auto mt-4 w-full max-w-[420px] space-y-3 lg:max-w-none">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex items-center justify-between gap-4">
+              <div className="h-3 w-16 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
+              <div className="h-3 w-24 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
+            </div>
+          ))}
+        </div>
+      </aside>
+      <div className="min-w-0 space-y-3 px-4 pb-6 sm:px-6">
+        {[0, 1].map((s) => (
+          <div key={s} className="rounded-[28px] bg-surface-container p-5 sm:p-6">
+            <div className="h-5 w-32 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
+            <div className="mt-4 space-y-3">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="flex items-center justify-between gap-4">
+                  <div className="h-3 w-24 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
+                  <div className="h-3 w-2/5 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </>
+);
+
+/* ── Enrichment dialog ──────────────────────────────────────────────────
+   Loads a full spec sheet for an index row on demand. One dialog root
+   across loading, error, and suggestion states; it never renders specs
+   and never offers compare. Success hands off to SpecDetailsDialog. */
+export const DeviceEnrichmentDialog = ({
+  entry,
+  status,
+  sourceUrl,
+  suggestions,
+  onRetry,
+  onOpenSuggestion,
+  onCloseAutoFocus,
+}: {
+  entry: IndexDeviceEntry;
+  status: "loading" | "error" | "suggestion";
+  errorMessage?: string;
+  sourceUrl?: string;
+  suggestions?: DevicebotSuggestion[];
+  onRetry: () => void;
+  onOpenSuggestion: (suggestion: DevicebotSuggestion) => void;
+  onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
+}) => {
+  const title =
+    status === "error"
+      ? "Could not load specifications"
+      : status === "suggestion"
+        ? `No exact match for ${entry.name}`
+        : `${entry.name} specifications`;
+  const safeSourceUrl = sourceUrl && isSafeWebHref(sourceUrl) ? sourceUrl : "";
+  return (
+    <DialogContent
+      onCloseAutoFocus={onCloseAutoFocus}
+      className={cn(
+        "flex h-[100dvh] max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 bg-surface-container-low p-0 shadow-2xl sm:mx-auto sm:h-auto sm:max-h-[92dvh] sm:w-[94vw] sm:rounded-[28px] lg:max-w-6xl",
+        DIALOG_CHROME
+      )}
+    >
+      <DialogTitle className="sr-only">{title}</DialogTitle>
+
+      {status === "loading" && (
+        <div className="shrink-0 border-b border-outline-variant/40 px-4 pb-4 pt-4 pr-16 sm:px-6 sm:pr-20">
+          <p className="m3-label-medium text-on-surface-variant">{getBrand(entry.name)}</p>
+          <p className="m3-headline-small m3-headline-small-emphasized mt-0.5">{entry.name}</p>
+        </div>
+      )}
+
+      <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
+        {status === "loading" ? (
+          <SpecDetailsSkeleton name={entry.name} />
+        ) : (
+          <div className="px-4 py-6 sm:px-6">
+            {status === "error" ? (
+              <StateCard
+                icon={<WifiOff size={24} />}
+                title="Could not load specifications"
+                text={`Check your connection and try again. ${entry.name} is still listed in the index.`}
+              >
+                <button onClick={onRetry} className={cn(BTN_FILLED, "h-12 px-6")}>
+                  <RefreshCw size={15} />
+                  Try again
+                </button>
+                {safeSourceUrl && (
+                  <a
+                    href={safeSourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn(BTN_OUTLINED, "h-12 px-6")}
+                  >
+                    View on GSMArena
+                    <ExternalLink size={14} />
+                  </a>
+                )}
+              </StateCard>
+            ) : (
+              <StateCard
+                icon={<Search size={24} />}
+                title={`No exact match for ${entry.name}`}
+                text="Try one of these devices."
+              >
+                {(suggestions ?? []).map((s) => (
+                  <button
+                    key={`${s.model}|${s.name}`}
+                    onClick={() => onOpenSuggestion(s)}
+                    className={cn(BTN_OUTLINED, "h-12 min-w-0 max-w-full px-5")}
+                  >
+                    <span className="min-w-0 truncate">{s.name}</span>
+                  </button>
+                ))}
+              </StateCard>
+            )}
+          </div>
+        )}
       </div>
     </DialogContent>
   );

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { m as motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight, RefreshCw, Search, Trash2, WifiOff } from "lucide-react";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
@@ -10,13 +10,20 @@ import { Dialog } from "@/components/ui/dialog";
 import {
   BRANDS,
   FALLBACK_IMG,
+  INDEX_PAGE_SIZE,
   MAX_COMPARE,
   PAGE_SIZE,
+  buildDevicebotUrl,
   buildSpecApiUrl,
   deviceKey,
   handleImgError,
+  indexKey,
   isInvalidSpecQuery,
+  isSpecPayload,
+  payloadMatchesIndex,
   type CatalogResponse,
+  type DevicebotSuggestion,
+  type IndexDeviceEntry,
   type SpecPayload,
 } from "@/components/spec/spec-data";
 import { BTN_FILLED, BTN_OUTLINED, FOCUS } from "@/components/spec/spec-tokens";
@@ -25,10 +32,15 @@ import {
   DeviceEntry,
   DeviceEntrySkeleton,
   FilterChip,
+  IndexDeviceRow,
   SearchBar,
   StateCard,
 } from "@/components/spec/spec-ui";
-import { CompareDialog, SpecDetailsDialog } from "@/components/spec/spec-dialogs";
+import {
+  CompareDialog,
+  DeviceEnrichmentDialog,
+  SpecDetailsDialog,
+} from "@/components/spec/spec-dialogs";
 
 /* Server page size: 60 = two visual pages (PAGE_SIZE 30) per request. That
    halves round trips versus fetching one visual page at a time while
@@ -36,6 +48,89 @@ import { CompareDialog, SpecDetailsDialog } from "@/components/spec/spec-dialogs
    specifications. The sentinel prefetches with an 800px margin, so the
    second visual page is usually already loaded when scrolling reaches it. */
 const FETCH_SIZE = 60;
+
+/* Staged paging: enriched spec sheets first (phase "specs", indexLimit 0
+   so indexTotal is known from page 1), then raw index slices (phase
+   "index") once the enriched set is exhausted. */
+type PageParam = { phase: "specs" | "index"; specsOffset: number; indexOffset: number };
+
+type IndexDetailsState = {
+  entry: IndexDeviceEntry;
+  status: "loading" | "error" | "suggestion";
+  payload?: SpecPayload;
+  errorMessage?: string;
+  sourceUrl?: string;
+  suggestions?: DevicebotSuggestion[];
+};
+
+type DevicebotEnvelope = { model: string; httpStatus: number; body: unknown };
+
+type CombinedRow =
+  | { kind: "spec"; device: SpecPayload }
+  | { kind: "index"; entry: IndexDeviceEntry };
+
+function isRecord(x: unknown): x is Record<string, unknown> {
+  return typeof x === "object" && x !== null && !Array.isArray(x);
+}
+
+function parseSuggestions(x: unknown): DevicebotSuggestion[] {
+  if (!Array.isArray(x)) return [];
+  const out: DevicebotSuggestion[] = [];
+  for (const item of x) {
+    if (!isRecord(item)) continue;
+    if (typeof item.name !== "string" || !item.name.trim()) continue;
+    if (typeof item.model !== "string" || !item.model.trim()) continue;
+    out.push({
+      name: item.name,
+      model: item.model,
+      source_url: typeof item.source_url === "string" ? item.source_url : "",
+      image: typeof item.image === "string" ? item.image : "",
+    });
+  }
+  return out;
+}
+
+function knownIndexTotal(lastPage: CatalogResponse, pages: CatalogResponse[]): number | undefined {
+  if (typeof lastPage.indexTotal === "number") return lastPage.indexTotal;
+  return [...pages].reverse().find((p) => typeof p.indexTotal === "number")?.indexTotal;
+}
+
+function nextPageParam(
+  lastPage: CatalogResponse,
+  pages: CatalogResponse[],
+  lastParam: PageParam
+): PageParam | undefined {
+  if (lastParam.phase === "specs") {
+    const specsNext =
+      (typeof lastPage.offset === "number" ? lastPage.offset : lastParam.specsOffset) +
+      lastPage.devices.length;
+    const specsExhausted =
+      lastPage.devices.length === 0 ||
+      (typeof lastPage.total === "number"
+        ? specsNext >= lastPage.total
+        : lastPage.devices.length < FETCH_SIZE);
+    if (!specsExhausted) {
+      return { phase: "specs", specsOffset: specsNext, indexOffset: lastParam.indexOffset };
+    }
+    // Empty or short specs page: continue into the index phase whenever
+    // the index still has devices (indexTotal known from page 1).
+    const idxTotal = knownIndexTotal(lastPage, pages);
+    if (idxTotal === 0) return undefined;
+    return { phase: "index", specsOffset: specsNext, indexOffset: lastParam.indexOffset };
+  }
+  const rawIndexCount = Array.isArray(lastPage.indexDevices) ? lastPage.indexDevices.length : 0;
+  if (rawIndexCount === 0) return undefined;
+  const nextIndexOffset = lastParam.indexOffset + rawIndexCount;
+  const idxTotal = knownIndexTotal(lastPage, pages);
+  if (typeof idxTotal === "number") {
+    return nextIndexOffset < idxTotal
+      ? { phase: "index", specsOffset: lastParam.specsOffset, indexOffset: nextIndexOffset }
+      : undefined;
+  }
+  return rawIndexCount < INDEX_PAGE_SIZE
+    ? undefined
+    : { phase: "index", specsOffset: lastParam.specsOffset, indexOffset: nextIndexOffset };
+}
 
 /* ── Page ───────────────────────────────────────────────────────────────
    Reference-desk layout with three breakpoint states:
@@ -64,6 +159,14 @@ const SpecPage = () => {
   const compareFocusFallbackRef = useRef(false);
   const [diffOnly, setDiffOnly] = useState(false);
   const [details, setDetails] = useState<SpecPayload | null>(null);
+  // On-demand enrichment of an index row: dialog state beside `details`,
+  // plus payloads fetched through it (consulted by key map, rendered in
+  // place of the index row they came from).
+  const [indexDetails, setIndexDetails] = useState<IndexDetailsState | null>(null);
+  const [enrichedExtras, setEnrichedExtras] = useState<SpecPayload[]>([]);
+  const [extraOrigin, setExtraOrigin] = useState(() => new Map<string, string>());
+  const [failedIndexKeys, setFailedIndexKeys] = useState(() => new Set<string>());
+  const enrichmentOriginRef = useRef<string | null>(null);
   // Visual paging over the loaded pages: reveal in PAGE_SIZE steps while
   // the server feeds 60 at a time. Reset whenever query or brand changes.
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -101,7 +204,7 @@ const SpecPage = () => {
   // a dialog is open or the user is typing in a field.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (details || compareOpen) return;
+      if (details || compareOpen || indexDetails) return;
       const target = event.target as HTMLElement | null;
       const typing =
         target?.tagName === "INPUT" ||
@@ -121,7 +224,7 @@ const SpecPage = () => {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [details, compareOpen, focusSearchInput]);
+  }, [details, compareOpen, indexDetails, focusSearchInput]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 400);
@@ -148,51 +251,67 @@ const SpecPage = () => {
     refetch,
   } = useInfiniteQuery({
     queryKey: ["specs", debouncedSearch, filter],
-    initialPageParam: 0,
+    initialPageParam: { phase: "specs", specsOffset: 0, indexOffset: 0 } satisfies PageParam,
     queryFn: async ({ pageParam, signal }) => {
+      const param = pageParam as PageParam;
       const q = debouncedSearch.trim();
       if (q && isInvalidSpecQuery(q)) {
         return {
           totalInRedis: 0,
           count: 0,
           total: 0,
-          offset: pageParam,
+          offset: param.specsOffset,
           limit: FETCH_SIZE,
           query: q,
           autoEnriched: false,
           devices: [],
+          indexTotal: 0,
+          indexDevices: [],
         } satisfies CatalogResponse;
       }
-      const res = await fetch(
-        buildSpecApiUrl({ q, brand, offset: pageParam, limit: FETCH_SIZE }),
-        { signal }
-      );
+      const url =
+        param.phase === "specs"
+          ? buildSpecApiUrl({
+              q,
+              brand,
+              offset: param.specsOffset,
+              limit: FETCH_SIZE,
+              indexLimit: 0,
+            })
+          : buildSpecApiUrl({
+              q,
+              brand,
+              offset: param.specsOffset,
+              limit: FETCH_SIZE,
+              indexOffset: param.indexOffset,
+              indexLimit: INDEX_PAGE_SIZE,
+            });
+      const res = await fetch(url, { signal });
       if (!res.ok) throw new Error("Failed to fetch catalog");
-      return (await res.json()) as CatalogResponse;
+      const data = (await res.json()) as CatalogResponse;
+      return {
+        ...data,
+        devices: Array.isArray(data.devices) ? data.devices : [],
+        indexDevices: Array.isArray(data.indexDevices) ? data.indexDevices : undefined,
+      };
     },
-    getNextPageParam: (lastPage, _pages, lastParam) => {
-      if (lastPage.devices.length === 0) return undefined;
-      const offset = typeof lastPage.offset === "number" ? lastPage.offset : lastParam;
-      const next = offset + lastPage.devices.length;
-      // Filtered total is authoritative when the API reports it. Without
-      // one, a short page means the server ran out of matches.
-      if (typeof lastPage.total === "number") return next < lastPage.total ? next : undefined;
-      return lastPage.devices.length < FETCH_SIZE ? undefined : next;
-    },
+    getNextPageParam: (lastPage, pages, lastParam) =>
+      nextPageParam(lastPage, pages, lastParam as PageParam),
     staleTime: 60000,
   });
 
   const pages = useMemo(() => catalog?.pages ?? [], [catalog]);
   const lastPage = pages[pages.length - 1];
 
-  // Flattened, deduped accumulation. Dedupe by device key so a device that
-  // shifts across a page boundary can never render twice; the server
-  // offset still advances by the raw page length (see getNextPageParam).
+  // Flattened, deduped accumulation of enriched rows. Dedupe by device key
+  // so a device that shifts across a page boundary can never render twice;
+  // the server offset still advances by the raw page length (see
+  // nextPageParam).
   const devices = useMemo(() => {
     const seen = new Set<string>();
     const out: SpecPayload[] = [];
     for (const page of pages) {
-      for (const d of page.devices) {
+      for (const d of page.devices ?? []) {
         const key = deviceKey(d);
         if (seen.has(key)) continue;
         seen.add(key);
@@ -202,31 +321,212 @@ const SpecPage = () => {
     return out;
   }, [pages]);
 
-  const loadedCount = devices.length;
-  // Filtered total before slicing (server truth for this query + brand).
-  const total = typeof lastPage?.total === "number" ? lastPage.total : undefined;
+  // Raw index slices, deduped by index key (name + model token).
+  const indexEntries = useMemo(() => {
+    const seen = new Set<string>();
+    const out: IndexDeviceEntry[] = [];
+    for (const page of pages) {
+      for (const e of page.indexDevices ?? []) {
+        const key = indexKey(e);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(e);
+      }
+    }
+    return out;
+  }, [pages]);
 
-  // Full index size for the hero. Remembered across searches (including
-  // invalid ones, whose stub page reports 0) so the number never flashes
-  // to a wrong value; only a real API value ever sets it.
+  // Filtered totals before slicing (server truth for this query + brand):
+  // enriched spec-sheet count, plus the index count once reported.
+  const total = [...pages].reverse().find((p) => typeof p.total === "number")?.total;
+  const indexTotal = [...pages]
+    .reverse()
+    .find((p) => typeof p.indexTotal === "number")?.indexTotal;
+
+  // Combined rows: enriched first, then index rows. Enriched-flagged
+  // index entries and entries already covered by a loaded (or fetched)
+  // payload drop their slot; a fetched payload renders in place of the
+  // index row it was loaded from.
+  const combinedRows = useMemo<CombinedRow[]>(() => {
+    const rows: CombinedRow[] = devices.map((device) => ({ kind: "spec", device }));
+    const usedExtraKeys = new Set<string>();
+    for (const entry of indexEntries) {
+      if (entry.enriched) continue;
+      if (devices.some((d) => payloadMatchesIndex(d, entry))) continue;
+      const extra = enrichedExtras.find(
+        (x) =>
+          !usedExtraKeys.has(deviceKey(x)) &&
+          (payloadMatchesIndex(x, entry) ||
+            extraOrigin.get(deviceKey(x)) === indexKey(entry))
+      );
+      if (extra) {
+        usedExtraKeys.add(deviceKey(extra));
+        rows.push({ kind: "spec", device: extra });
+      } else {
+        rows.push({ kind: "index", entry });
+      }
+    }
+    return rows;
+  }, [devices, indexEntries, enrichedExtras, extraOrigin]);
+
+  const loadedCount = combinedRows.length;
+
+  // Hero counts, remembered across searches (including invalid ones,
+  // whose stub page reports 0) so the numbers never flash to a wrong
+  // value; only real API values ever set them. Spec sheets come from
+  // totalInRedis; the unfiltered index size is remembered separately so
+  // a filtered indexTotal never poses as the whole catalog.
   const [indexedTotal, setIndexedTotal] = useState<number | undefined>(undefined);
+  const [rememberedIndexTotal, setRememberedIndexTotal] = useState<number | undefined>(undefined);
   useEffect(() => {
     const found = pages.find((p) => p.totalInRedis > 0)?.totalInRedis;
     if (typeof found === "number") setIndexedTotal(found);
-  }, [pages]);
+    if (!debouncedSearch && filter === "All") {
+      const foundIndex = pages.find((p) => typeof p.indexTotal === "number")?.indexTotal;
+      if (typeof foundIndex === "number") setRememberedIndexTotal(foundIndex);
+    }
+  }, [pages, debouncedSearch, filter]);
 
   // Dialogs and the tray keep working copies of device objects; resolve them
   // against everything loaded so far by key so appended pages and refetches
   // refresh their specs instead of leaving the snapshot taken at selection.
-  const deviceByKey = useMemo(
-    () => new Map(devices.map((d) => [deviceKey(d), d] as const)),
-    [devices]
-  );
+  const deviceByKey = useMemo(() => {
+    const map = new Map<string, SpecPayload>();
+    for (const d of enrichedExtras) map.set(deviceKey(d), d);
+    for (const d of devices) map.set(deviceKey(d), d);
+    return map;
+  }, [devices, enrichedExtras]);
   const detailsDevice = details ? (deviceByKey.get(deviceKey(details)) ?? details) : null;
   const compareDevices = useMemo(
     () => compareList.map((d) => deviceByKey.get(deviceKey(d)) ?? d),
     [compareList, deviceByKey]
   );
+
+  // On-demand enrichment for the open index row. Keyed by model token,
+  // manual retry only. The envelope keeps the model it was fetched for so
+  // stale results landing after a suggestion swap are ignored.
+  const devicebotQuery = useQuery({
+    queryKey: ["devicebot", indexDetails?.entry.model ?? ""],
+    queryFn: async ({ signal, queryKey }) => {
+      const model = String(queryKey[1] ?? "");
+      const res = await fetch(buildDevicebotUrl(model), { signal });
+      let body: unknown = null;
+      try {
+        body = await res.json();
+      } catch {
+        body = null;
+      }
+      return { model, httpStatus: res.status, body } satisfies DevicebotEnvelope;
+    },
+    enabled: indexDetails !== null,
+    retry: 0,
+  });
+
+  useEffect(() => {
+    if (!indexDetails || indexDetails.status !== "loading") return;
+    const originKey = enrichmentOriginRef.current ?? indexKey(indexDetails.entry);
+    const markFailed = () =>
+      setFailedIndexKeys((prev) => {
+        if (prev.has(originKey)) return prev;
+        const next = new Set(prev);
+        next.add(originKey);
+        return next;
+      });
+    if (devicebotQuery.isError) {
+      markFailed();
+      setIndexDetails((prev) =>
+        prev && prev.status === "loading"
+          ? { ...prev, status: "error", errorMessage: undefined, sourceUrl: undefined, suggestions: undefined }
+          : prev
+      );
+      return;
+    }
+    const data = devicebotQuery.data;
+    if (!data || data.model !== indexDetails.entry.model) return;
+    const body = data.body;
+    if (data.httpStatus >= 200 && data.httpStatus < 300 && isSpecPayload(body)) {
+      const payload = body;
+      const existing = deviceByKey.get(deviceKey(payload));
+      if (!existing) {
+        setEnrichedExtras((prev) =>
+          prev.some((p) => deviceKey(p) === deviceKey(payload)) ? prev : [...prev, payload]
+        );
+        setExtraOrigin((prev) => {
+          const next = new Map(prev);
+          next.set(deviceKey(payload), originKey);
+          return next;
+        });
+      }
+      setFailedIndexKeys((prev) => {
+        if (!prev.has(originKey)) return prev;
+        const next = new Set(prev);
+        next.delete(originKey);
+        return next;
+      });
+      setDetails(existing ?? payload);
+      setIndexDetails(null);
+      return;
+    }
+    if (data.httpStatus === 404) {
+      const suggestions = isRecord(body) ? parseSuggestions(body.suggestions) : [];
+      if (suggestions.length > 0) {
+        setIndexDetails((prev) =>
+          prev && prev.status === "loading"
+            ? { ...prev, status: "suggestion", suggestions, errorMessage: undefined, sourceUrl: undefined }
+            : prev
+        );
+        return;
+      }
+    }
+    markFailed();
+    const rec = isRecord(body) ? body : {};
+    setIndexDetails((prev) =>
+      prev && prev.status === "loading"
+        ? {
+            ...prev,
+            status: "error",
+            errorMessage: typeof rec.error === "string" ? rec.error : undefined,
+            sourceUrl:
+              typeof rec.source_url === "string" && rec.source_url ? rec.source_url : undefined,
+            suggestions: undefined,
+          }
+        : prev
+    );
+  }, [devicebotQuery.data, devicebotQuery.isError, indexDetails, deviceByKey]);
+
+  const openIndexEntry = useCallback((entry: IndexDeviceEntry) => {
+    const key = indexKey(entry);
+    enrichmentOriginRef.current = key;
+    setFailedIndexKeys((prev) => {
+      if (!prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+    setIndexDetails({ entry, status: "loading" });
+  }, []);
+
+  const retryIndexLoad = useCallback(() => {
+    setIndexDetails((prev) =>
+      prev
+        ? { ...prev, status: "loading", errorMessage: undefined, sourceUrl: undefined, suggestions: undefined }
+        : prev
+    );
+    void devicebotQuery.refetch();
+  }, [devicebotQuery]);
+
+  const openSuggestion = useCallback((suggestion: DevicebotSuggestion) => {
+    setIndexDetails({
+      entry: {
+        name: suggestion.name,
+        model: suggestion.model,
+        image: suggestion.image,
+        sourceUrl: suggestion.source_url,
+        enriched: false,
+      },
+      status: "loading",
+    });
+  }, []);
 
   // Reset visual paging when the query or brand changes, during render so
   // the old page size never paints a frame of the new result set. A
@@ -237,9 +537,9 @@ const SpecPage = () => {
     setVisibleCount(PAGE_SIZE);
   }
 
-  const visibleDevices = useMemo(
-    () => devices.slice(0, visibleCount),
-    [devices, visibleCount]
+  const visibleRows = useMemo(
+    () => combinedRows.slice(0, visibleCount),
+    [combinedRows, visibleCount]
   );
   const hasMoreVisible = visibleCount < loadedCount;
   const hasMore = hasMoreVisible || hasNextPage === true;
@@ -287,30 +587,65 @@ const SpecPage = () => {
     );
   };
 
+  const specSheetTotal = total ?? devices.length;
   const resultsLabel =
     isError && !catalog
       ? "Couldn't load devices"
       : isLoading && !catalog
         ? "Loading…"
-        : typeof total === "number" && total > 0
-          ? visibleDevices.length === total
-            ? `${total} devices`
-            : `Showing ${visibleDevices.length} of ${total} devices`
-          : loadedCount > PAGE_SIZE
-            ? `Showing ${visibleDevices.length} of ${loadedCount} devices`
-            : `${loadedCount} device${loadedCount === 1 ? "" : "s"}`;
+        : typeof indexTotal === "number"
+          ? `${specSheetTotal.toLocaleString()} spec sheets · ${indexTotal.toLocaleString()} devices indexed`
+          : typeof total === "number" && total > 0
+            ? visibleRows.length === total
+              ? `${total} devices`
+              : `Showing ${visibleRows.length} of ${total} devices`
+            : loadedCount > PAGE_SIZE
+              ? `Showing ${visibleRows.length} of ${loadedCount} devices`
+              : `${loadedCount} device${loadedCount === 1 ? "" : "s"}`;
 
-  // Live announcements track the result total, filter, and query only. The
-  // visible "Showing X of Y" count changes on every paged load, and putting
-  // it in the live region would interrupt speech for every page appended.
+  // Live announcements track the result totals, filter, and query only.
+  // The visible "Showing X of Y" count changes on every paged load, and
+  // putting it in the live region would interrupt speech for every page
+  // appended.
   const liveResultsLabel =
     isError && !catalog
       ? "Couldn't load devices"
       : isLoading && !catalog
         ? "Loading devices"
-        : `${total ?? loadedCount} device${(total ?? loadedCount) === 1 ? "" : "s"}${
-            filter !== "All" ? `, ${filter}` : ""
-          }${debouncedSearch ? `, for "${debouncedSearch}"` : ""}`;
+        : typeof indexTotal === "number"
+          ? `${specSheetTotal} spec sheets, ${indexTotal} devices indexed${
+              filter !== "All" ? `, ${filter}` : ""
+            }${debouncedSearch ? `, for "${debouncedSearch}"` : ""}`
+          : `${total ?? devices.length} device${(total ?? devices.length) === 1 ? "" : "s"}${
+              filter !== "All" ? `, ${filter}` : ""
+            }${debouncedSearch ? `, for "${debouncedSearch}"` : ""}`;
+
+  const endLabel =
+    typeof indexTotal === "number"
+      ? `End of catalog: ${specSheetTotal.toLocaleString()} spec sheets · ${indexTotal.toLocaleString()} devices indexed`
+      : `End of catalog: ${(total ?? loadedCount).toLocaleString()} devices`;
+
+  // Enrichment close: back to the enriched row if one replaced the index
+  // row, else the index row itself, else search.
+  const makeIndexCloseAutoFocus = (entry: IndexDeviceEntry) => (event: Event) => {
+    event.preventDefault();
+    const extra = enrichedExtras.find((x) => payloadMatchesIndex(x, entry));
+    if (extra) {
+      const opener = [...document.querySelectorAll<HTMLElement>("[data-spec-open]")].find(
+        (el) => el.dataset.specOpen === deviceKey(extra)
+      );
+      if (opener) {
+        opener.focus({ preventScroll: true });
+        return;
+      }
+    }
+    const key = indexKey(entry);
+    const indexOpener = [...document.querySelectorAll<HTMLElement>("[data-index-open]")].find(
+      (el) => el.getAttribute("data-index-open") === key
+    );
+    if (indexOpener) indexOpener.focus({ preventScroll: true });
+    else focusSearchInput({ preventScroll: true });
+  };
 
   const clearSearchMobile = () => {
     setSearch("");
@@ -343,9 +678,19 @@ const SpecPage = () => {
                 <>
                   {" "}
                   <span className="m3-body-large-emphasized tabular-nums text-on-surface">
-                    {indexedTotal.toLocaleString()} devices
+                    {indexedTotal.toLocaleString()} spec sheets
                   </span>{" "}
-                  indexed.
+                  loaded
+                  {typeof rememberedIndexTotal === "number" && (
+                    <>
+                      , with{" "}
+                      <span className="m3-body-large-emphasized tabular-nums text-on-surface">
+                        {rememberedIndexTotal.toLocaleString()} devices
+                      </span>{" "}
+                      indexed
+                    </>
+                  )}
+                  .
                 </>
               )}
             </p>
@@ -439,19 +784,36 @@ const SpecPage = () => {
                     <p className="sr-only">Loading devices</p>
                     <DeviceEntrySkeleton />
                   </>
-                ) : loadedCount > 0 ? (
+                ) : loadedCount > 0 || hasNextPage === true || isFetchingNextPage ? (
                   <>
+                    {loadedCount === 0 && (
+                      <>
+                        <p className="sr-only">Loading devices</p>
+                        <DeviceEntrySkeleton />
+                      </>
+                    )}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-1">
-                      {visibleDevices.map((dev) => (
-                        <DeviceEntry
-                          key={deviceKey(dev)}
-                          device={dev}
-                          compareSelected={compareKeys.has(deviceKey(dev))}
-                          compareDisabled={compareFull && !compareKeys.has(deviceKey(dev))}
-                          onOpen={() => setDetails(dev)}
-                          onToggleCompare={() => toggleCompare(dev)}
-                        />
-                      ))}
+                      {visibleRows.map((row) =>
+                        row.kind === "spec" ? (
+                          <DeviceEntry
+                            key={deviceKey(row.device)}
+                            device={row.device}
+                            compareSelected={compareKeys.has(deviceKey(row.device))}
+                            compareDisabled={
+                              compareFull && !compareKeys.has(deviceKey(row.device))
+                            }
+                            onOpen={() => setDetails(row.device)}
+                            onToggleCompare={() => toggleCompare(row.device)}
+                          />
+                        ) : (
+                          <IndexDeviceRow
+                            key={indexKey(row.entry)}
+                            entry={row.entry}
+                            failed={failedIndexKeys.has(indexKey(row.entry))}
+                            onOpen={() => openIndexEntry(row.entry)}
+                          />
+                        )
+                      )}
                     </div>
                     <div ref={loadMoreRef} className="pt-10">
                       {isFetchingNextPage ? (
@@ -487,7 +849,7 @@ const SpecPage = () => {
                         <div className="flex items-center gap-4 px-1">
                           <span aria-hidden="true" className="h-px flex-1 bg-outline-variant/40" />
                           <p className="text-[14px] tabular-nums text-on-surface-variant">
-                            End of catalog: {(total ?? loadedCount).toLocaleString()} devices
+                            {endLabel}
                           </p>
                           <span aria-hidden="true" className="h-px flex-1 bg-outline-variant/40" />
                         </div>
@@ -634,6 +996,26 @@ const SpecPage = () => {
               if (opener) opener.focus({ preventScroll: true });
               else focusSearchInput({ preventScroll: true });
             }}
+          />
+        )}
+      </Dialog>
+
+      <Dialog
+        open={indexDetails !== null}
+        onOpenChange={(o) => {
+          if (!o) setIndexDetails(null);
+        }}
+      >
+        {indexDetails && (
+          <DeviceEnrichmentDialog
+            entry={indexDetails.entry}
+            status={indexDetails.status}
+            errorMessage={indexDetails.errorMessage}
+            sourceUrl={indexDetails.sourceUrl}
+            suggestions={indexDetails.suggestions}
+            onRetry={retryIndexLoad}
+            onOpenSuggestion={openSuggestion}
+            onCloseAutoFocus={makeIndexCloseAutoFocus(indexDetails.entry)}
           />
         )}
       </Dialog>
