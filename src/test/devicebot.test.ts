@@ -2,13 +2,29 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('../../api/_lib/gsmarena.js', () => ({
   lookupSpecByModel: vi.fn(),
+  lookupSpecById: vi.fn(),
+  getRawCatalog: vi.fn(),
+  parseCatalogDevices: vi.fn(),
+  buildCatalogDeviceUrl: vi.fn((entry: { devId: string }) => ({
+    url: `https://www.gsmarena.com/device-${entry.devId}.php`,
+    image: 'https://fdn2.gsmarena.com/vv/bigpic/device.jpg',
+  })),
+  isValidPayload: vi.fn(() => true),
 }));
 
 import handler from '../../api/devicebot';
-import { lookupSpecByModel } from '../../api/_lib/gsmarena.js';
-import type { SpecPayload } from '../../api/_lib/gsmarena';
+import {
+  getRawCatalog,
+  lookupSpecById,
+  lookupSpecByModel,
+  parseCatalogDevices,
+} from '../../api/_lib/gsmarena.js';
+import type { CatalogDevice, SpecPayload } from '../../api/_lib/gsmarena';
 
 const mockedLookup = vi.mocked(lookupSpecByModel);
+const mockedLookupById = vi.mocked(lookupSpecById);
+const mockedGetRawCatalog = vi.mocked(getRawCatalog);
+const mockedParseCatalog = vi.mocked(parseCatalogDevices);
 
 interface MockRes {
   statusCode: number;
@@ -89,6 +105,9 @@ describe('devicebot handler', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedLookup.mockReset();
+    mockedLookupById.mockReset();
+    mockedGetRawCatalog.mockReset();
+    mockedParseCatalog.mockReset();
     vi.stubEnv('UPSTASH_REDIS_REST_URL', '');
     vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
   });
@@ -325,5 +344,103 @@ describe('devicebot handler', () => {
     expect(res.textBody).not.toContain('<b>OLED</b>');
     expect(res.textBody).not.toContain('href="javascript:');
     expect(res.textBody).toContain('<p>Source: GSMArena</p>');
+  });
+});
+
+describe('devicebot id and brand modes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockedLookup.mockReset();
+    mockedLookupById.mockReset();
+    mockedGetRawCatalog.mockReset();
+    mockedParseCatalog.mockReset();
+    vi.stubEnv('UPSTASH_REDIS_REST_URL', '');
+    vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  const samsungEntry: CatalogDevice = {
+    devId: '12771',
+    brand: 'Samsung',
+    model: 'Galaxy S24 Ultra',
+    fullName: 'Samsung Galaxy S24 Ultra',
+    searchable: 'samsung galaxy s24 ultra',
+    img: 'samsung-galaxy-s24-ultra.jpg',
+  };
+  const samsungEntry2: CatalogDevice = {
+    ...samsungEntry,
+    devId: '1001',
+    model: 'Galaxy S24',
+    fullName: 'Samsung Galaxy S24',
+    searchable: 'samsung galaxy s24',
+    img: 'samsung-galaxy-s24.jpg',
+  };
+
+  it('rejects a non-numeric id with 400 and calls no lookup', async () => {
+    const { res } = await run({ query: { id: 'abc' } });
+    expect(res.statusCode).toBe(400);
+    expect(mockedLookupById).not.toHaveBeenCalled();
+    expect(mockedLookup).not.toHaveBeenCalled();
+  });
+
+  it('routes a valid id to lookupSpecById and returns its payload', async () => {
+    mockedGetRawCatalog.mockResolvedValue({} as never);
+    mockedParseCatalog.mockReturnValue([samsungEntry]);
+    mockedLookupById.mockResolvedValue({
+      kind: 'hit',
+      payload: hitPayload({ matched_device: 'Samsung Galaxy S24 Ultra' }),
+    });
+    const { res } = await run({ query: { id: '12771' } });
+    expect(res.statusCode).toBe(200);
+    expect((res.jsonBody as SpecPayload).matched_device).toBe('Samsung Galaxy S24 Ultra');
+    expect(mockedLookupById).toHaveBeenCalledTimes(1);
+    expect(mockedLookupById.mock.calls[0]?.[0]?.entry.devId).toBe('12771');
+    expect(mockedLookup).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 with empty suggestions for an unknown id', async () => {
+    mockedGetRawCatalog.mockResolvedValue({} as never);
+    mockedParseCatalog.mockReturnValue([samsungEntry]);
+    // (parse mock returns the entry list; id 999999999 is absent from it)
+    const { res } = await run({ query: { id: '999999999' } });
+    expect(res.statusCode).toBe(404);
+    expect((res.jsonBody as { suggestions: unknown[] }).suggestions).toEqual([]);
+    expect(mockedLookupById).not.toHaveBeenCalled();
+  });
+
+  it('brand query lists brand devices and enriches uncached entries', async () => {
+    mockedGetRawCatalog.mockResolvedValue({} as never);
+    mockedParseCatalog.mockReturnValue([samsungEntry2, samsungEntry]);
+    mockedLookupById
+      .mockResolvedValueOnce({
+        kind: 'hit',
+        payload: hitPayload({
+          matched_device: 'Samsung Galaxy S24',
+          source_url: 'https://www.gsmarena.com/device-1001.php',
+          cached: false,
+        }),
+      })
+      .mockResolvedValueOnce({ kind: 'extract_failed', source_url: 'https://www.gsmarena.com/device-12771.php' });
+    const { res } = await run({ query: { q: 'samsung', limit: '5' } });
+    expect(res.statusCode).toBe(200);
+    const body = res.jsonBody as {
+      mode: string;
+      brand: string;
+      total: number;
+      enrichedThisRequest: number;
+      devices: Array<{ devId: string; enriched: boolean; specifications?: unknown }>;
+    };
+    expect(body.mode).toBe('brand');
+    expect(body.brand).toBe('Samsung');
+    expect(body.total).toBe(2);
+    expect(body.enrichedThisRequest).toBe(1);
+    expect(body.devices[0]?.enriched).toBe(true);
+    expect(body.devices[0]?.specifications).toBeDefined();
+    expect(body.devices[1]?.enriched).toBe(false);
+    expect(mockedLookup).not.toHaveBeenCalled();
   });
 });

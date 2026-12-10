@@ -826,7 +826,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isValidPayload(payload: unknown): payload is SpecPayload {
+export function isValidPayload(payload: unknown): payload is SpecPayload {
   if (!isPlainObject(payload)) return false;
   if (typeof payload.matched_device !== 'string' || !payload.matched_device.trim()) return false;
   if (!isPlainObject(payload.specifications)) return false;
@@ -1233,6 +1233,159 @@ export async function lookupSpecByModel(args: {
 
     if (redis) {
       await writeSpecsCache(redis, payload, targetDeviceUrl);
+    }
+
+    return { kind: 'hit', payload };
+  } finally {
+    if (redis && lockAcquired) {
+      await releaseTokenLock(redis, lockKey, lockToken);
+    }
+  }
+}
+
+/**
+ * Direct lookup by catalog devId (devicebot ?id= and frontend index-row
+ * enrichment). The catalog entry already knows the exact device page URL,
+ * so this skips fuzzy name discovery entirely: cache check by devId, lock by
+ * devId, extract from the built URL, NX-write under the same devId. That
+ * guarantees a successful scrape is indexed under the id the catalog uses.
+ */
+export async function lookupSpecById(args: {
+  entry: CatalogDevice;
+  redis: Redis | null;
+  signal: AbortSignal;
+  rateLimit?: { ip: string; route: string; limit?: number } | null;
+  startTime?: number;
+}): Promise<LookupOutcome> {
+  const redis = args.redis;
+  const startTime = args.startTime ?? Date.now();
+  const devId = String(args.entry.devId);
+  const { url, image } = buildCatalogDeviceUrl(args.entry);
+  const lockKey = `lock:specs:id:${devId}`;
+  const lockToken = redis ? randomUUID() : '';
+  let lockAcquired = false;
+
+  async function readDirect(): Promise<SpecPayload | null> {
+    if (!redis) return null;
+    let cached: unknown = null;
+    try {
+      cached = await redis.get<unknown>(`specs:url:${devId}`);
+    } catch {
+      return null;
+    }
+    if (cached == null) return null;
+    const parsed = parseCachedPayload(cached);
+    if (isValidPayload(parsed)) {
+      return { ...parsed, cached: true };
+    }
+    await redis.del(`specs:url:${devId}`).catch(() => {});
+    const evictedName =
+      isPlainObject(parsed) && typeof parsed.matched_device === 'string'
+        ? parsed.matched_device
+        : '';
+    if (evictedName && typeof redis.zrem === 'function') {
+      try {
+        await redis.zrem('specs:index', `${evictedName.toLowerCase()}|${devId}`);
+      } catch { /* index cleanup is best effort */ }
+    }
+    if (typeof redis.hdel === 'function') {
+      try {
+        await redis.hdel('specs:index_names', devId);
+      } catch { /* index cleanup is best effort */ }
+    }
+    console.error('[Cache] Invalid cached payload evicted:', devId);
+    return null;
+  }
+
+  try {
+    const cachedHit = await readDirect();
+    if (cachedHit) return { kind: 'hit', payload: cachedHit };
+
+    if (args.rateLimit && redis) {
+      const limited = await rateLimited(
+        redis,
+        args.rateLimit.ip,
+        args.rateLimit.route,
+        args.rateLimit.limit ?? 60
+      );
+      if (limited) return { kind: 'rate_limited' };
+    }
+
+    if (redis) {
+      try {
+        lockAcquired = (await redis.set(lockKey, lockToken, { nx: true, ex: 25 })) === 'OK';
+      } catch (e) {
+        console.error('[Lock] Redis acquire failed:', e);
+        lockAcquired = false;
+      }
+
+      if (!lockAcquired) {
+        console.info(`[Lock] Waiting for concurrent scrape by id: "${devId}"`);
+        const deadline = Math.min(Date.now() + 10_000, startTime + TOTAL_BUDGET_MS);
+        let delay = 300;
+        while (Date.now() < deadline && !args.signal.aborted) {
+          const remaining = deadline - Date.now();
+          if (remaining <= 0) break;
+          await sleep(Math.min(delay, remaining));
+          delay = Math.min(delay * 2, 1000);
+          const polled = await readDirect();
+          if (polled) return { kind: 'hit', payload: polled };
+          try {
+            const reacquired = await redis.set(lockKey, lockToken, { nx: true, ex: 25 });
+            if (reacquired === 'OK') {
+              lockAcquired = true;
+              break;
+            }
+          } catch (e) {
+            console.error('[Lock] Redis acquire failed:', e);
+            break;
+          }
+        }
+        if (!lockAcquired) {
+          if (args.signal.aborted) {
+            return { kind: 'extract_failed', source_url: url };
+          }
+          return { kind: 'rate_limited' };
+        }
+      }
+    }
+
+    if (args.signal.aborted) {
+      return { kind: 'extract_failed', source_url: url };
+    }
+
+    // One orchestrator-level retry on failure only: egress challenges and
+    // generator hiccups are transient, and a second extraction attempt is
+    // cheap insurance before surfacing extract_failed to the caller.
+    let extraction: ExtractionResult | null = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      console.info(`[Extraction] Fetching by id ${devId}: ${url}`);
+      extraction = await extractDeviceSpecs(url, args.signal);
+      if (extraction.specifications && passesSanity(extraction.specifications)) break;
+      if (args.signal.aborted) break;
+      if (Date.now() - startTime > TOTAL_BUDGET_MS - 6_000) break;
+    }
+
+    if (!extraction || !extraction.specifications || !passesSanity(extraction.specifications)) {
+      return { kind: 'extract_failed', source_url: url };
+    }
+
+    const payload = buildSpecsPayload({
+      cleanInput: args.entry.fullName,
+      matchedDeviceName: args.entry.fullName,
+      extraction,
+      targetDeviceUrl: url,
+      suggestImage: image,
+      startedAt: startTime,
+    });
+
+    if (redis) {
+      const { written } = await writeSpecsCache(redis, payload, url, { nx: true });
+      if (!written) {
+        const raced = await readDirect();
+        if (raced) return { kind: 'hit', payload: raced };
+        return { kind: 'hit', payload: { ...payload, cached: true } };
+      }
     }
 
     return { kind: 'hit', payload };

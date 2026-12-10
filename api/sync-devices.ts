@@ -4,6 +4,7 @@ import { timingSafeEqualStr } from './_lib/auth.js';
 import { clientIp, guardAdminOrigin, methodGuard, sendError, sendJson } from './_lib/http.js';
 import { isAuthLocked, recordAuthFailure, clearAuthFailures } from './_lib/ratelimit.js';
 import { seedSpecsHandler } from './_lib/seed-specs.js';
+import { handleBotAction } from './_lib/device-bot.js';
 
 function buildModelKeys(manufacturer: string, marketName: string, model: string): Array<[string, string]> {
   const fullName = manufacturer ? `${manufacturer} ${marketName}` : marketName;
@@ -50,6 +51,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return sendError(res, 401, 'Authentication failed');
     }
     await clearAuthFailures(redis, 'sync-devices', ip);
+  }
+
+  // Device Finder bot actions (admin page loop). Auth above already passed
+  // (cron bearer or password + lockout), so dispatch before the sync cooldown.
+  const botAction = String(req.query.action ?? '');
+  if (botAction.startsWith('bot-')) {
+    if (await handleBotAction(req, res, redis, botAction)) return;
   }
 
   const cooldown = await redis.get('sync_cooldown');

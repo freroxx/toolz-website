@@ -1,13 +1,23 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Redis } from '@upstash/redis';
 import { applyPublicCors, clientIp, methodGuard, sendError, sendJson } from './_lib/http.js';
-import { lookupSpecByModel } from './_lib/gsmarena.js';
+import {
+  buildCatalogDeviceUrl,
+  getRawCatalog,
+  isValidPayload,
+  lookupSpecById,
+  lookupSpecByModel,
+  parseCatalogDevices,
+  type CatalogDevice,
+  type LookupOutcome,
+} from './_lib/gsmarena.js';
 import type { SpecPayload } from './_lib/gsmarena.js';
 import { sanitizeDeviceToken } from './_lib/validate.js';
 
 const INDEX_EXAMPLES = [
   '/api/devicebot?q=Samsung Galaxy S24 Ultra',
   '/api/devicebot?q=SM-S928B&format=html',
+  '/api/devicebot?id=12771',
 ];
 
 const PAGE_STYLE = `
@@ -181,6 +191,37 @@ function renderHitHtml(payload: SpecPayload, timingMs: number): string {
   return pageShell(title, parts.join('\n'));
 }
 
+interface BrandDeviceEntry {
+  devId: string;
+  name: string;
+  image: string;
+  sourceUrl: string;
+  enriched: boolean;
+}
+
+function renderBrandHtml(
+  brand: string,
+  total: number,
+  enrichedInPage: number,
+  devices: BrandDeviceEntry[],
+): string {
+  const title = `${brand} phones`;
+  const rows = devices
+    .map((d) => {
+      const href = `/api/devicebot?id=${encodeURIComponent(d.devId)}&format=html`;
+      const status = d.enriched ? 'Spec sheet loaded' : 'Spec sheet not loaded yet';
+      return `<div class="row"><dt><a href="${escapeHtml(href)}">${escapeHtml(d.name)}</a></dt><dd>${status}</dd></div>`;
+    })
+    .join('\n');
+  const body =
+    `<h1>${escapeHtml(title)}</h1>` +
+    `<p class="meta">${total} devices from ${escapeHtml(brand)} in the catalog &middot; ${enrichedInPage} with spec sheets on this page</p>` +
+    `<section class="spec-group"><dl>${rows}</dl></section>` +
+    '<footer><p>Specifications indexed from GSMArena via Toolz cache. ' +
+    '<a href="/specs">All Toolz devices</a></p></footer>';
+  return pageShell(title, body);
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   applyPublicCors(req, res);
   if ((req.method || '').toUpperCase() === 'OPTIONS') {
@@ -209,7 +250,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   const hasQ = typeof rawQ === 'string' && rawQ.trim().length > 0;
 
-  if (!hasQ) {
+  // Direct lookup by GSMArena catalog id (used by /specs index-row
+  // enrichment). Takes precedence over q when valid.
+  const rawId = req.query.id;
+  if (Array.isArray(rawId)) {
+    if (format === 'html') return sendHtmlError(res, 400, 'Invalid device id');
+    return sendError(res, 400, 'Invalid device id');
+  }
+  const idValue = typeof rawId === 'string' ? rawId.trim() : '';
+  const hasId = idValue.length > 0;
+  if (hasId && !/^\d{1,10}$/.test(idValue)) {
+    if (format === 'html') return sendHtmlError(res, 400, 'Invalid device id');
+    return sendError(res, 400, 'Invalid device id');
+  }
+
+  if (!hasQ && !hasId) {
     if (format === 'html') {
       return sendHtml(res, renderIndexHtml());
     }
@@ -222,7 +277,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           'Single device specification lookup. Responses reuse the /api/specs payload shape.',
         usage: 'GET /api/devicebot?q=Samsung Galaxy S24 Ultra',
         parameters: {
-          q: 'Device model token, 2 to 80 characters. URLs and HTML characters are rejected.',
+          q: 'Device model token, 2 to 80 characters. URLs and HTML characters are rejected. A single brand word such as samsung lists that brand instead of one device.',
+          id: 'GSMArena numeric device id from the catalog. Takes precedence over q.',
+          limit: 'Brand mode page size, 1 to 100, default 20.',
+          offset: 'Brand mode page offset, default 0.',
           format: 'json (default) or html',
         },
         examples: INDEX_EXAMPLES,
@@ -232,8 +290,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     );
   }
 
-  const sanitized = sanitizeDeviceToken(rawQ);
-  if (!sanitized || sanitized.trim().length < 2) {
+  const sanitized = hasId ? '' : sanitizeDeviceToken(rawQ);
+  if (!hasId && (!sanitized || sanitized.trim().length < 2)) {
     if (format === 'html') return sendHtmlError(res, 400, 'Invalid device query');
     return sendError(res, 400, 'Invalid device query');
   }
@@ -245,16 +303,184 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 20_000);
+
+  // Brand mode: a single-token alphabetic q that exactly matches a catalog
+  // brand (for example "samsung") lists that brand's phones instead of
+  // running a single-device lookup. Bounded on-demand enrichment fills
+  // spec sheets for not-yet-indexed entries in the requested page.
+  let brandEntries: CatalogDevice[] | null = null;
+  let brandCanon = '';
+  if (!hasId && /^[a-z]+$/i.test(sanitized.trim())) {
+    try {
+      const catalog = parseCatalogDevices(await getRawCatalog(redis));
+      const target = sanitized.trim().toLowerCase();
+      const match = catalog.find(
+        (e) => String(e.brand ?? '').toLowerCase() === target,
+      );
+      if (match) {
+        brandCanon = String(match.brand);
+        brandEntries = catalog
+          .filter((e) => String(e.brand ?? '').toLowerCase() === target)
+          .sort((a, b) => {
+            const an = String(a.fullName).toLowerCase();
+            const bn = String(b.fullName).toLowerCase();
+            if (an < bn) return -1;
+            if (an > bn) return 1;
+            return String(a.devId) < String(b.devId) ? -1 : 1;
+          });
+      }
+    } catch {
+      brandEntries = null;
+    }
+  }
+
   try {
-    const outcome = await lookupSpecByModel({
-      model: sanitized,
-      redis,
-      signal: controller.signal,
-      rateLimit: redis
-        ? { ip: clientIp(req), route: 'specs', limit: 60 }
-        : null,
-      startTime,
-    });
+    if (brandEntries) {
+      const rawLimit = req.query.limit;
+      const rawOffset = req.query.offset;
+      if (Array.isArray(rawLimit) || Array.isArray(rawOffset)) {
+        return sendError(res, 400, 'Invalid pagination parameter');
+      }
+      const parsedLimit = Number.parseInt(String(rawLimit ?? ''), 10);
+      const limit = Number.isFinite(parsedLimit)
+        ? Math.min(100, Math.max(1, parsedLimit))
+        : 20;
+      const parsedOffset = Number.parseInt(String(rawOffset ?? ''), 10);
+      const offset = Number.isFinite(parsedOffset)
+        ? Math.max(0, parsedOffset)
+        : 0;
+      const total = brandEntries.length;
+      const page = brandEntries.slice(offset, offset + limit);
+      const devices: Array<Record<string, unknown>> = [];
+      let enrichedThisRequest = 0;
+      let consecutiveFailures = 0;
+      let stopEnriching = false;
+      for (const entry of page) {
+        const devId = String(entry.devId);
+        let enrichedPayload: SpecPayload | null = null;
+        if (redis) {
+          try {
+            const cachedRaw: unknown = await redis.get(`specs:url:${devId}`);
+            const parsedCached =
+              typeof cachedRaw === 'string' ? JSON.parse(cachedRaw) : cachedRaw;
+            if (isValidPayload(parsedCached)) {
+              enrichedPayload = { ...parsedCached, cached: true };
+            }
+          } catch { /* fall through to enrichment below */ }
+        }
+        if (!enrichedPayload && !stopEnriching) {
+          const elapsed = Date.now() - startTime;
+          if (enrichedThisRequest >= 10 || elapsed > 12_000) {
+            stopEnriching = true;
+          } else {
+            const byId = await lookupSpecById({
+              entry,
+              redis,
+              signal: controller.signal,
+              rateLimit: redis
+                ? { ip: clientIp(req), route: 'specs', limit: 60 }
+                : null,
+              startTime,
+            });
+            if (byId.kind === 'hit') {
+              enrichedPayload = byId.payload;
+              if (!byId.payload.cached) enrichedThisRequest += 1;
+              consecutiveFailures = 0;
+            } else if (byId.kind === 'extract_failed') {
+              consecutiveFailures += 1;
+              if (consecutiveFailures >= 2) stopEnriching = true;
+            } else {
+              stopEnriching = true;
+            }
+          }
+        }
+        if (enrichedPayload) {
+          devices.push({
+            ...enrichedPayload,
+            devId,
+            name: enrichedPayload.matched_device,
+            enriched: true,
+          });
+        } else {
+          const built = buildCatalogDeviceUrl(entry);
+          devices.push({
+            devId,
+            name: entry.fullName,
+            image: built.image,
+            source_url: built.url,
+            enriched: false,
+          });
+        }
+      }
+      const enrichedInPage = devices.filter((d) => d.enriched === true).length;
+      if (format === 'html') {
+        return sendHtml(
+          res,
+          renderBrandHtml(
+            brandCanon,
+            total,
+            enrichedInPage,
+            devices.map((d) => ({
+              devId: String(d.devId),
+              name: String(d.name),
+              image: String(d.image ?? ''),
+              sourceUrl: String(d.source_url ?? ''),
+              enriched: d.enriched === true,
+            })),
+          ),
+        );
+      }
+      return sendJson(res, 200, {
+        brand: brandCanon,
+        mode: 'brand',
+        total,
+        offset,
+        limit,
+        enriched: enrichedInPage,
+        enrichedThisRequest,
+        complete: offset + page.length >= total,
+        devices,
+      });
+    }
+
+    let outcome: LookupOutcome;
+    if (hasId) {
+      const catalogRaw = await getRawCatalog(redis);
+      const entry = parseCatalogDevices(catalogRaw).find(
+        (d) => String(d.devId) === idValue,
+      );
+      if (!entry) {
+        const missTiming = Date.now() - startTime;
+        if (format === 'html') {
+          return sendHtmlError(res, 404, 'Device not found in GSMArena catalog', []);
+        }
+        return sendJson(res, 404, {
+          error: 'Device not found in GSMArena catalog',
+          query: idValue,
+          suggestions: [],
+          timing_ms: missTiming,
+        });
+      }
+      outcome = await lookupSpecById({
+        entry,
+        redis,
+        signal: controller.signal,
+        rateLimit: redis
+          ? { ip: clientIp(req), route: 'specs', limit: 60 }
+          : null,
+        startTime,
+      });
+    } else {
+      outcome = await lookupSpecByModel({
+        model: sanitized,
+        redis,
+        signal: controller.signal,
+        rateLimit: redis
+          ? { ip: clientIp(req), route: 'specs', limit: 60 }
+          : null,
+        startTime,
+      });
+    }
     const timingMs = Date.now() - startTime;
     switch (outcome.kind) {
       case 'hit': {

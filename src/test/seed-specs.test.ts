@@ -116,4 +116,24 @@ describe('seed-specs env gates', () => {
     expect(res.statusCode).toBe(500);
     expect(res.jsonBody).toEqual({ error: 'Server configuration incomplete' });
   });
+
+  it('returns 500 config incomplete for bot-state when no envs are set', async () => {
+    const { res } = await run({
+      method: 'POST',
+      query: { action: 'bot-state' },
+      body: { pw: 'secret-password' },
+    });
+    expect(res.statusCode).toBe(500);
+    expect(res.jsonBody).toEqual({ error: 'Server configuration incomplete' });
+  });
+
+  it('returns 500 config incomplete for bot-step when no envs are set', async () => {
+    const { res } = await run({
+      method: 'POST',
+      query: { action: 'bot-step' },
+      body: { pw: 'secret-password' },
+    });
+    expect(res.statusCode).toBe(500);
+    expect(res.jsonBody).toEqual({ error: 'Server configuration incomplete' });
+  });
 });

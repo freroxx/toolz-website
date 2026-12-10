@@ -493,11 +493,19 @@ const SpecPage = () => {
   // On-demand enrichment for the open index row. Keyed by model token,
   // manual retry only. The envelope keeps the model it was fetched for so
   // stale results landing after a suggestion swap are ignored.
+  const devicebotKey = indexDetails?.entry.devId
+    ? `id:${indexDetails.entry.devId}`
+    : (indexDetails?.entry.model ?? "");
   const devicebotQuery = useQuery({
-    queryKey: ["devicebot", indexDetails?.entry.model ?? ""],
+    queryKey: ["devicebot", devicebotKey],
     queryFn: async ({ signal, queryKey }) => {
       const model = String(queryKey[1] ?? "");
-      const res = await fetch(buildDevicebotUrl(model), { signal });
+      const res = await fetch(
+        model.startsWith("id:")
+          ? buildDevicebotUrl("", model.slice(3))
+          : buildDevicebotUrl(model),
+        { signal },
+      );
       let body: unknown = null;
       try {
         body = await res.json();
@@ -530,7 +538,10 @@ const SpecPage = () => {
       return;
     }
     const data = devicebotQuery.data;
-    if (!data || data.model !== indexDetails.entry.model) return;
+    const expectedKey = indexDetails.entry.devId
+      ? `id:${indexDetails.entry.devId}`
+      : indexDetails.entry.model;
+    if (!data || data.model !== expectedKey) return;
     const body = data.body;
     if (data.httpStatus >= 200 && data.httpStatus < 300 && isSpecPayload(body)) {
       const payload = body;

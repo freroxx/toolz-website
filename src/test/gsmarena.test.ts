@@ -7,6 +7,7 @@ import {
   getDeviceId,
   getRawCatalog,
   isTurnstile,
+  lookupSpecById,
   lookupSpecByModel,
   parseCatalogDevices,
   parseSamsungDynamic,
@@ -725,5 +726,91 @@ describe('getRawCatalog cache shape and singleflight', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect((first[1] as unknown[]).length).toBe(1001);
     expect(second).toBe(first);
+  });
+});
+
+describe('lookupSpecById', () => {
+  const pixelEntry = catalogFixture().find((d) => d.devId === '2001') as CatalogDevice;
+
+  function byIdPageHtml(): string {
+    return (
+      '<html><body><h1 class="specs-phone-name-title">Google Pixel 8</h1>' +
+      '<div id="specs-list">' +
+      '<table><tr><th>Display</th></tr>' +
+      '<tr><td class="ttl">Type</td><td class="nfo">OLED</td></tr>' +
+      '<tr><td class="ttl">Size</td><td class="nfo">6.2 inches</td></tr>' +
+      '<tr><td class="ttl">Resolution</td><td class="nfo">1080 x 2400</td></tr></table>' +
+      '<table><tr><th>Platform</th></tr>' +
+      '<tr><td class="ttl">Chipset</td><td class="nfo">Google Tensor G3</td></tr></table>' +
+      '</div></body></html>'
+    );
+  }
+
+  it('serves a valid cached payload by devId without fetching', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('specs:url:2001', JSON.stringify(validPayload()));
+    const fetchMock = vi.fn(async () => {
+      throw new Error('fetch must not run on a cache hit');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const outcome = await lookupSpecById({
+        entry: pixelEntry,
+        redis: asRedis(fake),
+        signal: new AbortController().signal,
+      });
+      expect(outcome.kind).toBe('hit');
+      if (outcome.kind === 'hit') {
+        expect(outcome.payload.cached).toBe(true);
+        expect(outcome.payload.matched_device).toBe('Google Pixel 8');
+      }
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('extracts on a cache miss and writes payload plus index entry', async () => {
+    const fake = new FakeRedis();
+    const fetchMock = vi.fn(async () => new Response(byIdPageHtml(), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const outcome = await lookupSpecById({
+        entry: pixelEntry,
+        redis: asRedis(fake),
+        signal: new AbortController().signal,
+      });
+      expect(outcome.kind).toBe('hit');
+      if (outcome.kind === 'hit') {
+        expect(outcome.payload.cached).toBe(false);
+        expect(outcome.payload.matched_device).toBe('Google Pixel 8');
+        expect(outcome.payload.specifications.Platform?.Chipset).toBe('Google Tensor G3');
+      }
+      expect(fetchMock).toHaveBeenCalled();
+      const stored = JSON.parse(String(fake.store.get('specs:url:2001')));
+      expect(stored.matched_device).toBe('Google Pixel 8');
+      const members = [...(fake.zsets.get('specs:index')?.keys() ?? [])];
+      expect(members).toEqual(['google pixel 8|2001']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('evicts an invalid cached payload then extracts fresh', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('specs:url:2001', JSON.stringify({ matched_device: '', specifications: {} }));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(byIdPageHtml(), { status: 200 })));
+    try {
+      const outcome = await lookupSpecById({
+        entry: pixelEntry,
+        redis: asRedis(fake),
+        signal: new AbortController().signal,
+      });
+      expect(outcome.kind).toBe('hit');
+      const stored = JSON.parse(String(fake.store.get('specs:url:2001')));
+      expect(stored.matched_device).toBe('Google Pixel 8');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

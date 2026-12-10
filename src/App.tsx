@@ -19,6 +19,7 @@ const LegalDocPage = lazy(() => import("./pages/LegalDocPage"));
 const CookiePolicy = lazy(() => import("./pages/CookiePolicy"));
 const AdminNews = lazy(() => import("./pages/AdminNews"));
 const AdminSkins = lazy(() => import("./pages/AdminSkins"));
+const DeviceFinder = lazy(() => import("./pages/DeviceFinder"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient();
@@ -124,6 +125,7 @@ const App = () => (
                   <Route path="/cookies" element={<CookiePolicy />} />
                   <Route path="/admin/news" element={<AdminNews />} />
                   <Route path="/admin/skins" element={<AdminSkins />} />
+                  <Route path="/admin/device-finder" element={<DeviceFinder />} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>

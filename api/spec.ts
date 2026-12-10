@@ -367,16 +367,44 @@ async function resolveCatalogIndex(args: {
     catalogMemo = { at: Date.now(), entries };
   }
 
+  // Codename searches (SM-S928B, device codes) resolve through the device
+  // dictionary synced by sync-devices, mirroring specs discovery variants.
+  const translatedNorm = new Set<string>();
+  if (args.redis && args.activeQuery) {
+    const rawLower = args.activeQuery.toLowerCase();
+    const variants = new Set([
+      rawLower,
+      rawLower.replace(/^(samsung|google|xiaomi|poco|redmi|oneplus|oppo|realme|motorola|apple)\s+/, ''),
+      rawLower.split('/')[0],
+      rawLower.replace(/^(sm-|gt-|sch-|sgh-|sph-)/, ''),
+    ]);
+    const dictKeys = [...variants].filter(Boolean).map((v) => `device:${v}`);
+    if (dictKeys.length > 0) {
+      try {
+        const vals = (await args.redis.mget(...dictKeys)) as unknown[];
+        for (const v of vals ?? []) {
+          if (typeof v === 'string' && v.trim()) translatedNorm.add(normalizeSearchText(v));
+        }
+      } catch { /* dictionary translation is best effort */ }
+    }
+  }
+
   const filtered = entries.filter((entry) => {
     if (!entry || typeof entry !== 'object') return false;
     if (args.brandFilter && !brandMatchesFilter(String(entry.brand ?? ''), args.brandFilter)) {
       return false;
     }
     if (!args.activeQuery) return true;
+    const trimmedQuery = args.activeQuery.trim();
+    if (/^\d{1,10}$/.test(trimmedQuery) && String(entry.devId ?? '') === trimmedQuery) {
+      return true;
+    }
     const q = args.normalizedQuery;
+    const fullNameNorm = normalizeSearchText(String(entry.fullName ?? ''));
     return (
       normalizeSearchText(String(entry.searchable ?? '')).includes(q) ||
-      normalizeSearchText(String(entry.fullName ?? '')).includes(q)
+      fullNameNorm.includes(q) ||
+      translatedNorm.has(fullNameNorm)
     );
   });
 

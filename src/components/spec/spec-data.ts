@@ -71,7 +71,10 @@ export function buildSpecApiUrl(params: SpecsQueryParams): string {
   return url;
 }
 
-export function buildDevicebotUrl(model: string): string {
+export function buildDevicebotUrl(model: string, devId?: string): string {
+  if (devId && /^\d{1,10}$/.test(devId)) {
+    return `/api/devicebot?id=${devId}`;
+  }
   return `/api/devicebot?q=${encodeURIComponent(model)}`;
 }
 
