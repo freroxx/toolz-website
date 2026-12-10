@@ -27,7 +27,8 @@ import { DeviceImage, FactRow, SectionIcon } from "./spec-ui";
    Full-screen sheet on phones, large adaptive dialog on sm+. The header
    and the action footer stay pinned (shrink-0) around a min-h-0 flex-1
    scroll region, so compare/source actions can never be stranded below
-   the fold on short landscape viewports. */
+   the fold on short landscape viewports. Sections are flat tonal tables:
+   one 28dp surface per section, hairline row dividers, no icon chips. */
 export const SpecDetailsDialog = ({
   device,
   compareSelected,
@@ -76,9 +77,9 @@ export const SpecDetailsDialog = ({
 
       {/* Pinned header */}
       <div className="shrink-0 border-b border-outline-variant/40 px-4 pb-4 pt-4 pr-16 sm:px-6 sm:pr-20">
-        <p className="text-[14px] text-on-surface-variant">{getBrand(device.matched_device)}</p>
+        <p className="m3-label-medium text-on-surface-variant">{getBrand(device.matched_device)}</p>
         {/* The sr-only DialogTitle above is the heading; this is its visual echo. */}
-        <p className="mt-0.5 font-display text-[20px] font-bold leading-tight tracking-tight sm:text-2xl">
+        <p className="m3-headline-small m3-headline-small-emphasized mt-0.5">
           {device.matched_device}
         </p>
       </div>
@@ -107,7 +108,7 @@ export const SpecDetailsDialog = ({
                     key={section}
                     onClick={() => jumpTo(i)}
                     className={cn(
-                      "inline-flex h-11 shrink-0 items-center rounded-full border border-outline-variant px-4 text-[14px] font-medium text-on-surface-variant transition-[background-color,color,transform] duration-200 ease-out [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface active:scale-[0.96] motion-reduce:active:scale-100",
+                      "inline-flex h-11 shrink-0 items-center rounded-full bg-surface-container-high px-4 text-[14px] font-medium text-on-surface-variant transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-surface-container-highest [@media(hover:hover)]:hover:text-on-surface",
                       FOCUS
                     )}
                   >
@@ -119,7 +120,7 @@ export const SpecDetailsDialog = ({
 
             <div className={cn("space-y-3 px-4 pb-6 sm:px-6", sections.length <= 2 && "pt-6")}>
               {sections.length === 0 ? (
-                <p className="rounded-[24px] bg-surface-container p-5 text-[14px] text-on-surface-variant">
+                <p className="rounded-[28px] bg-surface-container p-5 text-[14px] text-on-surface-variant">
                   No specifications were listed for this device.
                 </p>
               ) : (
@@ -127,19 +128,17 @@ export const SpecDetailsDialog = ({
                   <section
                     key={section}
                     id={`spec-sec-${i}`}
-                    className="scroll-mt-[76px] rounded-[24px] bg-surface-container p-5"
+                    className="scroll-mt-[76px] rounded-[28px] bg-surface-container p-5 sm:p-6"
                   >
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container">
-                        <SectionIcon section={section} />
-                      </span>
-                      <h3 className="font-display text-[18px] font-bold">{section}</h3>
+                    <div className="flex items-center gap-2.5 text-on-surface-variant">
+                      <SectionIcon section={section} />
+                      <h3 className="font-display text-[18px] font-bold text-on-surface">{section}</h3>
                     </div>
-                    <dl className="mt-3">
+                    <dl className="mt-2 divide-y divide-outline-variant/25">
                       {Object.entries(data).map(([key, value]) => (
                         <div
                           key={key}
-                          className="grid gap-1 border-t border-outline-variant/30 py-3 text-[14px] sm:grid-cols-[160px_1fr] sm:gap-6"
+                          className="grid gap-1 py-3 text-[14px] sm:grid-cols-[160px_1fr] sm:gap-6"
                         >
                           <dt className="text-on-surface-variant">{key}</dt>
                           <dd
@@ -247,7 +246,7 @@ export const CompareDialog = ({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
           <div className="min-w-0 flex-1">
             {/* The sr-only DialogTitle above is the heading; this is its visual echo. */}
-            <p className="font-display text-[20px] font-bold sm:text-2xl">Compare devices</p>
+            <p className="m3-headline-small m3-headline-small-emphasized">Compare devices</p>
             <p className="mt-0.5 text-[14px] text-on-surface-variant">
               {diffCount} spec{diffCount === 1 ? "" : "s"} differ
             </p>
@@ -258,11 +257,11 @@ export const CompareDialog = ({
               onClick={() => setDiffOnly(!diffOnly)}
               aria-pressed={diffOnly}
               className={cn(
-                "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full border px-4 text-[14px] font-medium transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.96] motion-reduce:active:scale-100 sm:flex-none",
+                "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-[14px] font-medium transition-colors duration-200 ease-out sm:flex-none",
                 FOCUS,
                 diffOnly
-                  ? "border-transparent bg-secondary-container text-on-secondary-container"
-                  : "border-outline-variant text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface"
+                  ? "bg-secondary-container text-on-secondary-container"
+                  : "bg-surface-container-high text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-highest [@media(hover:hover)]:hover:text-on-surface"
               )}
             >
               <span
@@ -295,7 +294,7 @@ export const CompareDialog = ({
             {devices.map((d) => (
               <div
                 key={deviceKey(d)}
-                className="relative min-w-0 rounded-[20px] bg-surface-container p-3 text-center"
+                className="relative min-w-0 rounded-[24px] bg-surface-container p-3 text-center"
               >
                 <button
                   onClick={() => {
@@ -306,7 +305,7 @@ export const CompareDialog = ({
                   }}
                   aria-label={`Remove ${d.matched_device}`}
                   className={cn(
-                    "absolute right-1.5 top-1.5 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant transition-[background-color,color,transform] duration-200 ease-out [@media(hover:hover)]:hover:bg-error/15 [@media(hover:hover)]:hover:text-error active:scale-95 motion-reduce:active:scale-100",
+                    "absolute right-1.5 top-1.5 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-surface-container-high text-on-surface-variant transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-error/15 [@media(hover:hover)]:hover:text-error",
                     FOCUS
                   )}
                 >
@@ -322,24 +321,22 @@ export const CompareDialog = ({
 
           <div key={diffOnly ? "diff" : "all"} className="animate-in fade-in-0 duration-200 motion-reduce:animate-none">
             {visibleGroups.length === 0 ? (
-              <div className="mt-6 rounded-[24px] bg-surface-container p-8 text-center text-[14px] text-on-surface-variant">
+              <div className="mt-6 rounded-[28px] bg-surface-container p-8 text-center text-[14px] text-on-surface-variant">
                 These devices match on every listed spec.
               </div>
             ) : (
               visibleGroups.map((g) => (
                 <section key={g.section} className="mt-5">
-                  <div className="mb-1 flex items-center gap-3 px-1">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container">
-                      <SectionIcon section={g.section} />
-                    </span>
-                    <h3 className="font-display text-[18px] font-bold">{g.section}</h3>
+                  <div className="mb-1 flex items-center gap-2.5 px-1 text-on-surface-variant">
+                    <SectionIcon section={g.section} />
+                    <h3 className="font-display text-[18px] font-bold text-on-surface">{g.section}</h3>
                   </div>
                   {g.rows.map((r) => (
                     <div
                       key={`${g.section}-${r.key}`}
                       className={cn(
-                        "grid gap-3 rounded-[14px] border-t border-outline-variant/20 px-1 py-3 text-[14px]",
-                        r.differs && "bg-primary-container/30"
+                        "grid gap-3 border-t border-outline-variant/20 px-1 py-3 text-[14px]",
+                        r.differs && "rounded-[16px] border-transparent bg-primary-container/25"
                       )}
                       style={{ gridTemplateColumns: template }}
                     >

@@ -25,7 +25,7 @@ export function DownloadDetails({
   return (
     <section
       aria-labelledby="download-details-heading"
-      className="rounded-[28px] border border-outline-variant/50 bg-surface-container-low p-5 sm:p-6"
+      className="rounded-[28px] bg-surface-container-low p-5 sm:p-6"
     >
       <h2
         id="download-details-heading"
@@ -38,7 +38,7 @@ export function DownloadDetails({
           decorative for assistive tech; the sr-only span carries the exact
           final total, which the animation always lands on. */}
       <div className="mt-4">
-        <p className="text-3xl font-extrabold leading-none tracking-tight tabular-nums text-on-surface">
+        <p className="font-display text-3xl font-extrabold leading-none tracking-tight tabular-nums text-on-surface">
           {isDownloadsLoading ? (
             <span className="text-xl font-bold opacity-70">Counting</span>
           ) : isDownloadsError ? (
@@ -64,25 +64,25 @@ export function DownloadDetails({
       </div>
 
       <dl className="mt-5">
-        <div className="flex items-baseline justify-between gap-4 border-t border-outline-variant/40 py-3">
+        <div className="flex items-center justify-between gap-4 border-t border-outline-variant/25 py-3">
           <dt className="shrink-0 text-sm text-on-surface-variant">Requires</dt>
           <dd className="min-w-0 text-right text-sm font-medium text-on-surface">
             {androidVersionLabel(minSdk)} (API {minSdk})
           </dd>
         </div>
-        <div className="flex items-baseline justify-between gap-4 border-t border-outline-variant/40 py-3">
+        <div className="flex items-center justify-between gap-4 border-t border-outline-variant/25 py-3">
           <dt className="shrink-0 text-sm text-on-surface-variant">License</dt>
           <dd className="min-w-0 text-right text-sm font-medium text-on-surface">
             {license}
           </dd>
         </div>
-        <div className="flex items-baseline justify-between gap-4 border-t border-outline-variant/40 py-3">
+        <div className="flex items-center justify-between gap-4 border-t border-outline-variant/25 py-3">
           <dt className="shrink-0 text-sm text-on-surface-variant">Package</dt>
           <dd className="min-w-0 break-all text-right text-sm font-medium text-on-surface">
             {packageId}
           </dd>
         </div>
-        <div className="flex items-baseline justify-between gap-4 border-t border-outline-variant/40 pt-3">
+        <div className="flex items-center justify-between gap-4 border-t border-outline-variant/25 py-3">
           <dt className="shrink-0 text-sm text-on-surface-variant">Source</dt>
           <dd className="min-w-0 text-right">
             <a
@@ -98,9 +98,9 @@ export function DownloadDetails({
         </div>
       </dl>
 
-      <p className="mt-2 text-sm leading-relaxed text-on-surface-variant">
-        Toolz is open source under {license}. Every APK on this page comes
-        from a public release in that repository.
+      <p className="mt-4 text-sm leading-relaxed text-on-surface-variant">
+        Every APK on this page comes from a public release in that
+        repository.
       </p>
     </section>
   );

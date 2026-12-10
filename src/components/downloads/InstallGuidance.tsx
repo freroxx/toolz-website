@@ -12,7 +12,7 @@ export function InstallGuidance({ minSdk }: InstallGuidanceProps) {
     },
     {
       title: "Open the downloaded file",
-      body: "In your browser's downloads list or the Files app, tap the APK. Android may ask you to allow installs from that source — allow it, then continue.",
+      body: "In your browser's downloads list or the Files app, tap the APK. Android may ask you to allow installs from that source. Allow it, then continue.",
     },
     {
       title: "Install or update",
@@ -23,7 +23,7 @@ export function InstallGuidance({ minSdk }: InstallGuidanceProps) {
   return (
     <section
       aria-labelledby="install-guidance-heading"
-      className="rounded-[28px] border border-outline-variant/50 bg-surface-container-low p-5 sm:p-6"
+      className="rounded-[28px] bg-surface-container-low p-5 sm:p-6"
     >
       <h2
         id="install-guidance-heading"
@@ -36,12 +36,12 @@ export function InstallGuidance({ minSdk }: InstallGuidanceProps) {
         installs directly on the device.
       </p>
 
-      <ol className="mt-5 grid gap-5 sm:grid-cols-3 sm:gap-4">
+      <ol className="mt-5 grid gap-6 sm:grid-cols-3 sm:gap-5">
         {steps.map((step, index) => (
-          <li key={step.title} className="flex min-w-0 gap-3.5">
+          <li key={step.title} className="flex min-w-0 gap-3">
             <span
               aria-hidden="true"
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary-container text-sm font-bold text-on-secondary-container"
+              className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-[10px] bg-secondary-container text-sm font-bold tabular-nums text-on-secondary-container"
             >
               {index + 1}
             </span>

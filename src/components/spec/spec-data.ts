@@ -4,7 +4,7 @@ import type { SyntheticEvent } from "react";
  * Payload contract for GET /api/spec?json=1&q=… (api/spec.ts).
  * Devices carry grouped specifications plus `source_url` and `image`;
  * the catalog response adds `totalInRedis` and `autoEnriched`.
- * Nothing here invents devices or counts — every displayed number comes
+ * Nothing here invents devices or counts: every displayed number comes
  * from this payload.
  */
 export interface SpecPayload {
@@ -21,9 +21,28 @@ export interface SpecPayload {
 export interface CatalogResponse {
   totalInRedis: number;
   count: number;
+  total?: number;
+  offset?: number;
+  limit?: number;
   query: string;
   autoEnriched: boolean;
   devices: SpecPayload[];
+}
+
+export interface SpecsQueryParams {
+  q: string;
+  brand: string;
+  offset: number;
+  limit: number;
+}
+
+export function buildSpecApiUrl(params: SpecsQueryParams): string {
+  const { q, brand, offset, limit } = params;
+  let url = `/api/spec?json=1&q=${encodeURIComponent(q)}&offset=${offset}&limit=${limit}`;
+  if (brand && brand !== "All") {
+    url += `&brand=${encodeURIComponent(brand)}`;
+  }
+  return url;
 }
 
 export const FALLBACK_IMG = "https://fdn2.gsmarena.com/vv/bigpic/smartphone.jpg";

@@ -106,15 +106,15 @@ export function AbiSelector({
               onKeyDown={(event) => onKeyDown(event, index)}
               whileTap={reduceMotion ? undefined : { scale: 0.98 }}
               transition={PRESS_SPRING}
-              className={`shape-morph-fast flex min-h-[64px] w-full items-center gap-3 rounded-[20px] border px-4 py-3 text-left ${FOCUS_RING} ${
+              className={`shape-morph-fast flex min-h-[64px] w-full items-center gap-3 rounded-[20px] px-4 py-3 text-left active:rounded-[12px] ${FOCUS_RING} ${
                 selected
-                  ? "border-primary/60 bg-primary-container/45"
-                  : "border-outline-variant/50 bg-surface-container [@media(hover:hover)]:hover:bg-surface-container-high"
+                  ? "bg-primary-container"
+                  : "bg-surface-container [@media(hover:hover)]:hover:bg-surface-container-high"
               }`}
             >
               <span
                 aria-hidden="true"
-                className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${
+                className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 transition-colors duration-150 motion-reduce:transition-none ${
                   selected ? "border-primary" : "border-outline"
                 }`}
               >
@@ -128,7 +128,11 @@ export function AbiSelector({
                 />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-on-surface">
+                <span
+                  className={`flex flex-wrap items-center gap-2 text-sm font-semibold ${
+                    selected ? "text-on-primary-container" : "text-on-surface"
+                  }`}
+                >
                   <span className="break-all">{asset.abi}</span>
                   {recommended && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold leading-none text-on-primary">
@@ -138,7 +142,13 @@ export function AbiSelector({
                   )}
                 </span>
                 {meta && (
-                  <span className="mt-0.5 block text-xs tabular-nums text-on-surface-variant">
+                  <span
+                    className={`mt-1 block text-xs tabular-nums ${
+                      selected
+                        ? "text-on-primary-container/70"
+                        : "text-on-surface-variant"
+                    }`}
+                  >
                     {meta}
                   </span>
                 )}
@@ -149,7 +159,7 @@ export function AbiSelector({
       </div>
 
       {(guidance || recommendedPresent) && (
-        <p className="mt-3 text-sm leading-relaxed text-on-surface-variant">
+        <p className="mt-4 text-sm leading-relaxed text-on-surface-variant">
           {recommendedPresent && (
             <>
               This device was detected as{" "}

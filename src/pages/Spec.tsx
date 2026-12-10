@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { m as motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { ArrowLeftRight, RefreshCw, Search, Trash2, WifiOff } from "lucide-react";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
@@ -12,9 +12,8 @@ import {
   FALLBACK_IMG,
   MAX_COMPARE,
   PAGE_SIZE,
-  brandMatchesFilter,
+  buildSpecApiUrl,
   deviceKey,
-  getBrand,
   handleImgError,
   isInvalidSpecQuery,
   type CatalogResponse,
@@ -25,20 +24,29 @@ import {
   BrandListItem,
   DeviceEntry,
   DeviceEntrySkeleton,
-  FactRow,
   FilterChip,
   SearchBar,
   StateCard,
 } from "@/components/spec/spec-ui";
 import { CompareDialog, SpecDetailsDialog } from "@/components/spec/spec-dialogs";
 
+/* Server page size: 60 = two visual pages (PAGE_SIZE 30) per request. That
+   halves round trips versus fetching one visual page at a time while
+   keeping first paint light, since every payload carries full enriched
+   specifications. The sentinel prefetches with an 800px margin, so the
+   second visual page is usually already loaded when scrolling reaches it. */
+const FETCH_SIZE = 60;
+
 /* ── Page ───────────────────────────────────────────────────────────────
    Reference-desk layout with three breakpoint states:
    - phones (<640px): sticky big search bar, scrolling brand chips, and a
      single column of compact device rows;
    - tablets (640–1023px): same controls, two-column entry cards;
-   - desktop (≥1024px): sticky filter rail (search + vertical brand list +
-     live catalog counts) beside a single column of wide reference rows. */
+   - desktop (≥1024px): sticky filter rail (search + vertical brand list)
+     beside a single column of wide reference rows.
+   The catalog is server-paged: pages append by offset and are deduped by
+   device key, and every count on screen comes from the API (filtered
+   total, plus the full index size in the hero). */
 const SpecPage = () => {
   const reduceMotion = useReducedMotion();
   const [search, setSearch] = useState(
@@ -56,7 +64,8 @@ const SpecPage = () => {
   const compareFocusFallbackRef = useRef(false);
   const [diffOnly, setDiffOnly] = useState(false);
   const [details, setDetails] = useState<SpecPayload | null>(null);
-  // Paged rendering: mounting 700+ cards at once is what caused the lag.
+  // Visual paging over the loaded pages: reveal in PAGE_SIZE steps while
+  // the server feeds 60 at a time. Reset whenever query or brand changes.
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [prevPagingKey, setPrevPagingKey] = useState(`${filter}|${debouncedSearch}`);
   const loadMoreRef = useRef<HTMLDivElement>(null);
@@ -119,33 +128,96 @@ const SpecPage = () => {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const { data, isLoading, isFetching, isError, refetch } = useQuery<CatalogResponse>({
-    queryKey: ["specs", debouncedSearch],
-    queryFn: async ({ signal }) => {
+  const brand = filter === "All" ? "" : filter;
+  const invalidQuery =
+    debouncedSearch.trim() !== "" && isInvalidSpecQuery(debouncedSearch.trim());
+
+  // Server-paged catalog. A new query or brand is a new query key, so the
+  // accumulation resets; pages append at offset = devices fetched so far.
+  // Invalid queries short-circuit with an empty page (no fetch), exactly
+  // as they did when the whole catalog came back in one response.
+  const {
+    data: catalog,
+    isLoading,
+    isFetching,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    isError,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+  } = useInfiniteQuery({
+    queryKey: ["specs", debouncedSearch, filter],
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) => {
       const q = debouncedSearch.trim();
       if (q && isInvalidSpecQuery(q)) {
-        return { totalInRedis: 0, count: 0, query: q, autoEnriched: false, devices: [] } satisfies CatalogResponse;
+        return {
+          totalInRedis: 0,
+          count: 0,
+          total: 0,
+          offset: pageParam,
+          limit: FETCH_SIZE,
+          query: q,
+          autoEnriched: false,
+          devices: [],
+        } satisfies CatalogResponse;
       }
-      const res = await fetch(`/api/spec?json=1&q=${encodeURIComponent(q)}`, { signal });
+      const res = await fetch(
+        buildSpecApiUrl({ q, brand, offset: pageParam, limit: FETCH_SIZE }),
+        { signal }
+      );
       if (!res.ok) throw new Error("Failed to fetch catalog");
-      return res.json();
+      return (await res.json()) as CatalogResponse;
+    },
+    getNextPageParam: (lastPage, _pages, lastParam) => {
+      if (lastPage.devices.length === 0) return undefined;
+      const offset = typeof lastPage.offset === "number" ? lastPage.offset : lastParam;
+      const next = offset + lastPage.devices.length;
+      // Filtered total is authoritative when the API reports it. Without
+      // one, a short page means the server ran out of matches.
+      if (typeof lastPage.total === "number") return next < lastPage.total ? next : undefined;
+      return lastPage.devices.length < FETCH_SIZE ? undefined : next;
     },
     staleTime: 60000,
   });
 
+  const pages = useMemo(() => catalog?.pages ?? [], [catalog]);
+  const lastPage = pages[pages.length - 1];
+
+  // Flattened, deduped accumulation. Dedupe by device key so a device that
+  // shifts across a page boundary can never render twice; the server
+  // offset still advances by the raw page length (see getNextPageParam).
   const devices = useMemo(() => {
     const seen = new Set<string>();
-    return (data?.devices ?? []).filter((d) => {
-      const key = deviceKey(d);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }, [data]);
+    const out: SpecPayload[] = [];
+    for (const page of pages) {
+      for (const d of page.devices) {
+        const key = deviceKey(d);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(d);
+      }
+    }
+    return out;
+  }, [pages]);
+
+  const loadedCount = devices.length;
+  // Filtered total before slicing (server truth for this query + brand).
+  const total = typeof lastPage?.total === "number" ? lastPage.total : undefined;
+
+  // Full index size for the hero. Remembered across searches (including
+  // invalid ones, whose stub page reports 0) so the number never flashes
+  // to a wrong value; only a real API value ever sets it.
+  const [indexedTotal, setIndexedTotal] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    const found = pages.find((p) => p.totalInRedis > 0)?.totalInRedis;
+    if (typeof found === "number") setIndexedTotal(found);
+  }, [pages]);
 
   // Dialogs and the tray keep working copies of device objects; resolve them
-  // against the current catalog by key so a background refetch refreshes their
-  // specs instead of leaving the snapshot taken when they were selected.
+  // against everything loaded so far by key so appended pages and refetches
+  // refresh their specs instead of leaving the snapshot taken at selection.
   const deviceByKey = useMemo(
     () => new Map(devices.map((d) => [deviceKey(d), d] as const)),
     [devices]
@@ -156,27 +228,9 @@ const SpecPage = () => {
     [compareList, deviceByKey]
   );
 
-  const brandCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    devices.forEach((d) => {
-      const b = getBrand(d.matched_device);
-      counts.set(b, (counts.get(b) ?? 0) + 1);
-      // Roll sub-brand counts up into the Xiaomi tab.
-      if (b === "Redmi" || b === "Poco") {
-        counts.set("Xiaomi", (counts.get("Xiaomi") ?? 0) + 1);
-      }
-    });
-    return counts;
-  }, [devices]);
-
-  const filteredDevices = useMemo(() => {
-    if (filter === "All") return devices;
-    return devices.filter((dev) => brandMatchesFilter(getBrand(dev.matched_device), filter));
-  }, [devices, filter]);
-
-  // Reset paging when the query or brand changes, during render so the old
-  // page size never paints a frame of the new result set. A same-query
-  // refetch (data identity only) must not collapse a scrolled-deep list.
+  // Reset visual paging when the query or brand changes, during render so
+  // the old page size never paints a frame of the new result set. A
+  // same-query refetch (data identity only) must not collapse a deep list.
   const pagingKey = `${filter}|${debouncedSearch}`;
   if (prevPagingKey !== pagingKey) {
     setPrevPagingKey(pagingKey);
@@ -184,29 +238,40 @@ const SpecPage = () => {
   }
 
   const visibleDevices = useMemo(
-    () => filteredDevices.slice(0, visibleCount),
-    [filteredDevices, visibleCount]
+    () => devices.slice(0, visibleCount),
+    [devices, visibleCount]
   );
-  const hasMore = visibleCount < filteredDevices.length;
+  const hasMoreVisible = visibleCount < loadedCount;
+  const hasMore = hasMoreVisible || hasNextPage === true;
 
-  // Auto-load the next page when the sentinel scrolls into view. The observer
-  // is recreated after each page so a sentinel that stays within the margin
-  // (very tall viewport) keeps loading instead of waiting for a re-crossing
-  // that never comes; the button below remains the manual fallback.
+  const loadMore = useCallback(() => {
+    if (isFetchingNextPage || isFetchNextPageError) return;
+    if (visibleCount < loadedCount) {
+      setVisibleCount((c) => Math.min(c + PAGE_SIZE, loadedCount));
+      return;
+    }
+    if (hasNextPage) void fetchNextPage();
+  }, [isFetchingNextPage, isFetchNextPageError, visibleCount, loadedCount, hasNextPage, fetchNextPage]);
+
+  // Auto-load when the sentinel scrolls into view: reveal the next visual
+  // page, or fetch the next server page when everything loaded is shown.
+  // The observer is recreated after each batch (loadMore identity changes
+  // with visibleCount/loadedCount) so a sentinel that stays within the
+  // margin keeps loading instead of waiting for a re-crossing that never
+  // comes. A failed next-page fetch stops auto-loading; only the manual
+  // retry below resumes it. The button remains the manual fallback.
   useEffect(() => {
     const el = loadMoreRef.current;
-    if (!el || !hasMore) return;
+    if (!el || !hasMore || isFetchNextPageError) return;
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setVisibleCount(Math.min(visibleCount + PAGE_SIZE, filteredDevices.length));
-        }
+        if (entries[0]?.isIntersecting) loadMore();
       },
       { rootMargin: "800px 0px" }
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [hasMore, filteredDevices.length, visibleCount]);
+  }, [loadMore, hasMore, isFetchNextPageError]);
 
   const compareKeys = useMemo(() => new Set(compareList.map(deviceKey)), [compareList]);
   const compareFull = compareList.length >= MAX_COMPARE;
@@ -223,23 +288,27 @@ const SpecPage = () => {
   };
 
   const resultsLabel =
-    isError && !data
+    isError && !catalog
       ? "Couldn't load devices"
-      : isLoading
+      : isLoading && !catalog
         ? "Loading…"
-        : filteredDevices.length > PAGE_SIZE
-          ? `Showing ${visibleDevices.length} of ${filteredDevices.length} devices`
-          : `${filteredDevices.length} device${filteredDevices.length === 1 ? "" : "s"}`;
+        : typeof total === "number" && total > 0
+          ? visibleDevices.length === total
+            ? `${total} devices`
+            : `Showing ${visibleDevices.length} of ${total} devices`
+          : loadedCount > PAGE_SIZE
+            ? `Showing ${visibleDevices.length} of ${loadedCount} devices`
+            : `${loadedCount} device${loadedCount === 1 ? "" : "s"}`;
 
   // Live announcements track the result total, filter, and query only. The
   // visible "Showing X of Y" count changes on every paged load, and putting
   // it in the live region would interrupt speech for every page appended.
   const liveResultsLabel =
-    isError && !data
+    isError && !catalog
       ? "Couldn't load devices"
-      : isLoading && !data
+      : isLoading && !catalog
         ? "Loading devices"
-        : `${filteredDevices.length} device${filteredDevices.length === 1 ? "" : "s"}${
+        : `${total ?? loadedCount} device${(total ?? loadedCount) === 1 ? "" : "s"}${
             filter !== "All" ? `, ${filter}` : ""
           }${debouncedSearch ? `, for "${debouncedSearch}"` : ""}`;
 
@@ -260,46 +329,26 @@ const SpecPage = () => {
     <div className="min-h-screen overflow-x-clip bg-surface font-sans text-on-surface">
       <ControlRailNav />
       <main id="main-content" className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
-        {/* Hero */}
-        <section className="flex flex-col gap-6 pb-8 pt-10 sm:pb-10 sm:pt-14 md:flex-row md:items-end md:justify-between">
+        {/* Hero: one bold spend (the display headline), everything else
+            quiet. The count is the real index size from the API. */}
+        <section className="pb-10 pt-12 sm:pb-12 sm:pt-16">
           <div className="min-w-0 max-w-3xl">
-            <h1
-              className="text-balance font-display font-extrabold tracking-tight text-on-surface"
-              style={{ fontSize: "clamp(2.25rem, 5vw, 3.5rem)", lineHeight: 1.06 }}
-            >
+            <h1 className="m3-display-medium m3-display-medium-emphasized text-balance text-on-surface">
               Find any phone and read every spec.
             </h1>
-            <p className="mt-4 max-w-xl text-pretty text-[16px] leading-relaxed text-on-surface-variant">
-              Search real device hardware, open a complete datasheet, or line up three phones to see
-              exactly what changes between them.
-              {typeof data?.totalInRedis === "number" && (
+            <p className="m3-body-large mt-5 max-w-xl text-pretty text-on-surface-variant">
+              Search real device hardware, open a complete datasheet, or line up three phones to
+              see exactly what changes between them.
+              {typeof indexedTotal === "number" && (
                 <>
                   {" "}
-                  <span className="font-medium tabular-nums text-on-surface">
-                    {data.totalInRedis.toLocaleString()} devices
+                  <span className="m3-body-large-emphasized tabular-nums text-on-surface">
+                    {indexedTotal.toLocaleString()} devices
                   </span>{" "}
                   indexed.
                 </>
               )}
             </p>
-          </div>
-          <div className="hidden shrink-0 rounded-[24px] bg-surface-container px-5 py-4 md:block">
-            <ul className="space-y-2.5 text-[14px] text-on-surface-variant">
-              <li className="flex items-center gap-2.5">
-                <Search size={16} className="shrink-0" />
-                <span>
-                  Press{" "}
-                  <kbd className="rounded-md border border-outline-variant px-1.5 py-0.5 text-[12px] font-medium text-on-surface">
-                    /
-                  </kbd>{" "}
-                  to search
-                </span>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <ArrowLeftRight size={16} className="shrink-0" />
-                <span>Compare up to {MAX_COMPARE} devices</span>
-              </li>
-            </ul>
           </div>
         </section>
 
@@ -322,18 +371,18 @@ const SpecPage = () => {
               aria-label="Filter by brand"
               className="fade-edge-x mt-2 flex min-w-0 gap-2 overflow-x-auto px-1 pb-2 pt-1 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
             >
-              {BRANDS.map((brand) => (
+              {BRANDS.map((brandName) => (
                 <FilterChip
-                  key={brand}
-                  label={brand}
-                  active={filter === brand}
-                  count={brand === "All" ? devices.length || undefined : brandCounts.get(brand)}
-                  onClick={() => setFilter(brand)}
+                  key={brandName}
+                  label={brandName}
+                  active={filter === brandName}
+                  onClick={() => setFilter(brandName)}
                 />
               ))}
             </div>
 
-            {/* Desktop: sticky filter rail */}
+            {/* Desktop: sticky filter rail. Brand goes to the API now, so
+                the rail carries no counts the server has not reported. */}
             <aside
               aria-label="Search and brand filters"
               className="custom-scrollbar hidden lg:sticky lg:col-start-1 lg:row-start-1 lg:top-[79px] lg:block lg:max-h-[calc(100dvh-79px-24px)] lg:overflow-y-auto lg:pb-8 lg:pr-2"
@@ -345,30 +394,19 @@ const SpecPage = () => {
                 isFetching={isFetching}
                 inputRef={searchRefDesktop}
               />
-              <div className="mt-7">
-                <h3 className="text-[14px] font-medium text-on-surface-variant">Brand</h3>
+              <div className="mt-8">
+                <h3 className="m3-label-large text-on-surface-variant">Brand</h3>
                 <ul className="mt-2 space-y-1">
-                  {BRANDS.map((brand) => (
-                    <li key={brand}>
+                  {BRANDS.map((brandName) => (
+                    <li key={brandName}>
                       <BrandListItem
-                        label={brand}
-                        active={filter === brand}
-                        count={brand === "All" ? devices.length || undefined : brandCounts.get(brand)}
-                        onClick={() => setFilter(brand)}
+                        label={brandName}
+                        active={filter === brandName}
+                        onClick={() => setFilter(brandName)}
                       />
                     </li>
                   ))}
                 </ul>
-              </div>
-              <div className="mt-8 rounded-[24px] bg-surface-container p-5">
-                <h3 className="font-display text-[16px] font-bold">Catalog</h3>
-                <dl className="mt-2 divide-y divide-outline-variant/30">
-                  {typeof data?.totalInRedis === "number" && (
-                    <FactRow label="Indexed devices" value={data.totalInRedis.toLocaleString()} />
-                  )}
-                  <FactRow label="Showing" value={`${visibleDevices.length} of ${filteredDevices.length}`} />
-                  <FactRow label="For compare" value={`${compareList.length}/${MAX_COMPARE}`} />
-                </dl>
               </div>
             </aside>
 
@@ -378,14 +416,14 @@ const SpecPage = () => {
                 <span className="font-medium tabular-nums text-on-surface">{resultsLabel}</span>
                 {filter !== "All" && <span>· {filter}</span>}
                 {debouncedSearch && <span>· “{debouncedSearch}”</span>}
-                {data?.autoEnriched && <span>· New match cached</span>}
+                {lastPage?.autoEnriched && <span>· New match cached</span>}
               </p>
               <span className="sr-only" aria-live="polite">
                 {liveResultsLabel}
               </span>
 
               <div className="min-h-[400px] pb-16">
-                {isError && !data ? (
+                {isError && !catalog ? (
                   <StateCard
                     icon={<WifiOff size={24} />}
                     title="Couldn't load the catalog"
@@ -396,12 +434,12 @@ const SpecPage = () => {
                       Try again
                     </button>
                   </StateCard>
-                ) : isLoading && !data ? (
+                ) : isLoading && !catalog ? (
                   <>
                     <p className="sr-only">Loading devices</p>
                     <DeviceEntrySkeleton />
                   </>
-                ) : filteredDevices.length > 0 ? (
+                ) : loadedCount > 0 ? (
                   <>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-1">
                       {visibleDevices.map((dev) => (
@@ -415,26 +453,56 @@ const SpecPage = () => {
                         />
                       ))}
                     </div>
-                    {hasMore && (
-                      <div ref={loadMoreRef} className="flex justify-center pt-10">
-                        <button
-                          onClick={() =>
-                            setVisibleCount((c) => Math.min(c + PAGE_SIZE, filteredDevices.length))
-                          }
-                          className={cn(BTN_OUTLINED, "h-12 px-7")}
-                        >
-                          Show {Math.min(PAGE_SIZE, filteredDevices.length - visibleDevices.length)} more
-                        </button>
-                      </div>
-                    )}
+                    <div ref={loadMoreRef} className="pt-10">
+                      {isFetchingNextPage ? (
+                        <p className="flex items-center justify-center gap-2.5 text-[14px] text-on-surface-variant">
+                          <span
+                            aria-hidden="true"
+                            className="h-4 w-4 animate-spin rounded-full border-2 border-primary/25 border-t-primary motion-reduce:animate-none"
+                          />
+                          Loading more devices
+                        </p>
+                      ) : isFetchNextPageError ? (
+                        <div className="flex flex-col items-center gap-3 text-center">
+                          <p className="text-[14px] text-on-surface-variant">
+                            Could not load more devices. The ones above are unaffected.
+                          </p>
+                          <button
+                            onClick={() => void fetchNextPage()}
+                            className={cn(BTN_OUTLINED, "h-12 px-6")}
+                          >
+                            <RefreshCw size={15} />
+                            Try again
+                          </button>
+                        </div>
+                      ) : hasMore ? (
+                        <div className="flex justify-center">
+                          <button onClick={loadMore} className={cn(BTN_OUTLINED, "h-12 px-7")}>
+                            {hasMoreVisible
+                              ? `Show ${Math.min(PAGE_SIZE, loadedCount - visibleCount)} more`
+                              : "Show more"}
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-4 px-1">
+                          <span aria-hidden="true" className="h-px flex-1 bg-outline-variant/40" />
+                          <p className="text-[14px] tabular-nums text-on-surface-variant">
+                            End of catalog: {(total ?? loadedCount).toLocaleString()} devices
+                          </p>
+                          <span aria-hidden="true" className="h-px flex-1 bg-outline-variant/40" />
+                        </div>
+                      )}
+                    </div>
                   </>
                 ) : (
                   <StateCard
                     icon={<Search size={24} />}
-                    title="No devices found"
-                    text={`Try a different model name${
-                      filter !== "All" ? ` or clear the ${filter} filter` : ""
-                    }.`}
+                    title={invalidQuery ? "That search can't run" : "No devices found"}
+                    text={
+                      invalidQuery
+                        ? "The search contains characters a model name never has. Try a plain name like Galaxy S24 or Pixel 9."
+                        : `No match for this search${filter !== "All" ? ` in ${filter}` : ""}. Try a different model name.`
+                    }
                   >
                     {search && (
                       <button
@@ -457,7 +525,8 @@ const SpecPage = () => {
         </section>
 
         <p className="mb-10 mt-6 text-xs text-on-surface-variant">
-          Specifications and device photos © GSMArena. Served via <code className="font-mono">/api/spec</code>.
+          Specifications and device photos are provided by GSMArena and served through the spec
+          API.
         </p>
       </main>
       <ColophonFooter />
@@ -476,7 +545,7 @@ const SpecPage = () => {
             transition={DASH_MOTION.spatial}
             className="pointer-events-none fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] flex justify-center sm:inset-x-0 sm:bottom-6"
           >
-            <div className="pointer-events-auto flex w-full max-w-[540px] items-center gap-2 rounded-[28px] border border-outline-variant/50 bg-surface-container-highest p-2 pl-3 shadow-xl sm:w-auto sm:max-w-none sm:rounded-full">
+            <div className="pointer-events-auto flex w-full max-w-[540px] items-center gap-2 rounded-[28px] bg-surface-container-highest p-2 pl-3 shadow-lg sm:w-auto sm:max-w-none sm:rounded-full">
               <div className="flex shrink-0 items-center">
                 {compareDevices.map((d, i) => (
                   <button
@@ -497,7 +566,7 @@ const SpecPage = () => {
                     aria-label={`Remove ${d.matched_device} from compare`}
                     title={`Remove ${d.matched_device}`}
                     className={cn(
-                      "relative -ml-2 h-11 w-11 overflow-hidden rounded-full border-2 border-surface-container-highest bg-white transition-transform duration-200 ease-out active:scale-95 motion-reduce:active:scale-100 first:ml-0 [@media(hover:hover)]:hover:scale-105",
+                      "relative -ml-2 h-11 w-11 overflow-hidden rounded-full border-2 border-surface-container-highest bg-white transition-colors duration-200 ease-out first:ml-0 [@media(hover:hover)]:hover:border-primary-container",
                       FOCUS
                     )}
                     style={{ zIndex: 10 - i }}
@@ -526,7 +595,7 @@ const SpecPage = () => {
                   onClick={() => setCompareList([])}
                   aria-label="Clear compare"
                   className={cn(
-                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-[background-color,color,transform] duration-200 ease-out active:scale-95 motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-error/10 [@media(hover:hover)]:hover:text-error",
+                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors duration-200 ease-out [@media(hover:hover)]:hover:bg-error/10 [@media(hover:hover)]:hover:text-error",
                     FOCUS
                   )}
                 >

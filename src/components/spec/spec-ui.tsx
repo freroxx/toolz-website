@@ -26,7 +26,7 @@ import {
 } from "./spec-data";
 import { FOCUS } from "./spec-tokens";
 
-export const SectionIcon = ({ section, size = 16 }: { section: string; size?: number }) => {
+export const SectionIcon = ({ section, size = 18 }: { section: string; size?: number }) => {
   const s = section.toLowerCase();
   if (s.includes("display")) return <Monitor size={size} />;
   if (s.includes("platform") || s.includes("chip")) return <Cpu size={size} />;
@@ -37,7 +37,9 @@ export const SectionIcon = ({ section, size = 16 }: { section: string; size?: nu
   return <CircleDot size={size} />;
 };
 
-/* ── Device image (fixed box supplied by callers — no layout shift) ───── */
+/* ── Device image (fixed box supplied by callers — no layout shift) ─────
+   The photo well is a neutral surface, not a card: 16dp radius (control
+   step), no border or shadow of its own. */
 export const DeviceImage = ({
   device,
   className,
@@ -49,7 +51,7 @@ export const DeviceImage = ({
 }) => (
   <div
     className={cn(
-      "flex items-center justify-center overflow-hidden rounded-[20px] bg-white p-5",
+      "flex items-center justify-center overflow-hidden rounded-[16px] bg-white p-3",
       className
     )}
   >
@@ -64,7 +66,10 @@ export const DeviceImage = ({
   </div>
 );
 
-/* ── Search bar ───────────────────────────────────────────────────────── */
+/* ── Search bar ─────────────────────────────────────────────────────────
+   Filled tonal bar (M3 search-bar shape: full pill). Resting state is a
+   flat surface step — no ring, no shadow; elevation and the focus ring
+   arrive only on hover/focus. */
 export const SearchBar = ({
   value,
   onChange,
@@ -94,7 +99,7 @@ export const SearchBar = ({
       spellCheck={false}
       aria-label="Search phone models"
       aria-keyshortcuts="/ Control+K"
-      className="h-14 w-full rounded-full bg-surface-container-high pl-12 pr-16 text-[16px] text-on-surface shadow-sm outline-none ring-1 ring-outline-variant/40 transition-[box-shadow] duration-200 placeholder:text-on-surface-variant/70 focus:shadow-md focus:ring-2 focus:ring-primary [@media(hover:hover)]:hover:shadow-md [&::-webkit-search-cancel-button]:hidden"
+      className="h-14 w-full rounded-full bg-surface-container-high pl-12 pr-16 text-[16px] text-on-surface outline-none transition-[background-color,box-shadow] duration-200 placeholder:text-on-surface-variant/70 focus:bg-surface-container-highest focus:shadow-md focus:ring-2 focus:ring-primary [@media(hover:hover)]:hover:bg-surface-container-highest [&::-webkit-search-cancel-button]:hidden"
     />
     <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
       {isFetching && (
@@ -123,27 +128,27 @@ export const SearchBar = ({
   </div>
 );
 
-/* ── Brand filter chips (mobile/tablet rail) ──────────────────────────── */
+/* ── Brand filter chips (mobile/tablet rail) ────────────────────────────
+   Tonal pills, no count: the API reports a total only for the active
+   filter, so per-brand numbers would be invented. */
 export const FilterChip = ({
   label,
   active,
-  count,
   onClick,
 }: {
   label: string;
   active: boolean;
-  count?: number;
   onClick: () => void;
 }) => (
   <button
     onClick={onClick}
     aria-pressed={active}
     className={cn(
-      "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[14px] font-medium transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.96] motion-reduce:active:scale-100",
+      "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[14px] font-medium transition-colors duration-200 ease-out",
       FOCUS,
       active
-        ? "border-transparent bg-secondary-container text-on-secondary-container"
-        : "border-outline-variant text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface"
+        ? "bg-secondary-container text-on-secondary-container"
+        : "bg-surface-container-high text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-highest [@media(hover:hover)]:hover:text-on-surface"
     )}
   >
     <span
@@ -156,9 +161,6 @@ export const FilterChip = ({
       <Check size={14} strokeWidth={2.5} />
     </span>
     {label}
-    {typeof count === "number" && (
-      <span className="text-[12px] tabular-nums">{count}</span>
-    )}
   </button>
 );
 
@@ -166,19 +168,17 @@ export const FilterChip = ({
 export const BrandListItem = ({
   label,
   active,
-  count,
   onClick,
 }: {
   label: string;
   active: boolean;
-  count?: number;
   onClick: () => void;
 }) => (
   <button
     onClick={onClick}
     aria-pressed={active}
     className={cn(
-      "flex h-11 w-full items-center gap-2 rounded-[16px] px-3.5 text-left text-[14px] font-medium transition-[background-color,color,transform,border-radius] duration-200 ease-out active:scale-[0.98] active:rounded-[12px] motion-reduce:active:scale-100",
+      "flex h-11 w-full items-center gap-2 rounded-[16px] px-3.5 text-left text-[14px] font-medium transition-colors duration-200 ease-out",
       FOCUS,
       active
         ? "bg-secondary-container text-on-secondary-container"
@@ -189,9 +189,6 @@ export const BrandListItem = ({
       {active && <Check size={14} strokeWidth={2.5} />}
     </span>
     <span className="min-w-0 flex-1 truncate">{label}</span>
-    {typeof count === "number" && (
-      <span className="shrink-0 text-[12px] tabular-nums opacity-80">{count}</span>
-    )}
   </button>
 );
 
@@ -227,7 +224,7 @@ export const StateCard = ({
     <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container">
       {icon}
     </span>
-    <h2 className="mt-5 font-display text-2xl font-bold">{title}</h2>
+    <h2 className="m3-headline-small m3-headline-small-emphasized mt-5">{title}</h2>
     <p className="mx-auto mt-2 max-w-sm text-[14px] leading-relaxed text-on-surface-variant">
       {text}
     </p>
@@ -237,9 +234,10 @@ export const StateCard = ({
 
 /* ── Device entry ───────────────────────────────────────────────────────
    One component, three breakpoint states driven by the page grid:
-   base (<640px) compact row, sm–lg card, lg+ wide reference row.
-   The stretched tap target keeps the heading/facts outside the button so
-   assistive tech exposes them as a heading and a list, not button text. */
+   base (<640px) compact row, sm–lg card, lg+ wide reference row with
+   labeled spec columns. One stable 28dp radius at every breakpoint;
+   rows are flat tonal surfaces (no shadow, no press morph) — selection
+   is a tonal step to primary-container, hover/press are state layers. */
 export const DeviceEntry = ({
   device,
   compareSelected,
@@ -255,9 +253,9 @@ export const DeviceEntry = ({
 }) => (
   <article
     className={cn(
-      "relative flex min-w-0 flex-col overflow-hidden rounded-[20px] p-3 shadow-sm transition-[background-color,box-shadow,border-radius] duration-200 ease-out active:rounded-[16px] motion-reduce:transition-none sm:rounded-[28px] sm:p-4 lg:flex-row lg:items-center lg:gap-5 lg:rounded-[24px] lg:active:rounded-[18px]",
+      "relative flex min-w-0 flex-col overflow-hidden rounded-[28px] p-3 transition-colors duration-200 ease-out motion-reduce:transition-none sm:p-4",
       compareSelected
-        ? "bg-primary-container text-on-primary-container ring-1 ring-primary/40"
+        ? "bg-primary-container text-on-primary-container"
         : "bg-surface-container text-on-surface [@media(hover:hover)]:hover:bg-surface-container-high"
     )}
   >
@@ -266,7 +264,7 @@ export const DeviceEntry = ({
       onClick={onOpen}
       aria-label={`Open ${device.matched_device} specifications`}
       className={cn(
-        "absolute inset-0 z-10 rounded-[20px] transition-colors duration-200 ease-out sm:rounded-[28px] lg:rounded-[24px]",
+        "absolute inset-0 z-10 rounded-[28px] transition-colors duration-200 ease-out",
         compareSelected ? "active:bg-on-primary-container/[0.08]" : "active:bg-on-surface/[0.08]",
         FOCUS
       )}
@@ -275,19 +273,21 @@ export const DeviceEntry = ({
       <div className="flex min-w-0 items-center gap-3 sm:block lg:flex lg:items-center lg:gap-5">
         <DeviceImage
           device={device}
-          className="h-[76px] w-[76px] shrink-0 rounded-[16px] p-1.5 sm:aspect-[4/3] sm:h-auto sm:w-full sm:rounded-[20px] sm:p-4 lg:aspect-[4/3] lg:h-auto lg:w-[168px] lg:shrink-0 lg:rounded-[20px] lg:p-3 xl:w-[192px]"
+          className="h-[76px] w-[76px] shrink-0 rounded-[16px] p-1.5 sm:aspect-[4/3] sm:h-auto sm:w-full sm:p-4 lg:aspect-[4/3] lg:h-auto lg:w-[168px] lg:shrink-0 lg:p-3 xl:w-[192px]"
         />
         <div className="min-w-0 flex-1 pr-14 sm:pr-0 lg:pr-16">
-          <p className={cn("text-[12px] sm:text-[14px]", compareSelected ? "text-on-primary-container" : "text-on-surface-variant")}>
+          <p className={cn("m3-label-medium", compareSelected ? "text-on-primary-container" : "text-on-surface-variant")}>
             {getBrand(device.matched_device)}
           </p>
-          <h3 className="mt-0.5 line-clamp-2 font-display text-[15px] font-bold leading-[1.3] sm:min-h-[2.6em] sm:text-[18px] sm:leading-snug lg:min-h-0 lg:text-[20px]">
+          <h3 className="mt-0.5 line-clamp-2 font-display text-[15px] font-bold leading-[1.3] sm:min-h-[2.6em] sm:text-[18px] sm:leading-snug lg:min-h-[2.6em] lg:text-[20px]">
             {device.matched_device}
           </h3>
           <p className={cn("mt-1 truncate text-[12px] sm:hidden", compareSelected ? "text-on-primary-container" : "text-on-surface-variant")}>
             {getChipSummary(device)}
           </p>
-          <dl className="mt-3 hidden grid-cols-3 gap-6 lg:grid">
+          {/* Desktop reference columns: labeled, aligned across rows (the
+              two-line name reserve above keeps column tops level). */}
+          <dl className="mt-3 hidden grid-cols-3 gap-6 border-t border-outline-variant/20 pt-3 lg:grid">
             {(
               [
                 ["Display", getDisplaySummary(device)],
@@ -296,7 +296,7 @@ export const DeviceEntry = ({
               ] as const
             ).map(([label, value]) => (
               <div key={label} className="min-w-0">
-                <dt className={cn("truncate text-[12px]", compareSelected ? "text-on-primary-container" : "text-on-surface-variant")}>
+                <dt className={cn("m3-label-medium truncate", compareSelected ? "text-on-primary-container" : "text-on-surface-variant")}>
                   {label}
                 </dt>
                 <dd title={value} className="mt-0.5 truncate text-[14px] font-medium tabular-nums">
@@ -337,11 +337,11 @@ export const DeviceEntry = ({
             : "Add to compare"
       }
       className={cn(
-        "absolute right-2.5 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full shadow-sm transition-[background-color,color,transform] duration-200 ease-out active:scale-95 motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none sm:right-3 sm:top-3 sm:translate-y-0 lg:right-4 lg:top-1/2 lg:-translate-y-1/2",
+        "absolute right-2.5 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full transition-colors duration-200 ease-out disabled:cursor-not-allowed disabled:opacity-40 sm:right-3 sm:top-3 sm:translate-y-0 lg:right-4 lg:top-1/2 lg:-translate-y-1/2",
         FOCUS,
         compareSelected
           ? "bg-primary text-on-primary"
-          : "bg-surface-container-high text-on-surface [@media(hover:hover)]:hover:bg-secondary-container [@media(hover:hover)]:hover:text-on-secondary-container"
+          : "bg-surface-container-highest text-on-surface [@media(hover:hover)]:hover:bg-secondary-container [@media(hover:hover)]:hover:text-on-secondary-container"
       )}
     >
       {compareSelected ? <Check size={17} strokeWidth={2.5} /> : <ArrowLeftRight size={16} />}
@@ -355,9 +355,9 @@ export const DeviceEntrySkeleton = () => (
     {Array.from({ length: 6 }).map((_, i) => (
       <div
         key={i}
-        className="flex min-w-0 items-center gap-3 rounded-[20px] bg-surface-container p-3 sm:flex-col sm:items-stretch sm:rounded-[28px] sm:p-4 lg:flex-row lg:items-center lg:gap-5 lg:rounded-[24px]"
+        className="flex min-w-0 items-center gap-3 rounded-[28px] bg-surface-container p-3 sm:flex-col sm:items-stretch sm:p-4 lg:flex-row lg:items-center lg:gap-5"
       >
-        <div className="h-[76px] w-[76px] shrink-0 animate-pulse rounded-[16px] bg-surface-container-high motion-reduce:animate-none sm:aspect-[4/3] sm:h-auto sm:w-full sm:rounded-[20px] lg:aspect-[4/3] lg:h-auto lg:w-[168px] lg:shrink-0 xl:w-[192px]" />
+        <div className="h-[76px] w-[76px] shrink-0 animate-pulse rounded-[16px] bg-surface-container-high motion-reduce:animate-none sm:aspect-[4/3] sm:h-auto sm:w-full lg:aspect-[4/3] lg:h-auto lg:w-[168px] lg:shrink-0 xl:w-[192px]" />
         <div className="min-w-0 flex-1 animate-pulse space-y-2 sm:mt-4 lg:mt-0">
           <div className="h-3 w-1/3 rounded-full bg-surface-container-high" />
           <div className="h-4 w-4/5 rounded-full bg-surface-container-high" />
@@ -367,7 +367,7 @@ export const DeviceEntrySkeleton = () => (
             <div className="h-3 w-full rounded-full bg-surface-container-high" />
             <div className="h-3 w-full rounded-full bg-surface-container-high" />
           </div>
-          <div className="hidden gap-6 lg:grid lg:grid-cols-3">
+          <div className="hidden gap-6 border-t border-outline-variant/20 pt-3 lg:grid lg:grid-cols-3">
             <div className="h-3 w-full rounded-full bg-surface-container-high" />
             <div className="h-3 w-full rounded-full bg-surface-container-high" />
             <div className="h-3 w-full rounded-full bg-surface-container-high" />
