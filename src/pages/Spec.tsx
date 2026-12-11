@@ -187,6 +187,14 @@ const SpecPage = () => {
   enrichedExtrasRef.current = enrichedExtras;
   const extraOriginRef = useRef(extraOrigin);
   extraOriginRef.current = extraOrigin;
+  // Auto-enrichment for visible index rows: bounded background fetches by
+  // devId so searched devices gain spec sheets (indexed server-side on
+  // success) without a click. Aborted and cleared on paging-key change.
+  const autoInFlightRef = useRef(new Map<string, AbortController>());
+  const autoQueueRef = useRef<Array<{ entry: IndexDeviceEntry; pagingKey: string }>>([]);
+  const autoActiveRef = useRef(0);
+  const autoAttemptedRef = useRef(new Set<string>());
+  const pagingKeyRef = useRef("");
   // Set only on an enrichment success hand-off to the datasheet dialog:
   // suppresses the enrichment close-focus restore, and asks the
   // datasheet dialog to focus its close button on open. Cleared once
@@ -651,6 +659,7 @@ const SpecPage = () => {
   // not collapse a deep list. The enrichment dialog closes with its
   // entry, whose row may no longer be in the new results.
   const pagingKey = `${filter}|${debouncedSearch}`;
+  pagingKeyRef.current = pagingKey;
   if (prevPagingKey !== pagingKey) {
     setPrevPagingKey(pagingKey);
     setVisibleCount(PAGE_SIZE);
@@ -659,12 +668,98 @@ const SpecPage = () => {
     setFailedIndexKeys(new Set());
     setIndexDetails(null);
     enrichmentOriginRef.current = null;
+    for (const controller of autoInFlightRef.current.values()) controller.abort();
+    autoInFlightRef.current.clear();
+    autoQueueRef.current = [];
+    autoAttemptedRef.current.clear();
+    autoActiveRef.current = 0;
   }
 
   const visibleRows = useMemo(
     () => combinedRows.slice(0, visibleCount),
     [combinedRows, visibleCount]
   );
+
+  // Auto-enrich visible index rows in the background (max 2 concurrent by-id
+  // fetches, 24 attempts per search session). Successes land in the same
+  // extras pipeline as click-to-enrich, so the row upgrades in place and the
+  // device is indexed server-side. Failures mark the row failed; the tap
+  // dialog remains the manual retry path.
+  const pumpAutoEnrich = useCallback(() => {
+    while (autoActiveRef.current < 2) {
+      const item = autoQueueRef.current.shift();
+      if (!item) return;
+      autoActiveRef.current += 1;
+      const controller = new AbortController();
+      const key = indexKey(item.entry);
+      autoInFlightRef.current.set(key, controller);
+      void (async () => {
+        try {
+          const res = await fetch(buildDevicebotUrl(item.entry.model, item.entry.devId), {
+            signal: controller.signal,
+          });
+          let body: unknown = null;
+          try {
+            body = await res.json();
+          } catch {
+            body = null;
+          }
+          if (controller.signal.aborted || pagingKeyRef.current !== item.pagingKey) return;
+          if (res.status >= 200 && res.status < 300 && isSpecPayload(body)) {
+            const payload = body;
+            setEnrichedExtras((prev) =>
+              prev.some((p) => deviceKey(p) === deviceKey(payload)) ? prev : [...prev, payload]
+            );
+            setExtraOrigin((prev) => {
+              const next = new Map(prev);
+              next.set(deviceKey(payload), key);
+              return next;
+            });
+            setFailedIndexKeys((prev) => {
+              if (!prev.has(key)) return prev;
+              const next = new Set(prev);
+              next.delete(key);
+              return next;
+            });
+          } else {
+            setFailedIndexKeys((prev) => {
+              if (prev.has(key)) return prev;
+              const next = new Set(prev);
+              next.add(key);
+              return next;
+            });
+          }
+        } catch {
+          if (!controller.signal.aborted && pagingKeyRef.current === item.pagingKey) {
+            setFailedIndexKeys((prev) => {
+              if (prev.has(key)) return prev;
+              const next = new Set(prev);
+              next.add(key);
+              return next;
+            });
+          }
+        } finally {
+          autoActiveRef.current = Math.max(0, autoActiveRef.current - 1);
+          autoInFlightRef.current.delete(key);
+          pumpAutoEnrich();
+        }
+      })();
+    }
+  }, []);
+
+  useEffect(() => {
+    for (const row of visibleRows) {
+      if (row.kind !== "index") continue;
+      const key = indexKey(row.entry);
+      if (failedIndexKeys.has(key) || autoAttemptedRef.current.has(key)) continue;
+      if (autoInFlightRef.current.has(key)) continue;
+      if (autoQueueRef.current.some((q) => indexKey(q.entry) === key)) continue;
+      if (autoAttemptedRef.current.size >= Math.max(24, visibleCount)) break;
+      autoAttemptedRef.current.add(key);
+      autoQueueRef.current.push({ entry: row.entry, pagingKey });
+    }
+    pumpAutoEnrich();
+  }, [visibleRows, visibleCount, pagingKey, failedIndexKeys, pumpAutoEnrich]);
   const hasMoreVisible = visibleCount < loadedCount;
   const hasMore = hasMoreVisible || hasNextPage === true;
 
