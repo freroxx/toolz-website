@@ -7,7 +7,6 @@
     "api/spec.ts": { "maxDuration": 25 },
     "api/devicebot.ts": { "maxDuration": 25 },
     "api/sync-devices.ts": { "maxDuration": 25 },
-    "api/reset.ts": { "maxDuration": 25 },
     "api/info.ts": { "maxDuration": 10 },
     "api/models.ts": { "maxDuration": 10 },
     "api/news.ts": { "maxDuration": 10 },
@@ -89,10 +88,6 @@
     }
   ],
   "rewrites": [
-    {
-      "source": "/reset",
-      "destination": "/api/reset"
-    },
     {
       "source": "/api/news-version",
       "destination": "/api/news?action=version"

@@ -83,6 +83,13 @@ export const MAX_COMPARE = 3;
 export const PAGE_SIZE = 30;
 export const INDEX_PAGE_SIZE = 120;
 
+/* Auto-enrichment bounds (viewport-driven, see Spec.tsx): at most two
+   by-id fetches in flight, rows start loading 400px before they enter
+   the viewport, and a 429 pauses auto-enrichment for 30 seconds. */
+export const AUTO_ENRICH_CONCURRENCY = 2;
+export const AUTO_ENRICH_BACKOFF_MS = 30000;
+export const AUTO_ENRICH_ROOT_MARGIN = "400px";
+
 export const BRANDS = [
   "All",
   "Samsung",
@@ -250,6 +257,16 @@ export function getChipSummary(device: SpecPayload): string {
     "";
   if (!v) return "Not listed";
   return v.split(",")[0].trim().slice(0, 36) || "Not listed";
+}
+
+/* Key facts for the datasheet header strip: Display, Chipset and Battery
+   summaries, keeping only fields the payload actually provides. */
+export function getKeyFacts(device: SpecPayload): { label: string; value: string }[] {
+  return [
+    { label: "Display", value: getDisplaySummary(device) },
+    { label: "Chipset", value: getChipSummary(device) },
+    { label: "Battery", value: getBatterySummary(device) },
+  ].filter((fact) => fact.value && fact.value !== "Not listed");
 }
 
 export const handleImgError = (e: SyntheticEvent<HTMLImageElement>) => {

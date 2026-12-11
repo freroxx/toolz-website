@@ -324,8 +324,103 @@ interface IndexDevice {
   enriched: boolean;
 }
 
+function compareDevIdsByCatalog(
+  aDevId: string,
+  bDevId: string,
+  catalogOrder: ReadonlyMap<string, number>,
+): number {
+  const aPos = catalogOrder.get(aDevId) ?? Infinity;
+  const bPos = catalogOrder.get(bDevId) ?? Infinity;
+  if (aPos !== bPos) return aPos - bPos;
+  if (aDevId < bDevId) return -1;
+  if (aDevId > bDevId) return 1;
+  return 0;
+}
+
+/** Map each catalog devId string to its catalog position. First entry wins. */
+export function buildCatalogOrderMap(entries: CatalogDevice[]): Map<string, number> {
+  const order = new Map<string, number>();
+  entries.forEach((entry, index) => {
+    const devId = String(entry?.devId ?? '');
+    if (!devId || order.has(devId)) return;
+    order.set(devId, index);
+  });
+  return order;
+}
+
+/**
+ * Order payloads by catalog position (front = catalog front), with devIds
+ * missing from the catalog last in ascending string order. Stable and
+ * non-mutating: payloads sharing a devId keep their input order.
+ */
+export function orderPayloadsByCatalog<T extends { source_url?: string }>(
+  payloads: T[],
+  catalogOrder: ReadonlyMap<string, number>,
+): T[] {
+  const decorated = payloads.map((payload, index) => ({
+    payload,
+    devId: getDeviceId(payload.source_url ?? null) ?? '',
+    index,
+  }));
+  decorated.sort((a, b) => {
+    const byCatalog = compareDevIdsByCatalog(a.devId, b.devId, catalogOrder);
+    return byCatalog !== 0 ? byCatalog : a.index - b.index;
+  });
+  return decorated.map((entry) => entry.payload);
+}
+
 const CATALOG_MEMO_TTL_MS = 60_000;
-let catalogMemo: { at: number; entries: CatalogDevice[] } | null = null;
+let catalogMemo: {
+  at: number;
+  entries: CatalogDevice[];
+  orderMap: Map<string, number>;
+} | null = null;
+
+/**
+ * Load catalog entries through the 60s instance memo (backed by the 7d TTL
+ * cache key in getRawCatalog). Null signals catalog load failure so callers
+ * can fall back to their previous ordering.
+ */
+async function loadCatalogEntries(
+  redis: Redis | null,
+): Promise<CatalogDevice[] | null> {
+  if (catalogMemo && Date.now() - catalogMemo.at < CATALOG_MEMO_TTL_MS) {
+    return catalogMemo.entries;
+  }
+  let rawCatalog: unknown = null;
+  try {
+    rawCatalog = await getRawCatalog(redis);
+  } catch {
+    rawCatalog = null;
+  }
+  if (!rawCatalog) return null;
+
+  let entries: CatalogDevice[];
+  try {
+    const parsed = parseCatalogDevices(rawCatalog);
+    entries = Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return null;
+  }
+  catalogMemo = { at: Date.now(), entries, orderMap: buildCatalogOrderMap(entries) };
+  return entries;
+}
+
+/** Catalog order map for unfiltered ordering. Failures give an empty map. */
+async function getCatalogOrderMap(
+  redis: Redis | null,
+): Promise<Map<string, number>> {
+  try {
+    const entries = await loadCatalogEntries(redis);
+    if (!entries) return new Map();
+    if (catalogMemo && Date.now() - catalogMemo.at < CATALOG_MEMO_TTL_MS) {
+      return catalogMemo.orderMap;
+    }
+    return buildCatalogOrderMap(entries);
+  } catch {
+    return new Map();
+  }
+}
 
 function unwrapExistsResult(result: unknown): number {
   let val: unknown = (result as { result?: unknown } | null)?.result ?? result;
@@ -346,26 +441,8 @@ async function resolveCatalogIndex(args: {
   indexOffset: number;
   indexLimit: number;
 }): Promise<{ indexTotal: number; indexDevices: IndexDevice[] } | null> {
-  let entries: CatalogDevice[];
-  if (catalogMemo && Date.now() - catalogMemo.at < CATALOG_MEMO_TTL_MS) {
-    entries = catalogMemo.entries;
-  } else {
-    let rawCatalog: unknown = null;
-    try {
-      rawCatalog = await getRawCatalog(args.redis);
-    } catch {
-      rawCatalog = null;
-    }
-    if (!rawCatalog) return null;
-
-    try {
-      const parsed = parseCatalogDevices(rawCatalog);
-      entries = Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return null;
-    }
-    catalogMemo = { at: Date.now(), entries };
-  }
+  const entries = await loadCatalogEntries(args.redis);
+  if (!entries) return null;
 
   // Codename searches (SM-S928B, device codes) resolve through the device
   // dictionary synced by sync-devices, mirroring specs discovery variants.
@@ -586,16 +663,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     };
 
     if (redis && useSpecsIndex && !isFiltered) {
-      // ZSET lex order (nameLower|devId) differs from sorted key order.
+      // Unfiltered: order by catalog position when the catalog is available,
+      // else keep the ZSET lex slice. Only the slice payloads are loaded.
       // Frontend dedupes rows, so only ordering changes on this path.
       total = totalInRedis;
-      const members = (
-        (await redis.zrange<string[]>('specs:index', offset, offset + limit - 1)) ?? []
-      ).map((m) => String(m));
+      const catalogOrder = await getCatalogOrderMap(redis);
+      let sliceMembers: string[];
+      if (catalogOrder.size > 0) {
+        const allMembers = (
+          (await redis.zrange<string[]>('specs:index', 0, -1)) ?? []
+        ).map((m) => String(m));
+        const orderedMembers = [...allMembers].sort((a, b) =>
+          compareDevIdsByCatalog(indexMemberDevId(a), indexMemberDevId(b), catalogOrder),
+        );
+        sliceMembers = orderedMembers.slice(offset, offset + limit);
+      } else {
+        sliceMembers = (
+          (await redis.zrange<string[]>('specs:index', offset, offset + limit - 1)) ?? []
+        ).map((m) => String(m));
+      }
       devices = await loadPayloads(
         redis,
-        members.map((m) => `specs:url:${indexMemberDevId(m)}`),
-        members,
+        sliceMembers.map((m) => `specs:url:${indexMemberDevId(m)}`),
+        sliceMembers,
       );
     } else if (redis && useSpecsIndex) {
       const allMembers = (
@@ -656,9 +746,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         );
       }
     } else if (redis && sortedKeys.length > 0 && !isFiltered) {
-      // No q/brand filter: page over sorted keys and fetch only this slice.
+      // No q/brand filter: load every valid payload (batched mget), order by
+      // catalog position with unknowns last by devId, then slice. This loads
+      // all payloads per origin hit; the s-maxage edge cache absorbs repeats.
+      // Total semantics stay as before: raw key count.
       total = totalInRedis;
-      devices = await loadPayloads(redis, sortedKeys.slice(offset, offset + limit));
+      const allPayloads = await loadPayloads(redis, sortedKeys);
+      const catalogOrder = await getCatalogOrderMap(redis);
+      devices = orderPayloadsByCatalog(allPayloads, catalogOrder).slice(
+        offset,
+        offset + limit,
+      );
     } else if (redis && sortedKeys.length > 0) {
       const allDevices = await loadPayloads(redis, sortedKeys);
       const queryMatched = allDevices.filter(matchesQuery);

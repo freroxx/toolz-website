@@ -8,6 +8,9 @@ import { cn } from "@/lib/utils";
 import { DASH_MOTION } from "@/lib/motion";
 import { Dialog } from "@/components/ui/dialog";
 import {
+  AUTO_ENRICH_BACKOFF_MS,
+  AUTO_ENRICH_CONCURRENCY,
+  AUTO_ENRICH_ROOT_MARGIN,
   BRANDS,
   FALLBACK_IMG,
   INDEX_PAGE_SIZE,
@@ -33,10 +36,9 @@ import {
 import { BTN_FILLED, BTN_OUTLINED, FOCUS } from "@/components/spec/spec-tokens";
 import {
   BrandListItem,
-  DeviceEntry,
   DeviceEntrySkeleton,
+  DeviceRow,
   FilterChip,
-  IndexDeviceRow,
   SearchBar,
   StateCard,
 } from "@/components/spec/spec-ui";
@@ -187,13 +189,26 @@ const SpecPage = () => {
   enrichedExtrasRef.current = enrichedExtras;
   const extraOriginRef = useRef(extraOrigin);
   extraOriginRef.current = extraOrigin;
-  // Auto-enrichment for visible index rows: bounded background fetches by
-  // devId so searched devices gain spec sheets (indexed server-side on
-  // success) without a click. Aborted and cleared on paging-key change.
+  // Auto-enrichment for index rows near the viewport: an IntersectionObserver
+  // per row (400px root margin) queues bounded background fetches by devId
+  // (max 2 concurrent) so searched devices gain spec sheets (indexed
+  // server-side on success) without a click. There is no session cap: the
+  // viewport bounds the work. A 429 pauses the pump for 30s; hiding the tab
+  // aborts in-flight fetches and pauses the queue. Everything is aborted
+  // and cleared on paging-key change.
   const autoInFlightRef = useRef(new Map<string, AbortController>());
   const autoQueueRef = useRef<Array<{ entry: IndexDeviceEntry; pagingKey: string }>>([]);
   const autoActiveRef = useRef(0);
   const autoAttemptedRef = useRef(new Set<string>());
+  const autoBackoffUntilRef = useRef(0);
+  const autoBackoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoHiddenAbortRef = useRef(false);
+  const autoObserverRef = useRef<IntersectionObserver | null>(null);
+  const autoRowElementsRef = useRef(new Map<string, HTMLElement>());
+  const autoRowRefCallbacksRef = useRef(new Map<string, (el: HTMLElement | null) => void>());
+  const indexEntryByKeyRef = useRef(new Map<string, IndexDeviceEntry>());
+  const failedIndexKeysRef = useRef(failedIndexKeys);
+  failedIndexKeysRef.current = failedIndexKeys;
   const pagingKeyRef = useRef("");
   // Set only on an enrichment success hand-off to the datasheet dialog:
   // suppresses the enrichment close-focus restore, and asks the
@@ -205,6 +220,14 @@ const SpecPage = () => {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [prevPagingKey, setPrevPagingKey] = useState(`${filter}|${debouncedSearch}`);
   const loadMoreRef = useRef<HTMLDivElement>(null);
+  // Mobile sticky search gains elevation only once it actually sticks.
+  const [searchStuck, setSearchStuck] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setSearchStuck(window.scrollY > 0);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   // One search input per breakpoint state (mobile/tablet vs desktop rail);
   // only the visible one is focusable, and focus helpers pick by viewport.
   const searchRefMobile = useRef<HTMLInputElement>(null);
@@ -673,6 +696,14 @@ const SpecPage = () => {
     autoQueueRef.current = [];
     autoAttemptedRef.current.clear();
     autoActiveRef.current = 0;
+    autoBackoffUntilRef.current = 0;
+    autoHiddenAbortRef.current = false;
+    if (autoBackoffTimerRef.current !== null) {
+      clearTimeout(autoBackoffTimerRef.current);
+      autoBackoffTimerRef.current = null;
+    }
+    autoRowElementsRef.current.clear();
+    autoRowRefCallbacksRef.current.clear();
   }
 
   const visibleRows = useMemo(
@@ -680,13 +711,34 @@ const SpecPage = () => {
     [combinedRows, visibleCount]
   );
 
-  // Auto-enrich visible index rows in the background (max 2 concurrent by-id
-  // fetches, 24 attempts per search session). Successes land in the same
-  // extras pipeline as click-to-enrich, so the row upgrades in place and the
-  // device is indexed server-side. Failures mark the row failed; the tap
-  // dialog remains the manual retry path.
+  // Entry lookup for the auto-enrich observer, refreshed each render so an
+  // intersection callback always resolves the current row object by key.
+  indexEntryByKeyRef.current = new Map(
+    visibleRows.flatMap((row) =>
+      row.kind === "index" ? [[indexKey(row.entry), row.entry] as const] : []
+    )
+  );
+
+  // Auto-enrichment pump: at most AUTO_ENRICH_CONCURRENCY by-id fetches in
+  // flight. Paused while the tab is hidden and for 30s after a 429 (the
+  // throttled item returns to the front of the queue instead of failing).
+  // Successes land in the same extras pipeline as click-to-enrich, so the
+  // row upgrades in place and the device is indexed server-side. Other
+  // failures mark the row failed once; the tap dialog remains the manual
+  // retry path.
   const pumpAutoEnrich = useCallback(() => {
-    while (autoActiveRef.current < 2) {
+    if (document.hidden) return;
+    const now = Date.now();
+    if (now < autoBackoffUntilRef.current) {
+      if (autoBackoffTimerRef.current === null) {
+        autoBackoffTimerRef.current = setTimeout(() => {
+          autoBackoffTimerRef.current = null;
+          pumpAutoEnrich();
+        }, autoBackoffUntilRef.current - now);
+      }
+      return;
+    }
+    while (autoActiveRef.current < AUTO_ENRICH_CONCURRENCY) {
       const item = autoQueueRef.current.shift();
       if (!item) return;
       autoActiveRef.current += 1;
@@ -705,7 +757,11 @@ const SpecPage = () => {
             body = null;
           }
           if (controller.signal.aborted || pagingKeyRef.current !== item.pagingKey) return;
-          if (res.status >= 200 && res.status < 300 && isSpecPayload(body)) {
+          if (res.status === 429) {
+            autoBackoffUntilRef.current = Date.now() + AUTO_ENRICH_BACKOFF_MS;
+            autoAttemptedRef.current.delete(key);
+            autoQueueRef.current.unshift(item);
+          } else if (res.status >= 200 && res.status < 300 && isSpecPayload(body)) {
             const payload = body;
             setEnrichedExtras((prev) =>
               prev.some((p) => deviceKey(p) === deviceKey(payload)) ? prev : [...prev, payload]
@@ -730,7 +786,16 @@ const SpecPage = () => {
             });
           }
         } catch {
-          if (!controller.signal.aborted && pagingKeyRef.current === item.pagingKey) {
+          if (controller.signal.aborted) {
+            // Hidden-tab abort: put the item back at the front of the queue
+            // so the pump resumes it when the tab is visible again. A
+            // paging-key abort lands here too, but the queue was cleared
+            // and the paging key no longer matches, so nothing requeues.
+            if (pagingKeyRef.current === item.pagingKey && autoHiddenAbortRef.current) {
+              autoAttemptedRef.current.delete(key);
+              autoQueueRef.current.unshift(item);
+            }
+          } else if (pagingKeyRef.current === item.pagingKey) {
             setFailedIndexKeys((prev) => {
               if (prev.has(key)) return prev;
               const next = new Set(prev);
@@ -747,19 +812,97 @@ const SpecPage = () => {
     }
   }, []);
 
-  useEffect(() => {
-    for (const row of visibleRows) {
-      if (row.kind !== "index") continue;
-      const key = indexKey(row.entry);
-      if (failedIndexKeys.has(key) || autoAttemptedRef.current.has(key)) continue;
-      if (autoInFlightRef.current.has(key)) continue;
-      if (autoQueueRef.current.some((q) => indexKey(q.entry) === key)) continue;
-      if (autoAttemptedRef.current.size >= Math.max(24, visibleCount)) break;
+  const enqueueAutoEnrich = useCallback(
+    (entry: IndexDeviceEntry) => {
+      const key = indexKey(entry);
+      if (failedIndexKeysRef.current.has(key)) return;
+      if (autoAttemptedRef.current.has(key) || autoInFlightRef.current.has(key)) return;
+      if (autoQueueRef.current.some((q) => indexKey(q.entry) === key)) return;
       autoAttemptedRef.current.add(key);
-      autoQueueRef.current.push({ entry: row.entry, pagingKey });
-    }
-    pumpAutoEnrich();
-  }, [visibleRows, visibleCount, pagingKey, failedIndexKeys, pumpAutoEnrich]);
+      autoQueueRef.current.push({ entry, pagingKey: pagingKeyRef.current });
+      pumpAutoEnrich();
+    },
+    [pumpAutoEnrich]
+  );
+
+  // One observer for the whole list. Each index row registers its article
+  // element (data-auto-enrich carries the index key); crossing within
+  // 400px of the viewport enqueues that row once and unobserves it.
+  const ensureAutoObserver = useCallback(() => {
+    if (autoObserverRef.current) return autoObserverRef.current;
+    if (typeof IntersectionObserver === "undefined") return null;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const obs of entries) {
+          if (!obs.isIntersecting) continue;
+          observer.unobserve(obs.target);
+          const key = (obs.target as HTMLElement).dataset.autoEnrich;
+          if (!key) continue;
+          const entry = indexEntryByKeyRef.current.get(key);
+          if (entry) enqueueAutoEnrich(entry);
+        }
+      },
+      { rootMargin: AUTO_ENRICH_ROOT_MARGIN }
+    );
+    autoObserverRef.current = observer;
+    return observer;
+  }, [enqueueAutoEnrich]);
+
+  // Stable per-key ref callbacks so registering a row never churns on
+  // re-render: the same callback identity observes once and unobserves on
+  // unmount or when the row upgrades away from the index state.
+  const getAutoRowRef = useCallback(
+    (key: string) => {
+      let callback = autoRowRefCallbacksRef.current.get(key);
+      if (!callback) {
+        callback = (el: HTMLElement | null) => {
+          if (el) {
+            autoRowElementsRef.current.set(key, el);
+            const observer = ensureAutoObserver();
+            if (observer) {
+              observer.observe(el);
+            } else {
+              const entry = indexEntryByKeyRef.current.get(key);
+              if (entry) enqueueAutoEnrich(entry);
+            }
+          } else {
+            const prev = autoRowElementsRef.current.get(key);
+            if (prev) autoObserverRef.current?.unobserve(prev);
+            autoRowElementsRef.current.delete(key);
+          }
+        };
+        autoRowRefCallbacksRef.current.set(key, callback);
+      }
+      return callback;
+    },
+    [ensureAutoObserver, enqueueAutoEnrich]
+  );
+
+  // Hidden tab: abort in-flight fetches (their items requeue at the front)
+  // and hold the pump. Visible again: resume pumping the retained queue.
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        autoHiddenAbortRef.current = true;
+        for (const controller of autoInFlightRef.current.values()) controller.abort();
+      } else {
+        autoHiddenAbortRef.current = false;
+        pumpAutoEnrich();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [pumpAutoEnrich]);
+
+  useEffect(
+    () => () => {
+      autoObserverRef.current?.disconnect();
+      autoObserverRef.current = null;
+      if (autoBackoffTimerRef.current !== null) clearTimeout(autoBackoffTimerRef.current);
+      for (const controller of autoInFlightRef.current.values()) controller.abort();
+    },
+    []
+  );
   const hasMoreVisible = visibleCount < loadedCount;
   const hasMore = hasMoreVisible || hasNextPage === true;
 
@@ -899,21 +1042,20 @@ const SpecPage = () => {
     <div className="min-h-screen overflow-x-clip bg-surface font-sans text-on-surface">
       <ControlRailNav />
       <main id="main-content" className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
-        {/* Hero: one bold spend (the display headline), everything else
-            quiet. The count is the real index size from the API. */}
-        <section className="pb-12 pt-12 sm:pb-14 sm:pt-16">
-          <div className="min-w-0 max-w-3xl">
-            <h1 className="m3-display-medium m3-display-medium-emphasized text-balance text-on-surface">
+        {/* Condensed hero: headline scale, one support line carrying the
+            real counts from the API, nothing else. */}
+        <section className="pb-5 pt-6 sm:pb-6 sm:pt-8">
+          <div className="min-w-0 max-w-2xl">
+            <h1 className="m3-headline-large m3-headline-large-emphasized text-balance text-on-surface">
               Find any phone and read every spec.
             </h1>
-            <p className="m3-body-large mt-5 max-w-xl text-pretty text-on-surface-variant">
-              Search real device hardware, open a complete datasheet, or line up three phones to
-              see exactly what changes between them.
+            <p className="m3-body-medium mt-2 max-w-xl text-pretty text-on-surface-variant">
+              Open a complete datasheet, or line up three phones to see what changes.
               {typeof indexedTotal === "number" && (
                 <>
                   {" "}
                   <span className="whitespace-nowrap">
-                    <span className="m3-body-large-emphasized tabular-nums text-on-surface">
+                    <span className="m3-body-medium-emphasized tabular-nums text-on-surface">
                       {indexedTotal.toLocaleString()}
                     </span>{" "}
                     spec sheets
@@ -921,9 +1063,9 @@ const SpecPage = () => {
                   loaded
                   {typeof rememberedIndexTotal === "number" && (
                     <>
-                      , with{" "}
+                      ,{" "}
                       <span className="whitespace-nowrap">
-                        <span className="m3-body-large-emphasized tabular-nums text-on-surface">
+                        <span className="m3-body-medium-emphasized tabular-nums text-on-surface">
                           {rememberedIndexTotal.toLocaleString()}
                         </span>{" "}
                         devices
@@ -943,7 +1085,12 @@ const SpecPage = () => {
           <h2 className="sr-only">Device catalog</h2>
           <div className="relative lg:grid lg:grid-cols-[272px_minmax(0,1fr)] lg:items-start lg:gap-8 xl:grid-cols-[296px_minmax(0,1fr)] xl:gap-10">
             {/* Phones/tablets: sticky search only; brand chips scroll away. */}
-            <div className="sticky top-[65px] z-30 -mx-4 bg-surface px-4 pb-3 pt-3 sm:-mx-6 sm:px-6 lg:hidden">
+            <div
+              className={cn(
+                "sticky top-[65px] z-30 -mx-4 bg-surface px-4 pb-2.5 pt-2.5 transition-shadow duration-200 ease-out motion-reduce:transition-none sm:-mx-6 sm:px-6 lg:hidden",
+                searchStuck && "shadow-[0_8px_20px_hsl(var(--md-shadow)/0.25)]"
+              )}
+            >
               <SearchBar
                 value={search}
                 onChange={setSearch}
@@ -955,7 +1102,7 @@ const SpecPage = () => {
             <div
               role="group"
               aria-label="Filter by brand"
-              className="fade-edge-x mt-2 flex min-w-0 gap-2 overflow-x-auto px-1 pb-2 pt-1 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
+              className="fade-edge-x mt-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-2 pt-0.5 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
             >
               {BRANDS.map((brandName) => (
                 <FilterChip
@@ -980,9 +1127,9 @@ const SpecPage = () => {
                 isFetching={isFetching}
                 inputRef={searchRefDesktop}
               />
-              <div className="mt-8">
+              <div className="mt-5">
                 <h3 className="m3-label-large text-on-surface-variant">Brand</h3>
-                <ul className="mt-2 space-y-1">
+                <ul className="mt-1.5 space-y-0.5">
                   {BRANDS.map((brandName) => (
                     <li key={brandName}>
                       <BrandListItem
@@ -998,7 +1145,7 @@ const SpecPage = () => {
 
             {/* Results column */}
             <div className="min-w-0 lg:col-start-2 lg:row-start-1">
-              <p className="flex flex-wrap items-center gap-x-2 px-1 pb-4 pt-4 text-[14px] text-on-surface-variant lg:pt-0">
+              <p className="flex flex-wrap items-center gap-x-2 px-1 pb-3 pt-3 text-[14px] text-on-surface-variant lg:pt-0">
                 <span className="font-medium tabular-nums text-on-surface">{resultsLabel}</span>
                 {filter !== "All" && <span>· {filter}</span>}
                 {debouncedSearch && <span>· “{debouncedSearch}”</span>}
@@ -1008,7 +1155,7 @@ const SpecPage = () => {
                 {liveResultsLabel}
               </span>
 
-              <div className="min-h-[400px] pb-16">
+              <div className="min-h-[320px] pb-10">
                 {isError && !catalog ? (
                   <StateCard
                     icon={<WifiOff size={24} />}
@@ -1033,30 +1180,44 @@ const SpecPage = () => {
                         <DeviceEntrySkeleton />
                       </>
                     )}
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-1">
-                      {visibleRows.map((row) =>
-                        row.kind === "spec" ? (
-                          <DeviceEntry
-                            key={deviceKey(row.device)}
-                            device={row.device}
-                            compareSelected={compareKeys.has(deviceKey(row.device))}
-                            compareDisabled={
-                              compareFull && !compareKeys.has(deviceKey(row.device))
-                            }
-                            onOpen={() => openSpecDetails(row.device)}
-                            onToggleCompare={() => toggleCompare(row.device)}
-                          />
-                        ) : (
-                          <IndexDeviceRow
-                            key={indexKey(row.entry)}
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-1">
+                      {visibleRows.map((row) => {
+                        /* One component and one stable key per slot: an
+                           auto-enriched row keeps its origin index key (and
+                           its DOM nodes, including the focused button) when
+                           it upgrades from index to spec. Server order is
+                           rendered as returned, never re-sorted. */
+                        if (row.kind === "spec") {
+                          const origin = extraOrigin.get(deviceKey(row.device));
+                          return (
+                            <DeviceRow
+                              key={origin ?? deviceKey(row.device)}
+                              kind="spec"
+                              device={row.device}
+                              originIndexKey={origin}
+                              compareSelected={compareKeys.has(deviceKey(row.device))}
+                              compareDisabled={
+                                compareFull && !compareKeys.has(deviceKey(row.device))
+                              }
+                              onOpen={() => openSpecDetails(row.device)}
+                              onToggleCompare={() => toggleCompare(row.device)}
+                            />
+                          );
+                        }
+                        const rowKey = indexKey(row.entry);
+                        return (
+                          <DeviceRow
+                            key={rowKey}
+                            kind="index"
                             entry={row.entry}
-                            failed={failedIndexKeys.has(indexKey(row.entry))}
+                            failed={failedIndexKeys.has(rowKey)}
+                            rowRef={getAutoRowRef(rowKey)}
                             onOpen={() => openIndexEntry(row.entry)}
                           />
-                        )
-                      )}
+                        );
+                      })}
                     </div>
-                    <div ref={loadMoreRef} className="pt-10">
+                    <div ref={loadMoreRef} className="pt-6">
                       {isFetchingNextPage ? (
                         <p className="flex items-center justify-center gap-2.5 text-[14px] text-on-surface-variant">
                           <span

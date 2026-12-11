@@ -9,10 +9,8 @@ import {
   MAX_COMPARE,
   buildCompareRows,
   deviceKey,
-  getBatterySummary,
   getBrand,
-  getChipSummary,
-  getDisplaySummary,
+  getKeyFacts,
   type DevicebotSuggestion,
   type IndexDeviceEntry,
   type SpecPayload,
@@ -41,14 +39,14 @@ function isGsmarenaHttpsHref(url: string): boolean {
   }
 }
 
-/* ── Datasheet dialog ───────────────────────────────────────────────────
-   Full-screen sheet on phones, large adaptive dialog on sm+. The header
-   and the action footer stay pinned (shrink-0) around a min-h-0 flex-1
-   scroll region, so compare/source actions can never be stranded below
-   the fold on short landscape viewports. The sticky summary aside is
-   capped below the dialog chrome and scrolls internally, so its fact
-   rows stay reachable when the viewport is short. Sections are flat
-   tonal tables: one 28dp surface per section, hairline row dividers. */
+/* Datasheet dialog. Full-screen sheet on phones, large adaptive dialog on
+   sm+. A slim pinned bar (brand + name) and the pinned action footer stay
+   fixed around one scroll region. The scroll region opens with the header
+   block: image well (160px at sm+, stacked and centered on phones) beside
+   the key-facts strip (Display / Chipset / Battery, only fields the payload
+   provides). Below it, the sticky section nav and flat definition groups:
+   heading, then dt/dd rows on hairlines, no per-section cards. Section
+   jump offset stays 76px: 44px chips + py-3 (24px) + 8px breathing. */
 export const SpecDetailsDialog = ({
   device,
   compareSelected,
@@ -70,6 +68,7 @@ export const SpecDetailsDialog = ({
   const sections = Object.entries(device.specifications ?? {}).filter(
     ([, data]) => Object.keys(data ?? {}).length > 0
   );
+  const keyFacts = getKeyFacts(device);
   const sourceUrl = device.source_url?.trim() ?? "";
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -116,92 +115,101 @@ export const SpecDetailsDialog = ({
     >
       <DialogTitle className="sr-only">{device.matched_device} specifications</DialogTitle>
 
-      {/* Pinned header */}
-      <div className="shrink-0 border-b border-outline-variant/40 px-4 pb-4 pt-4 pr-16 sm:px-6 sm:pr-20">
-        <p className="m3-label-medium text-on-surface-variant">{getBrand(device.matched_device)}</p>
+      {/* Pinned slim header: brand + device name stay in view while scrolling. */}
+      <div className="shrink-0 border-b border-outline-variant/40 px-4 pb-3 pt-3 pr-16 sm:px-6 sm:pr-20">
+        <p className="m3-label-medium leading-4 text-on-surface-variant">{getBrand(device.matched_device)}</p>
         {/* The sr-only DialogTitle above is the heading; this is its visual echo. */}
-        <p className="m3-headline-small m3-headline-small-emphasized mt-0.5">
+        <p title={device.matched_device} className="m3-headline-small m3-headline-small-emphasized mt-0.5 truncate">
           {device.matched_device}
         </p>
       </div>
 
       {/* Scrollable body */}
       <div ref={scrollRef} className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
-        <div className="grid lg:grid-cols-[320px_minmax(0,1fr)]">
-          <aside className="custom-scrollbar p-4 sm:p-6 lg:sticky lg:top-0 lg:max-h-[calc(92dvh-176px)] lg:self-start lg:overflow-y-auto lg:border-r lg:border-outline-variant/40 lg:overscroll-contain">
-            <DeviceImage device={device} className="mx-auto aspect-[4/3] w-full max-w-[420px] lg:max-w-[280px]" />
-
-            <dl className="mx-auto mt-4 w-full max-w-[420px] divide-y divide-outline-variant/30 lg:max-w-none">
-              <FactRow label="Display" value={getDisplaySummary(device)} />
-              <FactRow label="Chipset" value={getChipSummary(device)} />
-              <FactRow label="Battery" value={getBatterySummary(device)} />
-            </dl>
-          </aside>
-
-          <div className="min-w-0">
-            {sections.length > 2 && (
-              <nav
-                aria-label="Spec sections"
-                className="fade-edge-x sticky top-0 z-10 flex gap-2 overflow-x-auto bg-surface-container-low px-4 py-3 pr-14 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden"
-              >
-                {sections.map(([section], i) => (
-                  <button
-                    key={section}
-                    onClick={() => jumpTo(i)}
-                    className={cn(
-                      "inline-flex h-11 shrink-0 items-center rounded-full bg-surface-container px-4 text-[14px] font-medium text-on-surface-variant transition-colors duration-200 ease-out motion-reduce:transition-none [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface active:bg-on-surface/[0.08]",
-                      FOCUS
-                    )}
-                  >
-                    {section}
-                  </button>
+        {/* Header block: image well + key facts strip (present fields only). */}
+        <div className="flex flex-col gap-4 px-4 pb-4 pt-4 sm:flex-row sm:items-start sm:px-6">
+          <DeviceImage
+            device={device}
+            className="mx-auto aspect-[4/3] h-auto w-full max-w-[240px] shrink-0 sm:mx-0 sm:h-[120px] sm:w-[160px] sm:max-w-none"
+          />
+          {keyFacts.length > 0 && (
+            <div className="min-w-0 flex-1">
+              <dl className="divide-y divide-outline-variant/20 min-[560px]:hidden">
+                {keyFacts.map((fact) => (
+                  <FactRow key={fact.label} label={fact.label} value={fact.value} />
                 ))}
-              </nav>
-            )}
-
-            <div className={cn("space-y-3 px-4 pb-6 sm:px-6", sections.length <= 2 && "pt-6")}>
-              {sections.length === 0 ? (
-                <p className="rounded-[28px] bg-surface-container p-5 text-[14px] text-on-surface-variant">
-                  No specifications were listed for this device.
-                </p>
-              ) : (
-                sections.map(([section, data], i) => (
-                  <section
-                    key={section}
-                    id={`spec-sec-${i}`}
-                    className="scroll-mt-[76px] rounded-[28px] bg-surface-container p-5 sm:p-6"
-                  >
-                    <div className="flex items-center gap-2.5 text-on-surface-variant">
-                      <SectionIcon section={section} />
-                      <h3 className="font-display text-[18px] font-bold text-on-surface">{section}</h3>
-                    </div>
-                    <dl className="mt-2 divide-y divide-outline-variant/25">
-                      {Object.entries(data).map(([key, value]) => (
-                        <div
-                          key={key}
-                          className="grid gap-1 py-3 text-[14px] sm:grid-cols-[160px_1fr] sm:gap-6"
-                        >
-                          <dt className="text-on-surface-variant">{key}</dt>
-                          <dd
-                            className={cn(
-                              "font-medium leading-relaxed tabular-nums",
-                              !value?.trim() && "font-normal text-on-surface-variant"
-                            )}
-                          >
-                            {value?.trim() ? value : "Not listed"}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </section>
-                ))
-              )}
+              </dl>
+              <dl className="hidden grid-cols-3 gap-6 pt-1 min-[560px]:grid">
+                {keyFacts.map((fact) => (
+                  <div key={fact.label} className="min-w-0">
+                    <dt className="m3-label-medium leading-4 text-on-surface-variant">{fact.label}</dt>
+                    <dd title={fact.value} className="mt-0.5 truncate text-[14px] font-medium leading-5 tabular-nums">
+                      {fact.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
-          </div>
+          )}
+        </div>
+
+        {sections.length > 2 && (
+          <nav
+            aria-label="Spec sections"
+            className="fade-edge-x sticky top-0 z-10 flex gap-2 overflow-x-auto bg-surface-container-low px-4 py-3 pr-14 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden"
+          >
+            {sections.map(([section], i) => (
+              <button
+                key={section}
+                onClick={() => jumpTo(i)}
+                className={cn(
+                  "inline-flex h-11 shrink-0 items-center rounded-full bg-surface-container px-3.5 text-[13px] font-medium text-on-surface-variant transition-colors duration-200 ease-out motion-reduce:transition-none active:bg-on-surface/[0.08] [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface",
+                  FOCUS
+                )}
+              >
+                {section}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        <div className={cn("space-y-7 px-4 pb-8 sm:px-6", sections.length > 2 ? "pt-4" : "pt-6")}>
+          {sections.length === 0 ? (
+            <p className="rounded-[28px] bg-surface-container p-4 text-[14px] text-on-surface-variant">
+              No specifications were listed for this device.
+            </p>
+          ) : (
+            sections.map(([section, data], i) => (
+              <section key={section} id={`spec-sec-${i}`} className="scroll-mt-[76px]">
+                <div className="flex items-center gap-2 text-on-surface-variant">
+                  <SectionIcon section={section} size={17} />
+                  <h3 className="font-display text-[16px] font-bold text-on-surface">{section}</h3>
+                </div>
+                <dl className="mt-1 divide-y divide-outline-variant/15">
+                  {Object.entries(data).map(([key, value]) => (
+                    <div
+                      key={key}
+                      className="grid gap-0.5 py-2 text-[14px] sm:grid-cols-[150px_1fr] sm:gap-6"
+                    >
+                      <dt className="text-on-surface-variant">{key}</dt>
+                      <dd
+                        className={cn(
+                          "font-medium leading-relaxed tabular-nums",
+                          !value?.trim() && "font-normal text-on-surface-variant"
+                        )}
+                      >
+                        {value?.trim() ? value : "Not listed"}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ))
+          )}
         </div>
       </div>
 
-      {/* Pinned actions — always reachable, including short landscape heights */}
+      {/* Pinned actions. Always reachable, including short landscape heights. */}
       <div className="shrink-0 border-t border-outline-variant/40 bg-surface-container px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-6">
         <div className="flex gap-2 sm:gap-3">
           <button
@@ -212,20 +220,20 @@ export const SpecDetailsDialog = ({
                 ? `Compare is full (${MAX_COMPARE} devices)`
                 : undefined
             }
-            className={cn(compareSelected ? BTN_TONAL : BTN_FILLED, "h-12 flex-1 px-4 sm:flex-none sm:px-6")}
+            className={cn(compareSelected ? BTN_TONAL : BTN_FILLED, "h-12 min-w-0 flex-1 px-3 sm:flex-none sm:px-5")}
           >
             {compareSelected ? <Check size={16} strokeWidth={2.5} /> : <Plus size={16} />}
-            {compareSelected ? "Added to compare" : "Add to compare"}
+            <span className="truncate">{compareSelected ? "Added to compare" : "Add to compare"}</span>
           </button>
           {sourceUrl && isGsmarenaHttpsHref(sourceUrl) && (
             <a
               href={sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className={cn(BTN_OUTLINED, "h-12 flex-1 px-4 sm:flex-none sm:px-6")}
+              className={cn(BTN_OUTLINED, "h-12 min-w-0 flex-1 px-3 sm:flex-none sm:px-5")}
             >
-              View on GSMArena
-              <ExternalLink size={14} />
+              <span className="truncate">View on GSMArena</span>
+              <ExternalLink size={14} className="shrink-0" />
             </a>
           )}
         </div>
@@ -234,64 +242,67 @@ export const SpecDetailsDialog = ({
   );
 };
 
-/* ── Datasheet loading skeleton ─────────────────────────────────────────
-   Mirrors the SpecDetailsDialog geometry (header handled by the caller,
-   image well, fact rows, section nav chips, section cards) so the
-   loading state occupies the same shape as the sheet that replaces it,
-   at phone full-screen and desktop dialog widths alike. */
+/* Datasheet loading skeleton. Mirrors the sheet geometry (image well plus
+   facts strip, section nav chips, flat definition rows) so the loading
+   state occupies the same shape as the sheet that replaces it. */
 export const SpecDetailsSkeleton = ({ name }: { name: string }) => (
   <>
     <p className="sr-only">Loading specifications for {name}</p>
-    <div aria-hidden="true" className="grid lg:grid-cols-[320px_minmax(0,1fr)]">
-      <aside className="custom-scrollbar p-4 sm:p-6 lg:sticky lg:top-0 lg:max-h-[calc(92dvh-176px)] lg:self-start lg:overflow-y-auto lg:border-r lg:border-outline-variant/40 lg:overscroll-contain">
-        <div className="mx-auto aspect-[4/3] w-full max-w-[420px] animate-pulse rounded-[16px] bg-surface-container-high motion-reduce:animate-none lg:max-w-[280px]" />
-        <div className="mx-auto mt-4 w-full max-w-[420px] divide-y divide-outline-variant/30 lg:max-w-none">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center justify-between gap-4 py-2.5">
-              <div className="h-3 w-16 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
-              <div className="h-3 w-24 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
-            </div>
-          ))}
-        </div>
-      </aside>
-      <div className="min-w-0">
-        <div className="flex gap-2 overflow-hidden px-4 py-3 sm:px-6">
-          {[96, 128, 80].map((w, i) => (
-            <div
-              key={i}
-              style={{ width: w }}
-              className="h-11 shrink-0 animate-pulse rounded-full bg-surface-container motion-reduce:animate-none"
-            />
-          ))}
-        </div>
-        <div className="space-y-3 px-4 pb-6 sm:px-6">
-          {[0, 1].map((s) => (
-            <div key={s} className="rounded-[28px] bg-surface-container p-5 sm:p-6">
-              <div className="h-5 w-32 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
-              <div className="mt-2 divide-y divide-outline-variant/25">
-                {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className="flex items-center justify-between gap-4 py-3">
-                    <div className="h-3 w-24 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
-                    <div className="h-3 w-2/5 animate-pulse rounded-full bg-surface-container-high motion-reduce:animate-none" />
-                  </div>
-                ))}
+    <div aria-hidden="true">
+      <div className="flex flex-col gap-4 px-4 pb-4 pt-4 sm:flex-row sm:items-start sm:px-6">
+        <div className="mx-auto aspect-[4/3] w-full max-w-[240px] rounded-[16px] bg-surface-container-high sm:mx-0 sm:h-[120px] sm:w-[160px] sm:max-w-none" />
+        <div className="min-w-0 flex-1">
+          <div className="divide-y divide-outline-variant/20 min-[560px]:hidden">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex items-center justify-between gap-4 py-2">
+                <div className="h-4 w-16 rounded-full bg-surface-container-high" />
+                <div className="h-4 w-24 rounded-full bg-surface-container-high" />
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
+          <div className="hidden grid-cols-3 gap-6 pt-1 min-[560px]:grid">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="min-w-0">
+                <div className="h-4 w-1/2 rounded-full bg-surface-container-high" />
+                <div className="mt-0.5 h-5 w-full rounded-full bg-surface-container-high" />
+              </div>
+            ))}
+          </div>
         </div>
+      </div>
+      <div className="flex gap-2 overflow-hidden px-4 py-3 sm:px-6">
+        {[96, 128, 80].map((w, i) => (
+          <div
+            key={i}
+            style={{ width: w }}
+            className="h-11 shrink-0 rounded-full bg-surface-container"
+          />
+        ))}
+      </div>
+      <div className="space-y-7 px-4 pb-8 pt-4 sm:px-6">
+        {[0, 1].map((s) => (
+          <div key={s}>
+            <div className="h-5 w-32 rounded-full bg-surface-container-high" />
+            <div className="mt-1 divide-y divide-outline-variant/15">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="flex items-center justify-between gap-4 py-2">
+                  <div className="h-4 w-24 rounded-full bg-surface-container-high" />
+                  <div className="h-4 w-2/5 rounded-full bg-surface-container-high" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   </>
 );
 
-/* ── Enrichment dialog ──────────────────────────────────────────────────
-   Loads a full spec sheet for an index row on demand. One dialog root
-   across loading, error, and suggestion states; it never renders specs
-   and never offers compare. Success hands off to SpecDetailsDialog.
-   The device header stays pinned across every state, so a state swap
-   only replaces the body under it (faded with the shared effects preset)
-   instead of moving the device name. Each settled state has one focal
-   point: its heading, with actions or the pick list below it. */
+/* Enrichment dialog. Loads a full spec sheet for an index row on demand.
+   One dialog root across loading, error, and suggestion states; it never
+   renders specs and never offers compare. Success hands off to
+   SpecDetailsDialog. The device header stays pinned across every state, so
+   a state swap only replaces the body under it (effects preset). */
 export const DeviceEnrichmentDialog = ({
   entry,
   status,
@@ -328,9 +339,9 @@ export const DeviceEnrichmentDialog = ({
     >
       <DialogTitle className="sr-only">{title}</DialogTitle>
 
-      <div className="shrink-0 border-b border-outline-variant/40 px-4 pb-4 pt-4 pr-16 sm:px-6 sm:pr-20">
-        <p className="m3-label-medium text-on-surface-variant">{getBrand(entry.name)}</p>
-        <p className="m3-headline-small m3-headline-small-emphasized mt-0.5">{entry.name}</p>
+      <div className="shrink-0 border-b border-outline-variant/40 px-4 pb-3 pt-3 pr-16 sm:px-6 sm:pr-20">
+        <p className="m3-label-medium leading-4 text-on-surface-variant">{getBrand(entry.name)}</p>
+        <p title={entry.name} className="m3-headline-small m3-headline-small-emphasized mt-0.5 truncate">{entry.name}</p>
       </div>
 
       <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
@@ -342,7 +353,7 @@ export const DeviceEnrichmentDialog = ({
             initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={DASH_MOTION.effects}
-            className="px-4 py-8 sm:px-6 sm:py-10"
+            className="px-4 py-6 sm:px-6 sm:py-8"
           >
             <div className="max-w-2xl">
               {status === "error" ? (
@@ -353,7 +364,7 @@ export const DeviceEnrichmentDialog = ({
                   <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-on-surface-variant">
                     {`Check your connection and try again. ${entry.name} is still listed in the index.`}
                   </p>
-                  <div className="mt-6 flex flex-wrap gap-2">
+                  <div className="mt-5 flex flex-wrap gap-2">
                     <button onClick={onRetry} className={cn(BTN_FILLED, "h-12 px-6")}>
                       <RefreshCw size={15} />
                       Try again
@@ -379,13 +390,13 @@ export const DeviceEnrichmentDialog = ({
                   <p className="mt-2 text-[14px] leading-relaxed text-on-surface-variant">
                     Try one of these devices.
                   </p>
-                  <div className="mt-5 space-y-2">
+                  <div className="mt-4 space-y-2">
                     {(suggestions ?? []).map((s) => (
                       <button
                         key={`${s.model}|${s.name}`}
                         onClick={() => onOpenSuggestion(s)}
                         className={cn(
-                          "flex min-h-12 w-full items-center rounded-[16px] bg-surface-container px-4 py-3 text-left transition-colors duration-200 ease-out motion-reduce:transition-none active:bg-on-surface/[0.08] [@media(hover:hover)]:hover:bg-surface-container-high",
+                          "flex min-h-12 w-full items-center rounded-[20px] bg-surface-container px-4 py-2.5 text-left transition-colors duration-200 ease-out motion-reduce:transition-none active:bg-on-surface/[0.08] [@media(hover:hover)]:hover:bg-surface-container-high",
                           FOCUS
                         )}
                       >
@@ -405,9 +416,9 @@ export const DeviceEnrichmentDialog = ({
   );
 };
 
-/* ── Compare dialog ─────────────────────────────────────────────────────
-   Pinned header, contained two-axis scroll body (horizontal scroll stays
-   inside the dialog on phones), differing rows highlighted from the data. */
+/* Compare dialog. Pinned header, contained two-axis scroll body (horizontal
+   scroll stays inside the dialog on phones), differing rows highlighted
+   from the data. Header cards share one 28dp radius and equal heights. */
 export const CompareDialog = ({
   devices,
   diffOnly,
@@ -455,7 +466,7 @@ export const CompareDialog = ({
     >
       <DialogTitle className="sr-only">Compare devices</DialogTitle>
 
-      <div className="shrink-0 border-b border-outline-variant/40 px-4 pb-4 pt-4 pr-16 sm:px-6 sm:pr-20">
+      <div className="shrink-0 border-b border-outline-variant/40 px-4 pb-3 pt-3 pr-16 sm:px-6 sm:pr-20">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-3">
           <div className="min-w-0 flex-1">
             {/* The sr-only DialogTitle above is the heading; this is its visual echo. */}
@@ -500,14 +511,14 @@ export const CompareDialog = ({
         <div style={{ minWidth }}>
           {/* Sticky device header */}
           <div
-            className="sticky top-0 z-10 grid gap-3 bg-surface-container-low pb-3 pt-3"
+            className="sticky top-0 z-10 grid gap-3 bg-surface-container-low pb-2.5 pt-3"
             style={{ gridTemplateColumns: template }}
           >
             <div />
             {devices.map((d) => (
               <div
                 key={deviceKey(d)}
-                className="relative min-w-0 rounded-[28px] bg-surface-container p-3 text-center"
+                className="relative min-w-0 rounded-[28px] bg-surface-container p-2.5 text-center"
               >
                 <button
                   onClick={() => {
@@ -524,8 +535,8 @@ export const CompareDialog = ({
                 >
                   <X size={14} />
                 </button>
-                <DeviceImage decorative device={d} className="mx-auto aspect-[4/3] w-full max-w-[140px] !p-3" />
-                <p className="mt-2 line-clamp-2 min-h-[2.8em] text-[14px] font-medium leading-snug">
+                <DeviceImage decorative device={d} className="mx-auto aspect-[4/3] w-full max-w-[120px] !p-2.5" />
+                <p title={d.matched_device} className="mt-1.5 line-clamp-2 min-h-[2.6em] text-[13px] font-medium leading-snug">
                   {d.matched_device}
                 </p>
               </div>
@@ -539,21 +550,21 @@ export const CompareDialog = ({
             transition={DASH_MOTION.effects}
           >
             {visibleGroups.length === 0 ? (
-              <div className="mt-6 rounded-[28px] bg-surface-container p-8 text-center text-[14px] text-on-surface-variant">
+              <div className="mt-5 rounded-[28px] bg-surface-container p-6 text-center text-[14px] text-on-surface-variant">
                 These devices match on every listed spec.
               </div>
             ) : (
               visibleGroups.map((g) => (
-                <section key={g.section} className="mt-5">
-                  <div className="mb-1 flex items-center gap-2.5 px-1 text-on-surface-variant">
-                    <SectionIcon section={g.section} />
-                    <h3 className="font-display text-[18px] font-bold text-on-surface">{g.section}</h3>
+                <section key={g.section} className="mt-4">
+                  <div className="mb-1 flex items-center gap-2 px-1 text-on-surface-variant">
+                    <SectionIcon section={g.section} size={17} />
+                    <h3 className="font-display text-[16px] font-bold text-on-surface">{g.section}</h3>
                   </div>
                   {g.rows.map((r) => (
                     <div
                       key={`${g.section}-${r.key}`}
                       className={cn(
-                        "grid gap-3 border-t border-outline-variant/20 px-1 py-3 text-[14px]",
+                        "grid gap-3 border-t border-outline-variant/15 px-1 py-2.5 text-[14px]",
                         r.differs && "rounded-[16px] border-transparent bg-primary-container/15"
                       )}
                       style={{ gridTemplateColumns: template }}

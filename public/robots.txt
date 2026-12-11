@@ -8,125 +8,107 @@ Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: OAI-SearchBot
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: ChatGPT-User
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: ClaudeBot
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: Claude-User
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: anthropic-ai
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: Googlebot
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: Google-Extended
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: PerplexityBot
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: Applebot
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: Applebot-Extended
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: Bingbot
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: DuckDuckBot
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: CCBot
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: cohere-ai
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: Meta-ExternalAgent
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: Amazonbot
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 User-agent: *
 Allow: /
 Allow: /api/news-rss
 Disallow: /admin/
 Disallow: /api/
-Disallow: /reset
 
 Sitemap: https://toolz-app.vercel.app/sitemap.xml
