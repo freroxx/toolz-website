@@ -178,7 +178,8 @@ export const FilterChip = ({
   </button>
 );
 
-/* Brand filter list item (desktop rail, condensed 40px rows). */
+/* Brand filter list item (desktop rail, 44px rows; the selected check
+   morphs in with the same width transition as the mobile chips). */
 export const BrandListItem = ({
   label,
   active,
@@ -192,15 +193,21 @@ export const BrandListItem = ({
     onClick={onClick}
     aria-pressed={active}
     className={cn(
-      "flex h-10 w-full items-center gap-2 rounded-full px-3 text-left text-[14px] font-medium transition-colors duration-200 ease-out",
+      "flex h-11 w-full items-center gap-2 rounded-full px-3 text-left text-[14px] font-medium transition-colors duration-200 ease-out motion-reduce:transition-none",
       FOCUS,
       active
         ? "bg-secondary-container text-on-secondary-container"
         : "text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface"
     )}
   >
-    <span aria-hidden="true" className="grid w-4 shrink-0 place-items-center">
-      {active && <Check size={14} strokeWidth={2.5} />}
+    <span
+      aria-hidden="true"
+      className={cn(
+        "grid shrink-0 overflow-hidden transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none",
+        active ? "w-4 opacity-100" : "w-0 opacity-0"
+      )}
+    >
+      <Check size={14} strokeWidth={2.5} />
     </span>
     <span className="min-w-0 flex-1 truncate">{label}</span>
   </button>
@@ -252,20 +259,30 @@ export const StateCard = ({
    survives because the component, its list key, and the button element are
    all reused. Heights are uniform per breakpoint by construction:
    - base: 64px well, brand + 1-line name + 1 spec/status line (88px card)
-   - sm: 128x96 well, 1-line name, 3 compact fact rows (286px card); index
-     rows reserve the same 96px fact block for the status text
+   - sm: 112x72 well, 1-line name, 3 compact fact rows (250px card); index
+     rows reserve the same 84px fact block for the status text
    - lg: 120x90 well, 1-line name, hairline + 3 labeled spec columns
      (128px card); index rows reserve the same label+value block
    The status text sits on the same line the chipset summary occupies on
    enriched rows (mobile) and in the same label+value block (desktop). */
 const ROW_WELL =
-  "h-16 w-16 shrink-0 sm:mx-auto sm:h-[96px] sm:w-[128px] lg:mx-0 lg:h-[90px] lg:w-[120px]";
+  "h-16 w-16 shrink-0 sm:mx-auto sm:h-[72px] sm:w-[112px] lg:mx-0 lg:h-[90px] lg:w-[120px]";
+
+/* Auto-enrichment state shown on the reserved status line of an index
+   row: idle before the viewport fetch starts, loading while it is
+   queued, in flight, or waiting out its single retry, failed after the
+   final failure. All three occupy the same line, so no state shifts
+   the row. */
+export type AutoEnrichStatus = "idle" | "loading" | "failed";
 
 export type DeviceRowProps = {
   kind: "spec" | "index";
   device?: SpecPayload;
   entry?: IndexDeviceEntry;
   failed?: boolean;
+  /* Auto-enrich state for index rows. Optional: callers that only know
+     the failed flag keep working (failed maps to "failed", else idle). */
+  autoEnrichStatus?: AutoEnrichStatus;
   compareSelected?: boolean;
   compareDisabled?: boolean;
   onOpen: () => void;
@@ -281,6 +298,7 @@ export const DeviceRow = ({
   device,
   entry,
   failed = false,
+  autoEnrichStatus,
   compareSelected = false,
   compareDisabled = false,
   onOpen,
@@ -292,9 +310,19 @@ export const DeviceRow = ({
   const isSpec = kind === "spec";
   const deviceName = device?.matched_device ?? entry?.name ?? "";
   const chipSummary = device ? getChipSummary(device) : "";
-  const statusText = failed
-    ? "Could not load this spec sheet. Tap to try again."
-    : "Spec sheet not loaded yet";
+  const enrichStatus: AutoEnrichStatus = autoEnrichStatus ?? (failed ? "failed" : "idle");
+  const statusText =
+    enrichStatus === "failed"
+      ? "Could not load this spec sheet. Tap to try again."
+      : enrichStatus === "loading"
+        ? "Loading spec sheet"
+        : "Spec sheet not loaded yet";
+  const statusTextClass =
+    enrichStatus === "failed"
+      ? "font-medium text-on-surface"
+      : enrichStatus === "loading"
+        ? "font-medium text-on-surface-variant"
+        : "text-on-surface-variant";
   const [failedImgKey, setFailedImgKey] = useState("");
   const entryKey = entry ? indexKey(entry) : "";
   const showEntryImage = Boolean(entry?.image) && failedImgKey !== entryKey;
@@ -318,7 +346,7 @@ export const DeviceRow = ({
       ref={rowRef}
       data-auto-enrich={isSpec ? undefined : entryKey || undefined}
       className={cn(
-        "relative flex min-h-[88px] min-w-0 flex-col overflow-hidden rounded-[28px] p-3 transition-colors duration-200 ease-out motion-reduce:transition-none sm:min-h-[286px] sm:p-4 lg:min-h-[128px] lg:p-3",
+        "relative flex min-h-[88px] min-w-0 flex-col overflow-hidden rounded-[28px] p-3 transition-colors duration-200 ease-out motion-reduce:transition-none sm:min-h-[250px] sm:p-4 lg:min-h-[128px] lg:p-3",
         isSpec
           ? compareSelected
             ? "bg-primary-container text-on-primary-container"
@@ -410,10 +438,7 @@ export const DeviceRow = ({
             ) : (
               <p
                 title={statusText}
-                className={cn(
-                  "mt-1 truncate text-[12px] leading-4 sm:hidden",
-                  failed ? "font-medium text-on-surface" : "text-on-surface-variant"
-                )}
+                className={cn("mt-1 truncate text-[12px] leading-4 sm:hidden", statusTextClass)}
               >
                 {statusText}
               </p>
@@ -442,10 +467,7 @@ export const DeviceRow = ({
                   <dt className="m3-label-medium leading-4 text-on-surface-variant">Spec sheet</dt>
                   <dd
                     title={statusText}
-                    className={cn(
-                      "mt-0.5 truncate text-[14px] font-medium leading-5",
-                      failed ? "text-on-surface" : "text-on-surface-variant"
-                    )}
+                    className={cn("mt-0.5 truncate text-[14px] font-medium leading-5", statusTextClass)}
                   >
                     {statusText}
                   </dd>
@@ -463,20 +485,17 @@ export const DeviceRow = ({
             )}
           >
             {specColumns.map(([label, value]) => (
-              <div key={label} className="flex h-8 items-center justify-between gap-4 text-[13px] leading-5">
+              <div key={label} className="flex h-7 items-center justify-between gap-4 text-[13px] leading-5">
                 <dt className={compareSelected ? undefined : "text-on-surface-variant"}>{label}</dt>
                 <dd title={value} className="min-w-0 truncate font-medium tabular-nums">{value}</dd>
               </div>
             ))}
           </dl>
         ) : (
-          <div className="mt-2 hidden h-[96px] items-center justify-center px-2 sm:flex lg:hidden">
+          <div className="mt-2 hidden h-[84px] items-center justify-center px-2 sm:flex lg:hidden">
             <p
               title={statusText}
-              className={cn(
-                "line-clamp-2 text-center text-[13px] leading-5",
-                failed ? "font-medium text-on-surface" : "text-on-surface-variant"
-              )}
+              className={cn("line-clamp-2 text-center text-[13px] leading-5", statusTextClass)}
             >
               {statusText}
             </p>
@@ -544,13 +563,24 @@ export const IndexDeviceRow = ({
   entry,
   onOpen,
   failed = false,
+  autoEnrichStatus,
   rowRef,
 }: {
   entry: IndexDeviceEntry;
   onOpen: () => void;
   failed?: boolean;
+  autoEnrichStatus?: AutoEnrichStatus;
   rowRef?: (el: HTMLElement | null) => void;
-}) => <DeviceRow kind="index" entry={entry} failed={failed} onOpen={onOpen} rowRef={rowRef} />;
+}) => (
+  <DeviceRow
+    kind="index"
+    entry={entry}
+    failed={failed}
+    autoEnrichStatus={autoEnrichStatus}
+    onOpen={onOpen}
+    rowRef={rowRef}
+  />
+);
 
 /* Loading skeleton: mirrors the row geometry at every breakpoint so the
    loaded rows replace it without shifting. Static blocks (no pulse loop);
@@ -560,7 +590,7 @@ export const DeviceEntrySkeleton = () => (
     {Array.from({ length: 6 }).map((_, i) => (
       <div
         key={i}
-        className="flex min-h-[88px] min-w-0 flex-col rounded-[28px] bg-surface-container p-3 sm:min-h-[286px] sm:p-4 lg:min-h-[128px] lg:p-3"
+        className="flex min-h-[88px] min-w-0 flex-col rounded-[28px] bg-surface-container p-3 sm:min-h-[250px] sm:p-4 lg:min-h-[128px] lg:p-3"
       >
         <div className="flex min-w-0 items-center gap-3 sm:block lg:flex lg:items-center lg:gap-4">
           <div className={cn("rounded-[16px] bg-surface-container-high", ROW_WELL)} />
@@ -578,9 +608,9 @@ export const DeviceEntrySkeleton = () => (
             </div>
           </div>
         </div>
-        <div className="mt-2 hidden h-[96px] sm:block lg:hidden">
+        <div className="mt-2 hidden h-[84px] sm:block lg:hidden">
           {[0, 1, 2].map((r) => (
-            <div key={r} className="flex h-8 items-center justify-between gap-4">
+            <div key={r} className="flex h-7 items-center justify-between gap-4">
               <div className="h-5 w-16 rounded-full bg-surface-container-high" />
               <div className="h-5 w-24 rounded-full bg-surface-container-high" />
             </div>

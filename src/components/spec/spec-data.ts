@@ -85,10 +85,13 @@ export const INDEX_PAGE_SIZE = 120;
 
 /* Auto-enrichment bounds (viewport-driven, see Spec.tsx): at most two
    by-id fetches in flight, rows start loading 400px before they enter
-   the viewport, and a 429 pauses auto-enrichment for 30 seconds. */
+   the viewport, starts staggered by 150ms, one retry 6s after a
+   retryable failure, and a 429 pauses auto-enrichment for 30 seconds. */
 export const AUTO_ENRICH_CONCURRENCY = 2;
 export const AUTO_ENRICH_BACKOFF_MS = 30000;
 export const AUTO_ENRICH_ROOT_MARGIN = "400px";
+export const AUTO_ENRICH_RETRY_MS = 6000;
+export const AUTO_ENRICH_STAGGER_MS = 150;
 
 export const BRANDS = [
   "All",

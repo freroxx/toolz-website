@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { m as motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, RefreshCw, Search, Trash2, WifiOff } from "lucide-react";
+import { ArrowLeftRight, RefreshCw, Search, Trash2, WifiOff, X } from "lucide-react";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,9 @@ import { Dialog } from "@/components/ui/dialog";
 import {
   AUTO_ENRICH_BACKOFF_MS,
   AUTO_ENRICH_CONCURRENCY,
+  AUTO_ENRICH_RETRY_MS,
   AUTO_ENRICH_ROOT_MARGIN,
+  AUTO_ENRICH_STAGGER_MS,
   BRANDS,
   FALLBACK_IMG,
   INDEX_PAGE_SIZE,
@@ -33,7 +35,7 @@ import {
   type IndexDeviceEntry,
   type SpecPayload,
 } from "@/components/spec/spec-data";
-import { BTN_FILLED, BTN_OUTLINED, FOCUS } from "@/components/spec/spec-tokens";
+import { BTN_FILLED, BTN_OUTLINED, BTN_TEXT, FOCUS } from "@/components/spec/spec-tokens";
 import {
   BrandListItem,
   DeviceEntrySkeleton,
@@ -41,6 +43,7 @@ import {
   FilterChip,
   SearchBar,
   StateCard,
+  type AutoEnrichStatus,
 } from "@/components/spec/spec-ui";
 import {
   CompareDialog,
@@ -77,6 +80,13 @@ type CombinedRow =
 
 function isRecord(x: unknown): x is Record<string, unknown> {
   return typeof x === "object" && x !== null && !Array.isArray(x);
+}
+
+/* Data-saver connections skip background auto-enrichment entirely; the
+   tap dialog stays the only load path (checked per pump start). */
+function saveDataEnabled(): boolean {
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  return conn?.saveData === true;
 }
 
 function parseSuggestions(x: unknown): DevicebotSuggestion[] {
@@ -191,10 +201,14 @@ const SpecPage = () => {
   extraOriginRef.current = extraOrigin;
   // Auto-enrichment for index rows near the viewport: an IntersectionObserver
   // per row (400px root margin) queues bounded background fetches by devId
-  // (max 2 concurrent) so searched devices gain spec sheets (indexed
-  // server-side on success) without a click. There is no session cap: the
-  // viewport bounds the work. A 429 pauses the pump for 30s; hiding the tab
-  // aborts in-flight fetches and pauses the queue. Everything is aborted
+  // (max 2 concurrent, starts staggered 150ms) so searched devices gain
+  // spec sheets (indexed server-side on success) without a click. There is
+  // no session cap: the viewport bounds the work. A 429 pauses the pump
+  // for 30s; hiding the tab aborts in-flight fetches and pauses the queue.
+  // A retryable failure gets one retry after 6s while the row stays in the
+  // DOM; rows queued/in-flight/retry-waiting report "loading" (a state set,
+  // so the status line re-renders) until they upgrade or finally fail.
+  // Data-saver connections skip the pump entirely. Everything is aborted
   // and cleared on paging-key change.
   const autoInFlightRef = useRef(new Map<string, AbortController>());
   const autoQueueRef = useRef<Array<{ entry: IndexDeviceEntry; pagingKey: string }>>([]);
@@ -202,6 +216,11 @@ const SpecPage = () => {
   const autoAttemptedRef = useRef(new Set<string>());
   const autoBackoffUntilRef = useRef(0);
   const autoBackoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoRetryTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const autoRetriedRef = useRef(new Set<string>());
+  const autoLastStartRef = useRef(0);
+  const autoStaggerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [autoLoadingKeys, setAutoLoadingKeys] = useState<Set<string>>(() => new Set());
   const autoHiddenAbortRef = useRef(false);
   const autoObserverRef = useRef<IntersectionObserver | null>(null);
   const autoRowElementsRef = useRef(new Map<string, HTMLElement>());
@@ -702,6 +721,15 @@ const SpecPage = () => {
       clearTimeout(autoBackoffTimerRef.current);
       autoBackoffTimerRef.current = null;
     }
+    for (const timer of autoRetryTimersRef.current.values()) clearTimeout(timer);
+    autoRetryTimersRef.current.clear();
+    autoRetriedRef.current.clear();
+    autoLastStartRef.current = 0;
+    if (autoStaggerTimerRef.current !== null) {
+      clearTimeout(autoStaggerTimerRef.current);
+      autoStaggerTimerRef.current = null;
+    }
+    setAutoLoadingKeys(new Set());
     autoRowElementsRef.current.clear();
     autoRowRefCallbacksRef.current.clear();
   }
@@ -720,14 +748,19 @@ const SpecPage = () => {
   );
 
   // Auto-enrichment pump: at most AUTO_ENRICH_CONCURRENCY by-id fetches in
-  // flight. Paused while the tab is hidden and for 30s after a 429 (the
-  // throttled item returns to the front of the queue instead of failing).
+  // flight, starts staggered 150ms apart, skipped on data-saver
+  // connections. Paused while the tab is hidden and for 30s after a 429
+  // (the throttled item returns to the front of the queue instead of
+  // failing, and keeps its loading status through the backoff).
   // Successes land in the same extras pipeline as click-to-enrich, so the
-  // row upgrades in place and the device is indexed server-side. Other
-  // failures mark the row failed once; the tap dialog remains the manual
-  // retry path.
+  // row upgrades in place and the device is indexed server-side. A
+  // retryable failure (network, 5xx, malformed payload; not 404) keeps
+  // its loading status and gets exactly one retry 6s later if the row is
+  // still in the DOM under the same paging key; the tap dialog remains
+  // the manual retry path after that final failure.
   const pumpAutoEnrich = useCallback(() => {
     if (document.hidden) return;
+    if (saveDataEnabled()) return;
     const now = Date.now();
     if (now < autoBackoffUntilRef.current) {
       if (autoBackoffTimerRef.current === null) {
@@ -739,13 +772,64 @@ const SpecPage = () => {
       return;
     }
     while (autoActiveRef.current < AUTO_ENRICH_CONCURRENCY) {
+      if (autoQueueRef.current.length === 0) return;
+      const staggerWait = AUTO_ENRICH_STAGGER_MS - (Date.now() - autoLastStartRef.current);
+      if (autoLastStartRef.current > 0 && staggerWait > 0) {
+        if (autoStaggerTimerRef.current === null) {
+          autoStaggerTimerRef.current = setTimeout(() => {
+            autoStaggerTimerRef.current = null;
+            pumpAutoEnrich();
+          }, staggerWait);
+        }
+        return;
+      }
       const item = autoQueueRef.current.shift();
       if (!item) return;
+      autoLastStartRef.current = Date.now();
       autoActiveRef.current += 1;
       const controller = new AbortController();
       const key = indexKey(item.entry);
       autoInFlightRef.current.set(key, controller);
       void (async () => {
+        const markAutoFailed = () =>
+          setFailedIndexKeys((prev) => {
+            if (prev.has(key)) return prev;
+            const next = new Set(prev);
+            next.add(key);
+            return next;
+          });
+        const clearAutoLoading = () =>
+          setAutoLoadingKeys((prev) => {
+            if (!prev.has(key)) return prev;
+            const next = new Set(prev);
+            next.delete(key);
+            return next;
+          });
+        const handleFailure = (retryable: boolean) => {
+          if (controller.signal.aborted || pagingKeyRef.current !== item.pagingKey) return;
+          if (retryable && !autoRetriedRef.current.has(key)) {
+            autoRetriedRef.current.add(key);
+            const timer = setTimeout(() => {
+              autoRetryTimersRef.current.delete(key);
+              if (pagingKeyRef.current !== item.pagingKey) return;
+              if (!autoRowElementsRef.current.has(key)) {
+                markAutoFailed();
+                clearAutoLoading();
+                return;
+              }
+              if (saveDataEnabled()) {
+                clearAutoLoading();
+                return;
+              }
+              autoQueueRef.current.push(item);
+              pumpAutoEnrich();
+            }, AUTO_ENRICH_RETRY_MS);
+            autoRetryTimersRef.current.set(key, timer);
+            return;
+          }
+          markAutoFailed();
+          clearAutoLoading();
+        };
         try {
           const res = await fetch(buildDevicebotUrl(item.entry.model, item.entry.devId), {
             signal: controller.signal,
@@ -777,13 +861,9 @@ const SpecPage = () => {
               next.delete(key);
               return next;
             });
+            clearAutoLoading();
           } else {
-            setFailedIndexKeys((prev) => {
-              if (prev.has(key)) return prev;
-              const next = new Set(prev);
-              next.add(key);
-              return next;
-            });
+            handleFailure(res.status !== 404);
           }
         } catch {
           if (controller.signal.aborted) {
@@ -795,13 +875,8 @@ const SpecPage = () => {
               autoAttemptedRef.current.delete(key);
               autoQueueRef.current.unshift(item);
             }
-          } else if (pagingKeyRef.current === item.pagingKey) {
-            setFailedIndexKeys((prev) => {
-              if (prev.has(key)) return prev;
-              const next = new Set(prev);
-              next.add(key);
-              return next;
-            });
+          } else {
+            handleFailure(true);
           }
         } finally {
           autoActiveRef.current = Math.max(0, autoActiveRef.current - 1);
@@ -814,12 +889,19 @@ const SpecPage = () => {
 
   const enqueueAutoEnrich = useCallback(
     (entry: IndexDeviceEntry) => {
+      if (saveDataEnabled()) return;
       const key = indexKey(entry);
       if (failedIndexKeysRef.current.has(key)) return;
       if (autoAttemptedRef.current.has(key) || autoInFlightRef.current.has(key)) return;
       if (autoQueueRef.current.some((q) => indexKey(q.entry) === key)) return;
       autoAttemptedRef.current.add(key);
       autoQueueRef.current.push({ entry, pagingKey: pagingKeyRef.current });
+      setAutoLoadingKeys((prev) => {
+        if (prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.add(key);
+        return next;
+      });
       pumpAutoEnrich();
     },
     [pumpAutoEnrich]
@@ -899,6 +981,9 @@ const SpecPage = () => {
       autoObserverRef.current?.disconnect();
       autoObserverRef.current = null;
       if (autoBackoffTimerRef.current !== null) clearTimeout(autoBackoffTimerRef.current);
+      if (autoStaggerTimerRef.current !== null) clearTimeout(autoStaggerTimerRef.current);
+      for (const timer of autoRetryTimersRef.current.values()) clearTimeout(timer);
+      autoRetryTimersRef.current.clear();
       for (const controller of autoInFlightRef.current.values()) controller.abort();
     },
     []
@@ -948,6 +1033,32 @@ const SpecPage = () => {
           : [...prev, device]
     );
   };
+
+  /* Compare-dialog add slot: appends a searched payload when it is not
+     already compared and the list is below the cap (same guards as
+     toggleCompare, without the remove half). */
+  const addDeviceToCompare = (device: SpecPayload) => {
+    const key = deviceKey(device);
+    setCompareList((prev) =>
+      prev.some((d) => deviceKey(d) === key) || prev.length >= MAX_COMPARE
+        ? prev
+        : [...prev, device]
+    );
+  };
+
+  /* Compare-dialog search: enriched segment only, unfiltered, first page.
+     Payloads are filtered to the spec contract so the dialog never
+     renders a partial device. */
+  const searchDevicesForCompare = useCallback(async (q: string): Promise<SpecPayload[]> => {
+    const query = q.trim();
+    if (!query || isInvalidSpecQuery(query)) return [];
+    const res = await fetch(
+      buildSpecApiUrl({ q: query, brand: "", offset: 0, limit: 12, indexLimit: 0 })
+    );
+    if (!res.ok) throw new Error("Failed to search devices");
+    const data = (await res.json()) as CatalogResponse;
+    return (Array.isArray(data.devices) ? data.devices : []).filter(isSpecPayload);
+  }, []);
 
   const openSpecDetails = (device: SpecPayload) => {
     detailsHandoffRef.current = false;
@@ -1044,12 +1155,12 @@ const SpecPage = () => {
       <main id="main-content" className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
         {/* Condensed hero: headline scale, one support line carrying the
             real counts from the API, nothing else. */}
-        <section className="pb-5 pt-6 sm:pb-6 sm:pt-8">
+        <section className="pb-4 pt-5 sm:pb-4 sm:pt-6">
           <div className="min-w-0 max-w-2xl">
             <h1 className="m3-headline-large m3-headline-large-emphasized text-balance text-on-surface">
               Find any phone and read every spec.
             </h1>
-            <p className="m3-body-medium mt-2 max-w-xl text-pretty text-on-surface-variant">
+            <p className="m3-body-medium mt-1.5 max-w-xl text-pretty text-on-surface-variant">
               Open a complete datasheet, or line up three phones to see what changes.
               {typeof indexedTotal === "number" && (
                 <>
@@ -1087,7 +1198,7 @@ const SpecPage = () => {
             {/* Phones/tablets: sticky search only; brand chips scroll away. */}
             <div
               className={cn(
-                "sticky top-[65px] z-30 -mx-4 bg-surface px-4 pb-2.5 pt-2.5 transition-shadow duration-200 ease-out motion-reduce:transition-none sm:-mx-6 sm:px-6 lg:hidden",
+                "sticky top-[65px] z-30 -mx-4 bg-surface px-4 pb-2 pt-2 transition-shadow duration-200 ease-out motion-reduce:transition-none sm:-mx-6 sm:px-6 lg:hidden",
                 searchStuck && "shadow-[0_8px_20px_hsl(var(--md-shadow)/0.25)]"
               )}
             >
@@ -1102,7 +1213,7 @@ const SpecPage = () => {
             <div
               role="group"
               aria-label="Filter by brand"
-              className="fade-edge-x mt-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-2 pt-0.5 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
+              className="fade-edge-x flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1.5 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden"
             >
               {BRANDS.map((brandName) => (
                 <FilterChip
@@ -1127,9 +1238,9 @@ const SpecPage = () => {
                 isFetching={isFetching}
                 inputRef={searchRefDesktop}
               />
-              <div className="mt-5">
+              <div className="mt-4">
                 <h3 className="m3-label-large text-on-surface-variant">Brand</h3>
-                <ul className="mt-1.5 space-y-0.5">
+                <ul className="mt-1">
                   {BRANDS.map((brandName) => (
                     <li key={brandName}>
                       <BrandListItem
@@ -1145,7 +1256,7 @@ const SpecPage = () => {
 
             {/* Results column */}
             <div className="min-w-0 lg:col-start-2 lg:row-start-1">
-              <p className="flex flex-wrap items-center gap-x-2 px-1 pb-3 pt-3 text-[14px] text-on-surface-variant lg:pt-0">
+              <p className="flex flex-wrap items-center gap-x-2 px-1 pb-2 pt-2 text-[14px] text-on-surface-variant lg:pt-0">
                 <span className="font-medium tabular-nums text-on-surface">{resultsLabel}</span>
                 {filter !== "All" && <span>· {filter}</span>}
                 {debouncedSearch && <span>· “{debouncedSearch}”</span>}
@@ -1155,7 +1266,7 @@ const SpecPage = () => {
                 {liveResultsLabel}
               </span>
 
-              <div className="min-h-[320px] pb-10">
+              <div className="min-h-[320px] pb-8">
                 {isError && !catalog ? (
                   <StateCard
                     icon={<WifiOff size={24} />}
@@ -1205,12 +1316,18 @@ const SpecPage = () => {
                           );
                         }
                         const rowKey = indexKey(row.entry);
+                        const autoStatus: AutoEnrichStatus = failedIndexKeys.has(rowKey)
+                          ? "failed"
+                          : autoLoadingKeys.has(rowKey)
+                            ? "loading"
+                            : "idle";
                         return (
                           <DeviceRow
                             key={rowKey}
                             kind="index"
                             entry={row.entry}
                             failed={failedIndexKeys.has(rowKey)}
+                            autoEnrichStatus={autoStatus}
                             rowRef={getAutoRowRef(rowKey)}
                             onOpen={() => openIndexEntry(row.entry)}
                           />
@@ -1288,15 +1405,20 @@ const SpecPage = () => {
           </div>
         </section>
 
-        <p className="mb-10 mt-6 text-xs text-on-surface-variant">
+        <p className="mb-6 mt-4 text-xs text-on-surface-variant">
           Specifications and device photos are provided by GSMArena and served through the spec
           API.
         </p>
       </main>
       <ColophonFooter />
-      {/* Scroll room so the fixed compare tray never covers the footer at the bottom. */}
+      {/* Scroll room so the fixed compare tray never covers the last rows
+          or the footer: tray height (116px stacked below lg, 64px in one
+          row at lg) + its bottom offset + breathing. */}
       {compareList.length > 0 && (
-        <div aria-hidden="true" className="h-[calc(76px+env(safe-area-inset-bottom))] sm:h-[92px]" />
+        <div
+          aria-hidden="true"
+          className="h-[calc(124px+max(0.75rem,env(safe-area-inset-bottom)))] lg:h-[calc(72px+max(0.75rem,env(safe-area-inset-bottom)))]"
+        />
       )}
 
       {/* Compare tray */}
@@ -1307,65 +1429,87 @@ const SpecPage = () => {
             animate={{ y: 0, opacity: 1 }}
             exit={reduceMotion ? { opacity: 0 } : { y: 24, opacity: 0 }}
             transition={DASH_MOTION.spatial}
-            className="pointer-events-none fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] flex justify-center sm:inset-x-0 sm:bottom-6"
+            className="pointer-events-none fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] flex justify-center"
           >
-            <div className="pointer-events-auto flex w-full max-w-[540px] items-center gap-1.5 rounded-[28px] bg-surface-container-highest p-1.5 pl-2 shadow-lg sm:w-auto sm:max-w-none sm:gap-2 sm:p-2 sm:pl-3">
-              <div className="flex shrink-0 items-center">
+            <div className="pointer-events-auto flex w-full max-w-[560px] flex-col gap-2 rounded-[28px] bg-surface-container-high p-2 shadow-lg lg:w-auto lg:max-w-none lg:flex-row lg:items-center">
+              <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto px-0.5 py-0.5 [scrollbar-width:none] lg:overflow-visible [&::-webkit-scrollbar]:hidden">
                 {compareDevices.map((d, i) => (
-                  <button
+                  <div
                     key={deviceKey(d)}
-                    ref={(el) => {
-                      if (el) trayRemoveRefs.current.set(deviceKey(d), el);
-                      else trayRemoveRefs.current.delete(deviceKey(d));
-                    }}
-                    onClick={() => {
-                      // This button unmounts itself on removal; land focus on
-                      // the next avatar (or search when the tray empties).
-                      const remaining = compareDevices.filter((x) => deviceKey(x) !== deviceKey(d));
-                      const next = remaining[i] ?? remaining[remaining.length - 1];
-                      if (next) trayRemoveRefs.current.get(deviceKey(next))?.focus({ preventScroll: true });
-                      else focusSearchInput({ preventScroll: true });
-                      toggleCompare(d);
-                    }}
-                    aria-label={`Remove ${d.matched_device} from compare`}
-                    title={`Remove ${d.matched_device}`}
-                    className={cn(
-                      "relative -ml-3 h-11 w-11 overflow-hidden rounded-full border-2 border-surface-container-highest bg-white transition-transform duration-200 ease-out motion-reduce:transition-none first:ml-0 active:scale-95 motion-reduce:active:scale-100 sm:-ml-2",
-                      FOCUS,
-                      "focus-visible:ring-offset-surface-container-highest"
-                    )}
-                    style={{ zIndex: 10 - i }}
+                    className="flex h-11 shrink-0 items-center rounded-full bg-surface-container-highest"
                   >
-                    <img
-                      src={d.image || FALLBACK_IMG}
-                      alt=""
-                      className="h-full w-full object-contain p-1"
-                      loading="lazy"
-                      decoding="async"
-                      onError={handleImgError}
-                    />
-                  </button>
+                    <button
+                      onClick={() => openSpecDetails(d)}
+                      aria-label={`Open ${d.matched_device} specifications`}
+                      title={d.matched_device}
+                      className={cn(
+                        "flex h-11 min-w-0 items-center gap-2 rounded-l-full pl-1.5 pr-1",
+                        FOCUS,
+                        "focus-visible:ring-offset-surface-container-highest"
+                      )}
+                    >
+                      <img
+                        src={d.image || FALLBACK_IMG}
+                        alt=""
+                        className="h-8 w-8 shrink-0 rounded-full bg-white object-contain p-0.5"
+                        loading="lazy"
+                        decoding="async"
+                        onError={handleImgError}
+                      />
+                      <span className="max-w-[120px] truncate text-[13px] font-medium">
+                        {d.matched_device}
+                      </span>
+                    </button>
+                    <button
+                      ref={(el) => {
+                        if (el) trayRemoveRefs.current.set(deviceKey(d), el);
+                        else trayRemoveRefs.current.delete(deviceKey(d));
+                      }}
+                      onClick={() => {
+                        // This button unmounts itself on removal; land focus on
+                        // the next chip remove button (or search when the tray empties).
+                        const remaining = compareDevices.filter((x) => deviceKey(x) !== deviceKey(d));
+                        const next = remaining[i] ?? remaining[remaining.length - 1];
+                        if (next) trayRemoveRefs.current.get(deviceKey(next))?.focus({ preventScroll: true });
+                        else focusSearchInput({ preventScroll: true });
+                        toggleCompare(d);
+                      }}
+                      aria-label={`Remove ${d.matched_device} from compare`}
+                      title={`Remove ${d.matched_device}`}
+                      className={cn(
+                        "flex h-11 w-11 shrink-0 items-center justify-center rounded-r-full text-on-surface-variant transition-colors duration-200 ease-out motion-reduce:transition-none active:bg-error/15 [@media(hover:hover)]:hover:bg-error/10 [@media(hover:hover)]:hover:text-error",
+                        FOCUS,
+                        "focus-visible:ring-offset-surface-container-highest"
+                      )}
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
                 ))}
               </div>
 
-              <span className="shrink-0 text-[14px] font-medium tabular-nums">
-                {compareList.length}/{MAX_COMPARE}
-                <span className="ml-1.5 hidden font-normal text-on-surface-variant sm:inline">
-                  {compareFull ? "Full" : compareList.length < 2 ? "Pick one more" : "selected"}
+              <div className="flex min-w-0 items-center gap-1.5 lg:gap-2">
+                <span className="shrink-0 text-[14px] font-medium tabular-nums" aria-label={`${compareList.length} of ${MAX_COMPARE} devices selected`}>
+                  {compareList.length}/{MAX_COMPARE}
+                  <span className="ml-1.5 hidden font-normal text-on-surface-variant sm:inline" aria-hidden="true">
+                    {compareFull ? "Full" : compareList.length < 2 ? "Pick one more" : "selected"}
+                  </span>
                 </span>
-              </span>
-
-              <div className="ml-auto flex min-w-0 flex-1 items-center gap-1 sm:flex-none">
                 <button
-                  onClick={() => setCompareList([])}
-                  aria-label="Clear compare"
+                  onClick={(event) => {
+                    setCompareList([]);
+                    // Keyboard activation (detail 0) would otherwise lose
+                    // focus to <body> when the tray unmounts; pointer
+                    // activation keeps focus where it is.
+                    if (event.detail === 0) focusSearchInput({ preventScroll: true });
+                  }}
                   className={cn(
-                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-on-surface-variant transition-colors duration-200 ease-out motion-reduce:transition-none active:bg-error/15 [@media(hover:hover)]:hover:bg-error/10 [@media(hover:hover)]:hover:text-error",
-                    FOCUS,
-                    "focus-visible:ring-offset-surface-container-highest"
+                    BTN_TEXT,
+                    "ml-auto h-11 px-3 lg:ml-0 [@media(hover:hover)]:hover:bg-surface-container-highest [@media(hover:hover)]:hover:text-error focus-visible:ring-offset-surface-container-high"
                   )}
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={15} />
+                  Clear
                 </button>
                 <button
                   data-compare-open="true"
@@ -1373,11 +1517,11 @@ const SpecPage = () => {
                   disabled={compareList.length < 2}
                   className={cn(
                     BTN_FILLED,
-                    "h-11 flex-1 px-4 sm:flex-none sm:px-5 focus-visible:ring-offset-surface-container-highest"
+                    "h-11 flex-1 px-4 lg:flex-none lg:px-5 focus-visible:ring-offset-surface-container-high"
                   )}
                 >
                   <ArrowLeftRight size={15} />
-                  Compare
+                  Compare {compareList.length}
                 </button>
               </div>
             </div>
@@ -1446,6 +1590,8 @@ const SpecPage = () => {
               setCompareList([]);
               setCompareOpen(false);
             }}
+            onAddDevice={addDeviceToCompare}
+            searchDevices={searchDevicesForCompare}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
               if (compareFocusFallbackRef.current) {
