@@ -448,14 +448,14 @@ export default function Tools() {
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-7xl px-4 pb-16 pt-10 sm:px-6 lg:pt-16"
+        className="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:pt-12"
       >
         {/* Hero: one giant display headline, two lines of subcopy, then a
             single quiet ledger line of derived facts under a hairline.
             No pill above the headline and no stat cards: the counts are
             a footnote, not a second headline competing with the title. */}
         <div>
-          <h1 className="font-display text-balance text-[2rem] font-bold leading-[1.25] tracking-[-0.01em] text-on-surface sm:text-[clamp(2.75rem,6vw,4.5rem)] sm:leading-[1.05] sm:tracking-[-0.02em] lg:text-[clamp(3.5rem,6.5vw,5.75rem)] lg:leading-[1.02]">
+          <h1 className="font-display text-balance text-[2rem] font-bold leading-[1.25] tracking-[-0.01em] text-on-surface sm:text-[clamp(2.5rem,5vw,3.5rem)] sm:leading-[1.08] sm:tracking-[-0.02em] lg:text-[clamp(2.75rem,4.5vw,4rem)] lg:leading-[1.05]">
             <span className="tabular-nums">{totalTools}</span> tools, grouped the way the app
             groups them.
           </h1>
@@ -551,7 +551,7 @@ export default function Tools() {
           </p>
         </div>
 
-        <div className="mt-6 grid items-start gap-6 sm:gap-8 lg:mt-10 lg:grid-cols-[240px_minmax(0,1fr)_340px] lg:gap-8 xl:grid-cols-[260px_minmax(0,1fr)_380px]">
+        <div className="mt-6 grid items-start gap-6 sm:gap-8 lg:mt-10 lg:grid-cols-[208px_minmax(0,1fr)_320px] lg:gap-6 xl:grid-cols-[232px_minmax(0,1fr)_352px]">
           {/* Category nav: one control in two shapes. Below lg it is a
               horizontal row of 56px chips that scrolls under fade edges;
               at lg+ the same buttons stack into a sticky rail. The
@@ -647,7 +647,7 @@ export default function Tools() {
                 <section
                   key={section.cat.id}
                   aria-labelledby={`tools-cat-${section.cat.id}`}
-                  className={sectionIndex > 0 ? "mt-12 sm:mt-14" : undefined}
+                  className={sectionIndex > 0 ? "mt-9 sm:mt-11" : undefined}
                 >
                   {/* Tonal category header: a big icon tile, the category
                       name, and one counts line. New categories get more

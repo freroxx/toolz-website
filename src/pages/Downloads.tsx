@@ -26,6 +26,7 @@ import { InstallGuidance } from "@/components/downloads/InstallGuidance";
 import { ReleaseHistoryRow } from "@/components/downloads/ReleaseHistoryRow";
 import { StickyDownloadBar } from "@/components/downloads/StickyDownloadBar";
 import { FOCUS_RING } from "@/components/downloads/styles";
+import DownloadCounter from "@/components/landing/DownloadCounter";
 
 const RELEASES_URL = "https://github.com/freroxx/toolz/releases";
 
@@ -266,10 +267,45 @@ const Downloads = () => {
                 aria-labelledby="latest-release-heading"
                 className="rounded-[40px] bg-surface-container-low p-6 sm:p-8 lg:p-12"
               >
-                <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+                {/* The counter leads: one huge animated total, landed
+                    exactly, with the sr-only final value for AT. */}
+                <div className="min-w-0">
+                  <p className="font-display text-on-surface">
+                    {isDownloadsLoading ? (
+                      <span className="block text-[clamp(3rem,12vw,6.5rem)] font-extrabold leading-none tracking-tight opacity-70">
+                        Counting
+                      </span>
+                    ) : isDownloadsError ? (
+                      <span className="block text-[clamp(2.5rem,10vw,5rem)] font-extrabold leading-none tracking-tight opacity-70">
+                        Unavailable
+                      </span>
+                    ) : (
+                      <>
+                        <span className="sr-only">
+                          {totalDownloads.toLocaleString()} total downloads
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="block text-[clamp(3.5rem,14vw,7.5rem)] font-extrabold leading-none tracking-tight tabular-nums"
+                        >
+                          <DownloadCounter value={totalDownloads || 0} duration={2.2} />
+                        </span>
+                      </>
+                    )}
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-on-surface-variant sm:mt-3 sm:text-base">
+                    {isDownloadsLoading
+                      ? "Loading the total from GitHub"
+                      : isDownloadsError
+                        ? "GitHub download counts could not be loaded"
+                        : "total downloads, live from GitHub"}
+                  </p>
+                </div>
+
+                <div className="mt-8 flex flex-wrap items-start gap-x-4 gap-y-2 sm:mt-10">
                   <h2
                     id="latest-release-heading"
-                    className="m3-display-large m3-display-large-emphasized min-w-0 text-on-surface [overflow-wrap:anywhere] [font-size:clamp(2.5rem,12vw,6rem)]"
+                    className="m3-display-medium m3-display-medium-emphasized min-w-0 text-on-surface [overflow-wrap:anywhere] [font-size:clamp(2rem,7vw,3.75rem)]"
                   >
                     {versionLabel}
                   </h2>
@@ -446,14 +482,7 @@ const Downloads = () => {
                   previousReleases.length > 0 ? "lg:row-span-2" : ""
                 }`}
               >
-                <DownloadDetails
-                  totalDownloads={totalDownloads}
-                  isDownloadsLoading={isDownloadsLoading}
-                  isDownloadsError={isDownloadsError}
-                  minSdk={minSdk}
-                  license={license}
-                  packageId={packageId}
-                />
+                <DownloadDetails minSdk={minSdk} license={license} packageId={packageId} />
               </ExpressiveReveal>
 
               {previousReleases.length > 0 && (

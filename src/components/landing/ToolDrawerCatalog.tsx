@@ -84,7 +84,7 @@ export function ToolDrawerCatalog() {
               <li key={cat.id} className="min-w-0">
                 <Link
                   to={`/tools?cat=${cat.id}`}
-                  className="group flex min-h-[80px] min-w-0 items-center gap-4 rounded-[24px] bg-surface-container-low p-4 text-left text-on-surface no-underline transition-[background-color,border-radius,transform] duration-200 active:scale-[0.99] active:rounded-[16px] active:bg-surface-container-high motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] sm:p-5 [@media(hover:hover)]:hover:bg-surface-container"
+                  className="group flex min-h-[64px] min-w-0 items-center gap-4 rounded-[24px] bg-surface-container-low px-4 py-3.5 text-left text-on-surface no-underline transition-[background-color,border-radius,transform] duration-200 active:scale-[0.99] active:rounded-[16px] active:bg-surface-container-high motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] sm:px-5 [@media(hover:hover)]:hover:bg-surface-container"
                 >
                   <span
                     aria-hidden="true"

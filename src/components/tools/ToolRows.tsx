@@ -71,7 +71,7 @@ export function ToolRow({ tool, description, selected, onSelect }: ToolRowProps)
       onClick={() => onSelect(tool)}
       whileTap={reduceMotion ? undefined : { scale: 0.98 }}
       transition={{ scale: PRESS_SPRING }}
-      className={`group relative flex h-full min-h-[80px] w-full min-w-0 items-start gap-3.5 rounded-[24px] p-4 text-left transition-[background-color,color,border-radius] duration-200 active:rounded-[16px] motion-reduce:transition-none focus-visible:outline-offset-[-3px] ${
+      className={`group relative flex h-full min-h-[68px] w-full min-w-0 items-start gap-3 rounded-[24px] px-4 py-3 text-left transition-[background-color,color,border-radius] duration-200 active:rounded-[16px] motion-reduce:transition-none focus-visible:outline-offset-[-3px] ${
         selected
           ? ""
           : "bg-surface-container-low text-on-surface active:bg-surface-container-high [@media(hover:hover)]:hover:bg-surface-container"

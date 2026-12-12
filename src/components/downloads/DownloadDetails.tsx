@@ -1,12 +1,8 @@
-import DownloadCounter from "@/components/landing/DownloadCounter";
 import { Symbol } from "@/components/ui/Symbol";
 import { androidVersionLabel } from "@/lib/release";
 import { FOCUS_RING } from "./styles";
 
 interface DownloadDetailsProps {
-  totalDownloads: number;
-  isDownloadsLoading: boolean;
-  isDownloadsError: boolean;
   minSdk: number;
   license: string;
   packageId: string;
@@ -14,14 +10,7 @@ interface DownloadDetailsProps {
 
 const REPO_URL = "https://github.com/freroxx/toolz";
 
-export function DownloadDetails({
-  totalDownloads,
-  isDownloadsLoading,
-  isDownloadsError,
-  minSdk,
-  license,
-  packageId,
-}: DownloadDetailsProps) {
+export function DownloadDetails({ minSdk, license, packageId }: DownloadDetailsProps) {
   return (
     <section
       aria-labelledby="download-details-heading"
@@ -34,36 +23,7 @@ export function DownloadDetails({
         Download details
       </h2>
 
-      {/* Real total from the GitHub releases API. The animated count is
-          decorative for assistive tech; the sr-only span carries the exact
-          final total, which the animation always lands on. */}
-      <div className="mt-6">
-        <p className="font-display text-on-surface">
-          {isDownloadsLoading ? (
-            <span className="text-2xl font-bold leading-none opacity-70">Counting</span>
-          ) : isDownloadsError ? (
-            <span className="text-2xl font-bold leading-none opacity-70">Unavailable</span>
-          ) : (
-            <>
-              <span className="sr-only">
-                {totalDownloads.toLocaleString()} total downloads
-              </span>
-              <span aria-hidden="true" className="text-[44px] font-extrabold leading-none tracking-tight tabular-nums">
-                <DownloadCounter value={totalDownloads || 0} duration={2} />
-              </span>
-            </>
-          )}
-        </p>
-        <p className="m3-body-medium mt-2.5 text-on-surface-variant">
-          {isDownloadsLoading
-            ? "Loading the total from GitHub…"
-            : isDownloadsError
-              ? "GitHub download counts could not be loaded."
-              : "Total downloads, live from GitHub"}
-        </p>
-      </div>
-
-      <dl className="mt-6">
+      <dl className="mt-2">
         <div className="flex items-baseline justify-between gap-4 border-t border-outline-variant/10 py-3.5 sm:gap-6">
           <dt className="m3-body-medium shrink-0 text-on-surface-variant">Requires</dt>
           <dd className="m3-body-medium m3-body-medium-emphasized min-w-0 text-right tabular-nums text-on-surface">
