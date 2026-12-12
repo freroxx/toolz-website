@@ -25,6 +25,7 @@ import { DownloadDetails } from "@/components/downloads/DownloadDetails";
 import { ReleaseHistoryRow } from "@/components/downloads/ReleaseHistoryRow";
 import { StickyDownloadBar } from "@/components/downloads/StickyDownloadBar";
 import { FOCUS_RING } from "@/components/downloads/styles";
+import { InstallGuidance } from "@/components/downloads/InstallGuidance";
 import DownloadCounter from "@/components/landing/DownloadCounter";
 
 const RELEASES_URL = "https://github.com/freroxx/toolz/releases";
@@ -348,9 +349,6 @@ const Downloads = () => {
                         <Symbol name="open_in_new" size={18} />
                       </m.a>
                     </div>
-                    <p className="mt-4 text-sm leading-relaxed text-on-surface-variant">
-                      {androidVersionLabel(minSdk)}. After downloading, tap the APK to install it.
-                    </p>
                   </>
                 ) : (
                   <div className="mt-9 flex flex-col gap-4 rounded-[24px] bg-surface-container p-5 sm:mt-11 sm:flex-row sm:items-center sm:justify-between sm:p-6">
@@ -421,6 +419,9 @@ const Downloads = () => {
             {/* Below the hero: history in the left column, details ledger
                 as a sticky right rail on desktop. */}
             <div className="mt-10 flex flex-col gap-10 sm:mt-14 sm:gap-12 lg:mt-16 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-12 lg:gap-y-12">
+              <ExpressiveReveal delay={0.06} className="min-w-0 lg:col-start-1 lg:row-start-1">
+                <InstallGuidance minSdk={minSdk} />
+              </ExpressiveReveal>
 
               <ExpressiveReveal
                 delay={0.08}
@@ -434,7 +435,7 @@ const Downloads = () => {
               {previousReleases.length > 0 && (
                 <ExpressiveReveal
                   delay={0.08}
-                  className="min-w-0 lg:col-start-1"
+                  className="min-w-0 lg:col-start-1 lg:row-start-2"
                 >
                   <section aria-labelledby="previous-releases-heading">
                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
