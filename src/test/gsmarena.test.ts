@@ -901,6 +901,19 @@ describe('compact search matching', () => {
     const match = searchCatalog(catalog, 'iphone16');
     expect(match?.matchedName).toBe('Apple iPhone 16');
   });
+
+  it('prefers the exact alt-name device over a newer sibling (Astra vs Astra 2)', () => {
+    const catalog = parseCatalogDevices([
+      { 62: 'ZTE' },
+      [
+        [62, '14762', 'RedMagic Gaming Tablet 5 Pro', 'redmagic tablet5pro astra2', 'zte-redmagic-astra2.jpg', 'RedMagic Astra 2'],
+        [62, '13939', 'RedMagic Tablet 3 Pro', 'redmagic tablet3pro rmt3p', 'zte-nubia-red-magic-tablet-3-pro.jpg', 'RedMagic Astra'],
+      ],
+    ]);
+    const match = searchCatalog(catalog, 'ZTE RedMagic Astra');
+    expect(match?.matchedName).toBe('ZTE RedMagic Tablet 3 Pro');
+    expect(match?.matchedUrl).toContain('-13939.php');
+  });
 });
 
 describe('discoverViaGsmarenaSearch + codename lookup', () => {

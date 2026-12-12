@@ -21,6 +21,7 @@ export interface CatalogDevice {
   fullName: string;
   searchable: string;
   img: string;
+  altName: string;
 }
 
 export interface QuicksearchMatch {
@@ -434,6 +435,7 @@ export function parseCatalogDevices(rawCatalog: any): CatalogDevice[] {
       fullName,
       searchable,
       img: imgStr,
+      altName: altStr,
     });
   }
 
@@ -547,6 +549,27 @@ function scoreCandidate(dev: CatalogDevice, cleanQ: string, tokens: string[]): n
   const fullLower = dev.fullName.toLowerCase();
   let score = matchedWeight;
   if (compactContains) score += 200;
+
+  // Exact alt-name match outranks token ties: GSMArena distinguishes
+  // siblings like RedMagic Astra vs RedMagic Astra 2 by alt name, while
+  // token scoring alone ties them and catalog order picks the wrong one.
+  const altNorm = dev.altName
+    ? dev.altName.toLowerCase().replace(/\s+/g, ' ').trim()
+    : '';
+  if (altNorm) {
+    const qBrandStripped =
+      tokens[0] && tokens[0] === dev.brand.toLowerCase()
+        ? tokens.slice(1).join(' ')
+        : cleanQ;
+    if (altNorm === qBrandStripped || altNorm === cleanQ) {
+      score += 2000;
+    } else if (
+      qBrandStripped &&
+      (altNorm.includes(qBrandStripped) || qBrandStripped.includes(altNorm))
+    ) {
+      score += 500;
+    }
+  }
 
   if (cleanQ === fullLower) {
     score += 2000;
