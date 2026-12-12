@@ -23,33 +23,39 @@ export function InstallGuidance({ minSdk }: InstallGuidanceProps) {
   return (
     <section
       aria-labelledby="install-guidance-heading"
-      className="rounded-[28px] bg-surface-container-low p-5 sm:p-6"
+      className="rounded-[28px] bg-surface-container-low p-6 sm:p-7"
     >
       <h2
         id="install-guidance-heading"
-        className="font-display text-lg font-bold text-on-surface"
+        className="m3-title-large m3-title-large-emphasized text-on-surface"
       >
         Install the APK
       </h2>
-      <p className="mt-1.5 text-sm leading-relaxed text-on-surface-variant">
+      <p className="m3-body-medium mt-2 max-w-xl text-on-surface-variant">
         For {androidVersionLabel(minSdk)} (API {minSdk}) devices. The APK
         installs directly on the device.
       </p>
 
-      <ol className="mt-5 grid gap-6 sm:grid-cols-3 sm:gap-5">
+      <ol className="mt-7 grid gap-7 sm:grid-cols-3 sm:gap-8">
         {steps.map((step, index) => (
-          <li key={step.title} className="flex min-w-0 gap-3">
+          <li key={step.title} className="relative flex min-w-0 gap-4 sm:flex-col sm:gap-4">
+            {index < steps.length - 1 && (
+              <span
+                aria-hidden="true"
+                className="absolute left-9 top-[13px] hidden h-px w-[calc(100%-0.5rem)] bg-outline-variant/40 sm:block"
+              />
+            )}
             <span
               aria-hidden="true"
-              className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-[10px] bg-secondary-container text-sm font-bold tabular-nums text-on-secondary-container"
+              className="m3-label-large m3-label-large-emphasized relative grid h-7 w-7 shrink-0 place-items-center rounded-[8px] bg-secondary-container tabular-nums text-on-secondary-container"
             >
               {index + 1}
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-semibold text-on-surface">
+              <span className="m3-title-medium m3-title-medium-emphasized block text-on-surface">
                 {step.title}
               </span>
-              <span className="mt-1 block text-sm leading-relaxed text-on-surface-variant">
+              <span className="m3-body-medium mt-1.5 block text-on-surface-variant">
                 {step.body}
               </span>
             </span>

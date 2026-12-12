@@ -45,7 +45,7 @@ export function ReleaseHistoryRow({
     .join(" · ");
 
   return (
-    <article className="rounded-[24px] bg-surface-container-low">
+    <article>
       <h3 className="min-w-0">
         <button
           type="button"
@@ -53,21 +53,21 @@ export function ReleaseHistoryRow({
           aria-expanded={open}
           aria-controls={regionId}
           onClick={() => setOpen((value) => !value)}
-          className={`shape-morph-fast flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left sm:px-5 [@media(hover:hover)]:hover:bg-surface-container ${open ? "rounded-t-[24px]" : "rounded-[24px]"} ${FOCUS_RING}`}
+          className={`flex min-h-[76px] w-full items-center gap-4 px-5 py-4 text-left sm:px-6 sm:py-5 [@media(hover:hover)]:hover:bg-surface-container ${FOCUS_RING}`}
         >
           <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 font-display text-lg font-bold leading-tight text-on-surface [overflow-wrap:anywhere]">
+            <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+              <span className="m3-headline-medium m3-headline-medium-emphasized min-w-0 text-on-surface [overflow-wrap:anywhere]">
                 {tagName}
               </span>
               {isPrerelease && (
-                <span className="inline-flex h-6 items-center rounded-full bg-tertiary-container px-2.5 text-xs font-semibold text-on-tertiary-container">
+                <span className="m3-label-medium m3-label-medium-emphasized inline-flex h-6 shrink-0 items-center rounded-full bg-tertiary-container px-2.5 text-on-tertiary-container">
                   Pre-release
                 </span>
               )}
             </span>
             {meta && (
-              <span className="mt-1 block text-[13px] tabular-nums text-on-surface-variant">
+              <span className="m3-body-small mt-1.5 block truncate tabular-nums text-on-surface-variant">
                 {meta}
               </span>
             )}
@@ -77,7 +77,7 @@ export function ReleaseHistoryRow({
             initial={false}
             animate={{ rotate: open ? 180 : 0 }}
             transition={reduceMotion ? { duration: 0 } : DASH_MOTION.fast}
-            className="grid h-10 w-10 shrink-0 place-items-center text-on-surface-variant"
+            className="shrink-0 text-on-surface-variant"
           >
             <Symbol name="expand_more" size={24} />
           </m.span>
@@ -85,9 +85,9 @@ export function ReleaseHistoryRow({
       </h3>
 
       <ChangelogExpander id={regionId} open={open} labelledBy={buttonId}>
-        <div className="mx-4 border-t border-outline-variant/25 pb-5 pt-5 sm:mx-5">
+        <div>
           {apks.length > 0 ? (
-            <ul className="grid gap-2.5 sm:grid-cols-2">
+            <ul className="grid gap-3 sm:grid-cols-2 sm:gap-3.5">
               {apks.map((asset) => {
                 const recommended = asset.abi === detectedAbi;
                 const assetMeta = [
@@ -108,15 +108,15 @@ export function ReleaseHistoryRow({
                       aria-label={`Download Toolz ${tagName} APK (${asset.abi}${
                         assetMeta ? `, ${assetMeta}` : ""
                       })${recommended ? ", recommended for this device" : ""}`}
-                      className={`shape-morph-fast flex min-h-[64px] items-center justify-between gap-3 rounded-[20px] px-4 py-3 no-underline active:rounded-[12px] ${FOCUS_RING} ${
+                      className={`shape-morph-fast flex min-h-[76px] items-center justify-between gap-3 rounded-[20px] px-4 py-4 no-underline active:rounded-[12px] sm:px-5 ${FOCUS_RING} ${
                         recommended
                           ? "bg-primary-container"
-                          : "bg-surface-container [@media(hover:hover)]:hover:bg-surface-container-high"
+                          : "bg-surface-container-high [@media(hover:hover)]:hover:bg-surface-container-highest"
                       }`}
                     >
                       <span className="min-w-0">
                         <span
-                          className={`flex flex-wrap items-center gap-2 text-sm font-semibold ${
+                          className={`m3-title-medium m3-title-medium-emphasized flex flex-wrap items-center gap-x-2.5 gap-y-1.5 ${
                             recommended
                               ? "text-on-primary-container"
                               : "text-on-surface"
@@ -124,7 +124,7 @@ export function ReleaseHistoryRow({
                         >
                           <span className="break-all">{asset.abi}</span>
                           {recommended && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold leading-none text-on-primary">
+                            <span className="m3-label-medium m3-label-medium-emphasized inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 py-1 leading-none text-on-primary">
                               <Symbol name="check" size={12} />
                               Recommended
                             </span>
@@ -132,9 +132,9 @@ export function ReleaseHistoryRow({
                         </span>
                         {assetMeta && (
                           <span
-                            className={`mt-1 block text-xs tabular-nums ${
+                            className={`m3-body-small mt-1 block tabular-nums ${
                               recommended
-                                ? "text-on-primary-container/70"
+                                ? "text-on-primary-container"
                                 : "text-on-surface-variant"
                             }`}
                           >
@@ -144,13 +144,13 @@ export function ReleaseHistoryRow({
                       </span>
                       <span
                         aria-hidden="true"
-                        className={`grid h-10 w-10 shrink-0 place-items-center ${
+                        className={`grid h-11 w-11 shrink-0 place-items-center ${
                           recommended
                             ? "rounded-full bg-primary text-on-primary"
                             : "text-on-surface-variant"
                         }`}
                       >
-                        <Symbol name="download" size={18} />
+                        <Symbol name="download" size={20} />
                       </span>
                     </m.a>
                   </li>
@@ -158,14 +158,14 @@ export function ReleaseHistoryRow({
               })}
             </ul>
           ) : (
-            <p className="text-sm text-on-surface-variant">
+            <p className="m3-body-medium text-on-surface-variant">
               No APK downloads in this release.
             </p>
           )}
 
           {body && (
-            <div className="mt-7">
-              <p className="mb-3 text-xs font-semibold text-on-surface-variant">
+            <div className="mt-8">
+              <p className="m3-title-small m3-title-small-emphasized mb-3 text-on-surface">
                 Changelog
               </p>
               <ChangelogView raw={body} />

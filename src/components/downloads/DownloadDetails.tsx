@@ -25,11 +25,11 @@ export function DownloadDetails({
   return (
     <section
       aria-labelledby="download-details-heading"
-      className="rounded-[28px] bg-surface-container-low p-5 sm:p-6"
+      className="rounded-[28px] bg-surface-container-low p-6 sm:p-7"
     >
       <h2
         id="download-details-heading"
-        className="font-display text-lg font-bold text-on-surface"
+        className="m3-title-large m3-title-large-emphasized text-on-surface"
       >
         Download details
       </h2>
@@ -37,24 +37,24 @@ export function DownloadDetails({
       {/* Real total from the GitHub releases API. The animated count is
           decorative for assistive tech; the sr-only span carries the exact
           final total, which the animation always lands on. */}
-      <div className="mt-4">
-        <p className="font-display text-3xl font-extrabold leading-none tracking-tight tabular-nums text-on-surface">
+      <div className="mt-6">
+        <p className="font-display text-on-surface">
           {isDownloadsLoading ? (
-            <span className="text-xl font-bold opacity-70">Counting</span>
+            <span className="text-2xl font-bold leading-none opacity-70">Counting</span>
           ) : isDownloadsError ? (
-            <span className="text-xl font-bold opacity-70">Unavailable</span>
+            <span className="text-2xl font-bold leading-none opacity-70">Unavailable</span>
           ) : (
             <>
               <span className="sr-only">
                 {totalDownloads.toLocaleString()} total downloads
               </span>
-              <span aria-hidden="true">
+              <span aria-hidden="true" className="text-[44px] font-extrabold leading-none tracking-tight tabular-nums">
                 <DownloadCounter value={totalDownloads || 0} duration={2} />
               </span>
             </>
           )}
         </p>
-        <p className="mt-1.5 text-sm text-on-surface-variant">
+        <p className="m3-body-medium mt-2.5 text-on-surface-variant">
           {isDownloadsLoading
             ? "Loading the total from GitHub…"
             : isDownloadsError
@@ -63,27 +63,27 @@ export function DownloadDetails({
         </p>
       </div>
 
-      <dl className="mt-5">
-        <div className="flex items-center justify-between gap-4 border-t border-outline-variant/25 py-3">
-          <dt className="shrink-0 text-sm text-on-surface-variant">Requires</dt>
-          <dd className="min-w-0 text-right text-sm font-medium text-on-surface">
+      <dl className="mt-6">
+        <div className="flex items-baseline justify-between gap-4 border-t border-outline-variant/10 py-3.5 sm:gap-6">
+          <dt className="m3-body-medium shrink-0 text-on-surface-variant">Requires</dt>
+          <dd className="m3-body-medium m3-body-medium-emphasized min-w-0 text-right tabular-nums text-on-surface">
             {androidVersionLabel(minSdk)} (API {minSdk})
           </dd>
         </div>
-        <div className="flex items-center justify-between gap-4 border-t border-outline-variant/25 py-3">
-          <dt className="shrink-0 text-sm text-on-surface-variant">License</dt>
-          <dd className="min-w-0 text-right text-sm font-medium text-on-surface">
+        <div className="flex items-baseline justify-between gap-4 border-t border-outline-variant/10 py-3.5 sm:gap-6">
+          <dt className="m3-body-medium shrink-0 text-on-surface-variant">License</dt>
+          <dd className="m3-body-medium m3-body-medium-emphasized min-w-0 text-right text-on-surface">
             {license}
           </dd>
         </div>
-        <div className="flex items-center justify-between gap-4 border-t border-outline-variant/25 py-3">
-          <dt className="shrink-0 text-sm text-on-surface-variant">Package</dt>
-          <dd className="min-w-0 break-all text-right text-sm font-medium text-on-surface">
+        <div className="flex items-baseline justify-between gap-4 border-t border-outline-variant/10 py-3.5 sm:gap-6">
+          <dt className="m3-body-medium shrink-0 text-on-surface-variant">Package</dt>
+          <dd className="m3-body-medium m3-body-medium-emphasized min-w-0 break-all text-right text-on-surface">
             {packageId}
           </dd>
         </div>
-        <div className="flex items-center justify-between gap-4 border-t border-outline-variant/25 py-3">
-          <dt className="shrink-0 text-sm text-on-surface-variant">Source</dt>
+        <div className="flex items-center justify-between gap-4 border-t border-outline-variant/10 py-3.5 sm:gap-6">
+          <dt className="m3-body-medium shrink-0 text-on-surface-variant">Source</dt>
           <dd className="min-w-0 text-right">
             <a
               href={REPO_URL}
@@ -98,7 +98,7 @@ export function DownloadDetails({
         </div>
       </dl>
 
-      <p className="mt-4 text-sm leading-relaxed text-on-surface-variant">
+      <p className="m3-body-medium mt-5 text-on-surface-variant">
         Every APK on this page comes from a public release in that
         repository.
       </p>

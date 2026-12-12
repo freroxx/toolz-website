@@ -26,13 +26,14 @@ const CATEGORY_TONES: Record<Category["color"], { background: string; color: str
 
 /**
  * Slim landing teaser for the catalog. The full searchable directory lives
- * at /tools; this section is a compact category index, one editorial row
- * per category with its derived count and the first real tool names as
- * examples, linking into the filtered catalog. The section keeps
- * id="catalog" with tabIndex -1 so the hero and any hash links that target
- * #catalog keep landing here. Rows stay quiet reference entries (tonal
- * step on hover, shape morph on press) so the filled CTA below the list
- * remains the single accent in this section.
+ * at /tools; this section is an expressive category showcase: one large
+ * tappable tonal row per category (48px tonal icon chip by category color,
+ * category name, the first real tool names as examples, and the derived
+ * tool count as plain tabular text) linking into the filtered catalog.
+ * The section keeps id="catalog" with tabIndex -1 so the hero and any hash
+ * links that target #catalog keep landing here. Rows step one tonal level
+ * on hover and morph their corners while pressed, so the filled CTA below
+ * the list remains the single accent in this section.
  */
 export function ToolDrawerCatalog() {
   return (
@@ -71,7 +72,7 @@ export function ToolDrawerCatalog() {
       </ExpressiveReveal>
 
       <ExpressiveReveal delay={0.05}>
-        <ul className="mt-8 grid gap-2">
+        <ul className="mt-10 grid gap-3">
           {categories.map((cat) => {
             const examples = cat.tools.slice(0, 3).map((t) => t.name);
             const remaining = cat.tools.length - examples.length;
@@ -83,13 +84,14 @@ export function ToolDrawerCatalog() {
               <li key={cat.id} className="min-w-0">
                 <Link
                   to={`/tools?cat=${cat.id}`}
-                  className="group flex min-h-[72px] min-w-0 items-center gap-4 rounded-[24px] bg-surface-container-low p-4 text-left text-on-surface no-underline transition-[background-color,border-radius,transform] duration-200 active:scale-[0.99] active:rounded-[16px] active:bg-surface-container-high motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] [@media(hover:hover)]:hover:bg-surface-container"
+                  className="group flex min-h-[80px] min-w-0 items-center gap-4 rounded-[24px] bg-surface-container-low p-4 text-left text-on-surface no-underline transition-[background-color,border-radius,transform] duration-200 active:scale-[0.99] active:rounded-[16px] active:bg-surface-container-high motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] sm:p-5 [@media(hover:hover)]:hover:bg-surface-container"
                 >
                   <span
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] transition-[border-radius] duration-200 group-active:rounded-[12px] motion-reduce:transition-none"
+                    aria-hidden="true"
+                    className="grid h-12 w-12 shrink-0 place-items-center rounded-[18px] transition-[border-radius] duration-200 group-active:rounded-[12px] motion-reduce:transition-none"
                     style={CATEGORY_TONES[cat.color]}
                   >
-                    <Symbol name={cat.icon} size={20} />
+                    <Symbol name={cat.icon} size={24} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="m3-title-medium block truncate">{cat.name}</span>
@@ -106,10 +108,10 @@ export function ToolDrawerCatalog() {
           })}
         </ul>
 
-        <div className="mt-6">
+        <div className="mt-8">
           <Link
             to="/tools"
-            className="inline-flex min-h-[44px] items-center rounded-full px-5 py-2.5 text-sm font-semibold no-underline transition-[transform,border-radius,filter] duration-150 active:scale-[0.97] active:rounded-[16px] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] [@media(hover:hover)]:hover:brightness-[1.06]"
+            className="m3-label-large m3-label-large-emphasized inline-flex min-h-[52px] items-center rounded-full px-6 py-3 no-underline transition-[transform,border-radius,filter] duration-150 active:scale-[0.97] active:rounded-[16px] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] [@media(hover:hover)]:hover:brightness-[1.06]"
             style={{
               background: "hsl(var(--md-primary))",
               color: "hsl(var(--md-on-primary))",

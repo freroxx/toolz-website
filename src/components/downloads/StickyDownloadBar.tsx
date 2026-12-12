@@ -16,9 +16,10 @@ interface StickyDownloadBarProps {
 
 /**
  * Mobile/tablet download shortcut for the currently selected latest APK.
- * Solid surface (no glass), safe-area padded, and hidden on short-landscape
- * screens where a bottom bar would eat too much viewport height. The page
- * reserves matching scroll space so the footer is never covered.
+ * Floating solid bar (no glass), safe-area padded, and hidden on
+ * short-landscape screens where a bottom bar would eat too much viewport
+ * height. The page reserves matching scroll space so the footer is never
+ * covered.
  */
 export function StickyDownloadBar({
   versionLabel,
@@ -40,15 +41,15 @@ export function StickyDownloadBar({
 
   const content = (
     <div
-      className="border-t border-outline-variant/30 bg-surface-container px-4 pt-3 shadow-[0_-8px_24px_hsl(var(--md-shadow)/0.18)] sm:px-6"
-      style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
+      className="mx-auto w-full max-w-6xl rounded-[28px] bg-surface-container-high px-4 py-3 shadow-[0_12px_32px_hsl(var(--md-shadow)/0.20)] sm:px-5"
+      style={{ marginBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
     >
-      <div className="mx-auto flex w-full max-w-6xl items-center gap-3">
+      <div className="flex w-full items-center gap-3 sm:gap-4">
         <div className="min-w-0 flex-1">
-          <p className="truncate font-display text-sm font-bold tabular-nums text-on-surface">
+          <p className="m3-title-medium m3-title-medium-emphasized truncate tabular-nums text-on-surface">
             Toolz {versionLabel}
           </p>
-          <p className="truncate text-xs tabular-nums text-on-surface-variant">
+          <p className="m3-body-small truncate tabular-nums text-on-surface-variant">
             {meta}
           </p>
         </div>
@@ -68,7 +69,7 @@ export function StickyDownloadBar({
 
   if (reduceMotion) {
     return (
-      <div className="fixed inset-x-0 bottom-0 z-40 lg:hidden [@media(max-height:500px)]:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-40 px-3 lg:hidden sm:px-4 [@media(max-height:500px)]:hidden">
         {content}
       </div>
     );
@@ -82,7 +83,7 @@ export function StickyDownloadBar({
         y: DASH_MOTION.settled,
         opacity: DASH_MOTION.effects,
       }}
-      className="fixed inset-x-0 bottom-0 z-40 lg:hidden [@media(max-height:500px)]:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 px-3 lg:hidden sm:px-4 [@media(max-height:500px)]:hidden"
     >
       {content}
     </m.div>

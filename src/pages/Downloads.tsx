@@ -40,6 +40,16 @@ function formatPublishedLabel(iso: string | undefined): string {
   });
 }
 
+/** Generic guidance per ABI, rendered only for ABIs that ship in the
+ * selected release. The selector component owns the options; the page
+ * owns this sentence beside them. */
+const ABI_GUIDANCE: Partial<Record<Abi, string>> = {
+  "arm64-v8a": "arm64-v8a fits most Android phones today.",
+  "armeabi-v7a": "Choose armeabi-v7a only for an older 32-bit device.",
+  x86_64: "Choose x86_64 only for a 64-bit emulator.",
+  x86: "Choose x86 only for a 32-bit emulator.",
+};
+
 /** "v1.1.8" from a tag; falls back to the raw tag when it has no version. */
 function displayVersion(tag: string): string {
   const version = versionFromTag(tag);
@@ -112,6 +122,12 @@ const Downloads = () => {
         .join(" · ")
     : "";
 
+  const detectedBuildPresent = latestApks.some((apk) => apk.abi === detectedAbi);
+  const abiGuidanceText = latestApks
+    .map((apk) => ABI_GUIDANCE[apk.abi])
+    .filter(Boolean)
+    .join(" ");
+
   const showStickyBar = Boolean(selectedApk && !isLoading && !isError);
 
   return (
@@ -120,20 +136,14 @@ const Downloads = () => {
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-6xl px-4 pb-16 pt-10 sm:px-6 sm:pt-12 lg:px-8 lg:pt-14"
+        className="mx-auto w-full max-w-6xl px-4 pb-16 pt-10 sm:px-6 sm:pt-12 lg:px-8 lg:pt-16"
       >
-        {/* Page title is deliberately quieter than the version it leads to:
-            the latest release, when loaded, is the larger display object. */}
+        {/* The page title stays a quiet line. The version in the hero below
+            is the display object, so the title never competes with it. */}
         <ExpressiveReveal>
-          <div className="min-w-0">
-            <h1 className="m3-display-small m3-display-small-emphasized text-balance text-on-surface">
-              Download Toolz
-            </h1>
-            <p className="mt-3 max-w-2xl text-pretty text-base leading-relaxed text-on-surface-variant">
-              Releases are published on GitHub. Choose the APK build for
-              your device below.
-            </p>
-          </div>
+          <h1 className="m3-headline-medium m3-headline-medium-emphasized text-balance text-on-surface">
+            Download Toolz
+          </h1>
         </ExpressiveReveal>
 
         {isLoading ? (
@@ -141,24 +151,32 @@ const Downloads = () => {
             <p className="sr-only">Loading releases</p>
             <div
               aria-hidden="true"
-              className="mt-8 flex flex-col gap-10 sm:mt-10 lg:mt-12"
+              className="mt-6 flex flex-col sm:mt-8"
             >
-              <div className="rounded-[32px] bg-surface-container-low p-6 sm:p-8 md:p-10">
+              <div className="rounded-[40px] bg-surface-container-low p-6 sm:p-8 lg:p-12">
                 <div className="flex flex-wrap items-center gap-3">
-                  <div className="h-10 w-44 animate-pulse rounded-full bg-surface-container-high sm:h-12 sm:w-56" />
+                  <div className="h-14 w-56 animate-pulse rounded-full bg-surface-container-high sm:h-20 sm:w-72" />
                   <div className="h-6 w-16 animate-pulse rounded-full bg-surface-container-high" />
                 </div>
                 <div className="mt-5 h-4 w-2/3 max-w-md animate-pulse rounded-full bg-surface-container-high" />
-                <div className="mt-9 h-5 w-48 animate-pulse rounded-full bg-surface-container-high" />
-                <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                <div className="mt-10 h-7 w-52 animate-pulse rounded-full bg-surface-container-high sm:mt-11" />
+                <div className="mt-4 grid gap-2.5 sm:mt-5 sm:grid-cols-2">
                   <div className="h-16 animate-pulse rounded-[20px] bg-surface-container" />
                   <div className="h-16 animate-pulse rounded-[20px] bg-surface-container" />
                 </div>
-                <div className="mt-6 h-14 w-full animate-pulse rounded-full bg-surface-container sm:w-96" />
+                <div className="mt-8 h-16 w-full animate-pulse rounded-full bg-surface-container sm:w-96" />
               </div>
-              <div className="flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-10 lg:gap-y-12">
-                <div className="h-[300px] animate-pulse rounded-[28px] bg-surface-container-low md:mx-auto md:w-full md:max-w-xl lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:mx-0 lg:max-w-none lg:self-start" />
-                <div className="h-44 animate-pulse rounded-[28px] bg-surface-container-low lg:col-start-1 lg:row-start-1" />
+              <div className="mt-6 rounded-[32px] bg-surface-container-low px-6 py-6 sm:mt-8 sm:px-8 lg:px-12">
+                <div className="h-7 w-56 animate-pulse rounded-full bg-surface-container-high" />
+                <div className="mt-5 space-y-3">
+                  <div className="h-4 w-full animate-pulse rounded-full bg-surface-container-high" />
+                  <div className="h-4 w-5/6 animate-pulse rounded-full bg-surface-container-high" />
+                  <div className="h-4 w-2/3 animate-pulse rounded-full bg-surface-container-high" />
+                </div>
+              </div>
+              <div className="mt-14 flex flex-col gap-12 sm:mt-20 sm:gap-14 lg:mt-24 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-12 lg:gap-y-14">
+                <div className="h-80 rounded-[28px] bg-surface-container-low sm:h-48 lg:col-start-1 lg:row-start-1 lg:h-52" />
+                <div className="h-72 rounded-[28px] bg-surface-container-low md:mx-auto md:w-full md:max-w-2xl lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:mx-0 lg:max-w-none lg:h-96" />
                 <div className="space-y-3 lg:col-start-1 lg:row-start-2">
                   <div className="h-16 animate-pulse rounded-[24px] bg-surface-container-low" />
                   <div className="h-16 animate-pulse rounded-[24px] bg-surface-container-low" />
@@ -167,13 +185,13 @@ const Downloads = () => {
             </div>
           </>
         ) : isError ? (
-          <div className="mt-8 flex flex-col gap-6 rounded-[32px] bg-surface-container-low px-6 py-8 sm:mt-10 sm:p-10 lg:mt-12 lg:flex-row lg:items-center lg:justify-between">
+          <div className="mt-6 flex flex-col gap-6 rounded-[40px] bg-surface-container-low px-6 py-8 sm:mt-8 sm:p-10 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-start gap-4">
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-error-container text-on-error-container">
                 <Symbol name="error" size={22} />
               </span>
               <div className="min-w-0">
-                <h2 className="font-display text-xl font-bold text-on-surface sm:text-2xl">
+                <h2 className="m3-headline-small text-on-surface">
                   Could not load GitHub releases
                 </h2>
                 <p className="mt-1.5 max-w-md text-sm leading-relaxed text-on-surface-variant sm:text-base">
@@ -190,7 +208,7 @@ const Downloads = () => {
                 disabled={isFetching}
                 whileTap={reduceMotion || isFetching ? undefined : { scale: 0.96 }}
                 transition={PRESS_SPRING}
-                className={`inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto ${FOCUS_RING}`}
+                className={`inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto ${FOCUS_RING}`}
               >
                 <Symbol
                   name="refresh"
@@ -205,7 +223,7 @@ const Downloads = () => {
                 rel="noopener noreferrer"
                 whileTap={reduceMotion ? undefined : { scale: 0.96 }}
                 transition={PRESS_SPRING}
-                className={`inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-surface-container px-5 py-2 text-sm font-medium text-on-surface no-underline sm:w-auto [@media(hover:hover)]:hover:bg-surface-container-high ${FOCUS_RING}`}
+                className={`inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-surface-container px-5 py-2 text-sm font-medium text-on-surface no-underline sm:w-auto [@media(hover:hover)]:hover:bg-surface-container-high ${FOCUS_RING}`}
               >
                 <Symbol name="open_in_new" size={18} />
                 <span>GitHub Releases</span>
@@ -213,11 +231,11 @@ const Downloads = () => {
             </div>
           </div>
         ) : safeReleases.length === 0 || !latestRelease ? (
-          <div className="mt-8 rounded-[32px] bg-surface-container-low px-6 py-12 text-center sm:mt-10 sm:py-16 lg:mt-12">
+          <div className="mt-6 rounded-[40px] bg-surface-container-low px-6 py-12 text-center sm:mt-8 sm:py-16">
             <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary-container text-on-secondary-container">
               <Symbol name="download" size={22} />
             </span>
-            <h2 className="mt-5 font-display text-xl font-bold text-on-surface sm:text-2xl">
+            <h2 className="m3-headline-small mt-5 text-on-surface">
               No releases published yet
             </h2>
             <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-on-surface-variant sm:text-base">
@@ -238,23 +256,24 @@ const Downloads = () => {
           </div>
         ) : (
           <>
-            {/* Latest release as the hero object: it spans the full content
-                width so the version, the build choice, and the changelog
-                all have room. The details rail moves below it (see the
-                grid after this hero) instead of competing beside it. */}
-            <ExpressiveReveal delay={0.04} className="mt-8 min-w-0 sm:mt-10 lg:mt-12">
+            {/* The hero is the download decision in one surface: the version
+                at display size, one quiet meta line, the build choice, and
+                the single filled download action. The changelog that used
+                to live inside this surface now sits below it as its own
+                tonal block, so the hero ends at the action. */}
+            <ExpressiveReveal delay={0.04} className="mt-6 min-w-0 sm:mt-8">
               <section
                 aria-labelledby="latest-release-heading"
-                className="rounded-[32px] bg-surface-container-low p-6 sm:p-8 md:p-10"
+                className="rounded-[40px] bg-surface-container-low p-6 sm:p-8 lg:p-12"
               >
                 <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                   <h2
                     id="latest-release-heading"
-                    className="m3-display-medium m3-display-medium-emphasized min-w-0 text-on-surface [overflow-wrap:anywhere]"
+                    className="m3-display-large m3-display-large-emphasized min-w-0 text-on-surface [overflow-wrap:anywhere] [font-size:clamp(2.5rem,12vw,6rem)]"
                   >
                     {versionLabel}
                   </h2>
-                  <span className="flex flex-wrap gap-2 pt-2 sm:pt-3.5">
+                  <span className="flex flex-wrap gap-2 pt-1.5 sm:pt-3 lg:pt-5">
                     <span className="inline-flex h-6 items-center rounded-full bg-primary-container px-2.5 text-xs font-semibold text-on-primary-container">
                       Latest
                     </span>
@@ -266,7 +285,7 @@ const Downloads = () => {
                   </span>
                 </div>
                 {latestMeta && (
-                  <p className="mt-3 max-w-2xl text-sm leading-relaxed tabular-nums text-on-surface-variant sm:mt-4 sm:text-[15px]">
+                  <p className="mt-3 max-w-2xl text-sm leading-relaxed tabular-nums text-on-surface-variant sm:mt-4 sm:text-base">
                     {latestMeta}
                   </p>
                 )}
@@ -275,11 +294,11 @@ const Downloads = () => {
                   <>
                     <h3
                       id="abi-selector-heading"
-                      className="mt-8 font-display text-lg font-bold text-on-surface sm:mt-10 sm:text-xl"
+                      className="m3-headline-medium m3-headline-medium-emphasized mt-9 text-on-surface sm:mt-11"
                     >
                       Choose your APK build
                     </h3>
-                    <div className="mt-4">
+                    <div className="mt-4 sm:mt-5">
                       <AbiSelector
                         apks={latestApks}
                         detectedAbi={detectedAbi}
@@ -287,17 +306,33 @@ const Downloads = () => {
                         onSelect={setSelectedAbi}
                         headingId="abi-selector-heading"
                       />
+                      {(detectedBuildPresent || abiGuidanceText) && (
+                        <p className="mt-4 max-w-2xl text-sm leading-relaxed text-on-surface-variant sm:mt-5">
+                          {detectedBuildPresent && selectedApk && (
+                            <>
+                              This device was detected as{" "}
+                              <strong className="font-semibold text-on-surface">
+                                {detectedAbi}
+                              </strong>
+                              {selectedApk.abi === detectedAbi
+                                ? ", and that build is selected."
+                                : "."}{" "}
+                            </>
+                          )}
+                          {abiGuidanceText}
+                        </p>
+                      )}
                     </div>
 
                     {/* One filled accent per viewport: the download. The
                         GitHub release link is a quiet tonal button that
                         never competes with it. */}
-                    <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                    <div className="mt-8 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center">
                       <m.a
                         href={selectedApk.downloadUrl}
                         whileTap={reduceMotion ? undefined : { scale: 0.96 }}
                         transition={PRESS_SPRING}
-                        className={`shape-morph-fast inline-flex min-h-[56px] w-full items-center justify-center gap-2.5 rounded-full bg-primary px-7 py-3.5 text-center text-base font-bold text-on-primary no-underline active:rounded-[8px] active:brightness-95 sm:w-auto ${FOCUS_RING}`}
+                        className={`shape-morph-fast inline-flex min-h-16 w-full items-center justify-center gap-2.5 rounded-full bg-primary px-8 py-3.5 text-center text-base font-bold text-on-primary no-underline active:rounded-[8px] active:brightness-95 sm:w-auto ${FOCUS_RING}`}
                       >
                         <Symbol name="download" size={20} filled className="shrink-0" />
                         {reduceMotion ? (
@@ -319,7 +354,7 @@ const Downloads = () => {
                         rel="noopener noreferrer"
                         whileTap={reduceMotion ? undefined : { scale: 0.96 }}
                         transition={PRESS_SPRING}
-                        className={`shape-morph-fast inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-surface-container px-5 py-3 text-sm font-semibold text-on-surface no-underline active:rounded-[8px] [@media(hover:hover)]:hover:bg-surface-container-high ${FOCUS_RING}`}
+                        className={`shape-morph-fast inline-flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-surface-container px-6 py-3 text-sm font-semibold text-on-surface no-underline active:rounded-[8px] sm:text-base [@media(hover:hover)]:hover:bg-surface-container-high ${FOCUS_RING}`}
                       >
                         <span>GitHub release {versionLabel}</span>
                         <Symbol name="open_in_new" size={18} />
@@ -327,8 +362,8 @@ const Downloads = () => {
                     </div>
                   </>
                 ) : (
-                  <div className="mt-8 flex flex-col gap-4 rounded-[20px] bg-surface-container p-5 sm:mt-10 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                    <p className="text-sm leading-relaxed text-on-surface-variant sm:text-base">
+                  <div className="mt-9 flex flex-col gap-4 rounded-[24px] bg-surface-container p-5 sm:mt-11 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                    <p className="max-w-md text-sm leading-relaxed text-on-surface-variant sm:text-base">
                       No APK downloads in this release. Published builds for
                       this release may be listed on GitHub.
                     </p>
@@ -338,63 +373,76 @@ const Downloads = () => {
                       rel="noopener noreferrer"
                       whileTap={reduceMotion ? undefined : { scale: 0.96 }}
                       transition={PRESS_SPRING}
-                      className={`inline-flex min-h-[52px] shrink-0 items-center justify-center gap-2 rounded-full bg-surface-container-high px-5 py-3 text-sm font-semibold text-on-surface no-underline [@media(hover:hover)]:hover:bg-surface-container-highest ${FOCUS_RING}`}
+                      className={`inline-flex min-h-[56px] shrink-0 items-center justify-center gap-2 rounded-full bg-surface-container-high px-5 py-3 text-sm font-semibold text-on-surface no-underline [@media(hover:hover)]:hover:bg-surface-container-highest ${FOCUS_RING}`}
                     >
                       <span>GitHub release {versionLabel}</span>
                       <Symbol name="open_in_new" size={18} />
                     </m.a>
                   </div>
                 )}
-
-                {latestRelease.body && (
-                  <div className="mt-8 border-t border-outline-variant/40 sm:mt-10">
-                    <button
-                      type="button"
-                      id={latestChangelogButtonId}
-                      aria-expanded={latestChangelogOpen}
-                      aria-controls={latestChangelogId}
-                      onClick={() => setLatestChangelogOpen((value) => !value)}
-                      className={`flex min-h-[52px] w-full items-center justify-between gap-3 pt-2 text-left ${FOCUS_RING}`}
-                    >
-                      <span className="text-sm font-semibold text-on-surface sm:text-base">
-                        Changelog for {versionLabel}
-                      </span>
-                      <m.span
-                        aria-hidden="true"
-                        initial={false}
-                        animate={{ rotate: latestChangelogOpen ? 180 : 0 }}
-                        transition={
-                          reduceMotion ? { duration: 0 } : DASH_MOTION.fast
-                        }
-                        className="text-on-surface-variant"
-                      >
-                        <Symbol name="expand_more" size={20} />
-                      </m.span>
-                    </button>
-                    <ChangelogExpander
-                      id={latestChangelogId}
-                      open={latestChangelogOpen}
-                      labelledBy={latestChangelogButtonId}
-                    >
-                      <div className="max-w-[46rem] pb-2 pt-4">
-                        <ChangelogView raw={latestRelease.body} />
-                      </div>
-                    </ChangelogExpander>
-                  </div>
-                )}
               </section>
             </ExpressiveReveal>
 
-            {/* Below the hero: trust/details, install, then history, in
-                page job order. On desktop the details card becomes a
-                sticky rail beside install + history; on tablet it is a
-                centered card at a calm measure in the single column; on
-                mobile everything stacks in job order. Larger gaps here
-                than inside the hero mark the section break. */}
-            <div className="mt-10 flex flex-col gap-10 sm:mt-12 lg:mt-14 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-10 lg:gap-y-12">
+            {/* Latest changelog as its own expandable tonal block under the
+                hero. Inner padding matches the hero so both surfaces share
+                one text edge, and the smaller gap above it groups it with
+                the download decision instead of the sections below. */}
+            {latestRelease.body && (
+              <ExpressiveReveal delay={0.06} className="mt-6 min-w-0 sm:mt-8">
+                <section
+                  aria-labelledby={latestChangelogButtonId}
+                  className="rounded-[32px] bg-surface-container-low px-6 py-6 sm:px-8 sm:py-7 lg:px-12"
+                >
+                  <button
+                    type="button"
+                    id={latestChangelogButtonId}
+                    aria-expanded={latestChangelogOpen}
+                    aria-controls={latestChangelogId}
+                    onClick={() => setLatestChangelogOpen((value) => !value)}
+                    className={`flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[16px] text-left ${FOCUS_RING}`}
+                  >
+                    <span className="m3-headline-small text-on-surface">
+                      Changelog for {versionLabel}
+                    </span>
+                    <m.span
+                      aria-hidden="true"
+                      initial={false}
+                      animate={{ rotate: latestChangelogOpen ? 180 : 0 }}
+                      transition={reduceMotion ? { duration: 0 } : DASH_MOTION.fast}
+                      className="grid h-10 w-10 shrink-0 place-items-center text-on-surface-variant"
+                    >
+                      <Symbol name="expand_more" size={22} />
+                    </m.span>
+                  </button>
+                  <ChangelogExpander
+                    id={latestChangelogId}
+                    open={latestChangelogOpen}
+                    labelledBy={latestChangelogButtonId}
+                  >
+                    <div className="max-w-[46rem]">
+                      <ChangelogView raw={latestRelease.body} />
+                    </div>
+                  </ChangelogExpander>
+                </section>
+              </ExpressiveReveal>
+            )}
+
+            {/* Below the hero, sections separate by whitespace and tonal
+                steps, not by a stack of identical bordered cards. DOM
+                order is the job order on mobile and tablet (install,
+                details, history); on desktop the grid places the details
+                ledger in a sticky right rail beside install and history. */}
+            <div className="mt-14 flex flex-col gap-12 sm:mt-20 sm:gap-14 lg:mt-24 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-12 lg:gap-y-14">
+              <ExpressiveReveal
+                delay={0.06}
+                className="min-w-0 lg:col-start-1 lg:row-start-1"
+              >
+                <InstallGuidance minSdk={minSdk} />
+              </ExpressiveReveal>
+
               <ExpressiveReveal
                 delay={0.08}
-                className={`min-w-0 md:mx-auto md:w-full md:max-w-xl lg:mx-0 lg:max-w-none lg:col-start-2 lg:row-start-1 lg:self-start lg:sticky lg:top-24 ${
+                className={`min-w-0 md:mx-auto md:w-full md:max-w-2xl lg:col-start-2 lg:row-start-1 lg:mx-0 lg:max-w-none lg:self-start lg:sticky lg:top-24 ${
                   previousReleases.length > 0 ? "lg:row-span-2" : ""
                 }`}
               >
@@ -408,13 +456,6 @@ const Downloads = () => {
                 />
               </ExpressiveReveal>
 
-              <ExpressiveReveal
-                delay={0.06}
-                className="min-w-0 lg:col-start-1 lg:row-start-1"
-              >
-                <InstallGuidance minSdk={minSdk} />
-              </ExpressiveReveal>
-
               {previousReleases.length > 0 && (
                 <ExpressiveReveal
                   delay={0.08}
@@ -424,7 +465,7 @@ const Downloads = () => {
                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                       <h2
                         id="previous-releases-heading"
-                        className="font-display text-2xl font-bold tracking-tight text-on-surface sm:text-[28px]"
+                        className="m3-headline-small m3-headline-small-emphasized text-on-surface"
                       >
                         Previous releases
                       </h2>
@@ -440,7 +481,7 @@ const Downloads = () => {
                         <Symbol name="open_in_new" size={16} />
                       </m.a>
                     </div>
-                    <div className="mt-5 space-y-3">
+                    <div className="mt-6 divide-y divide-outline-variant/40 border-y border-outline-variant/40">
                       {previousReleases.map((release) => (
                         <ReleaseHistoryRow
                           key={release.tag_name}

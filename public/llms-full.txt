@@ -2032,6 +2032,15 @@ For a full build check:
 
 ### Living Widgets scroll and edge-case hardening pass
 
+- Video imports no longer fail with "No motion in that part of the
+  video" for clips that visibly move: motion is proven three ways —
+  dHash + mean-luminance deltas, mean absolute pixel difference between
+  consecutive/anchor frames, and finally the encoded frame files
+  themselves (byte fingerprints; only byte-identical frames reject).
+  The verdict runs in `finish()` after all encodes land, cover/hash
+  failures can no longer abort an import, and the codec window fails
+  fast to the retriever instead of decoding the wrong segment.
+
 - The editor is one scrolling list again (stage first, settings below):
   the previous fixed-stage layout starved the settings list to zero
   height on short/landscape screens, making most settings unreachable.
