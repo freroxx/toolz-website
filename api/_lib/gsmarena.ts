@@ -560,6 +560,11 @@ function scoreCandidate(dev: CatalogDevice, cleanQ: string, tokens: string[]): n
 
   const extraWords = Math.max(0, dev.model.split(/\s+/).length - tokens.length);
   score -= extraWords * 2;
+  // Full token coverage must always clear the match threshold: the
+  // extra-words penalty ranks shorter names among full matches, it must
+  // not disqualify them (ZTE RedMagic Astra query vs Tablet 3 Pro entry
+  // scored 98 and missed despite every token matching).
+  if (matchedWeight >= 100) score = Math.max(score, 100);
   return score;
 }
 
@@ -636,9 +641,27 @@ export async function discoverDeviceUrl(
       ];
       const uniqueKeys = [...new Set(keysToCheck)];
       const translations = await redis.mget<(string | null)[]>(...uniqueKeys);
+      let foundTranslation = false;
       for (const t of translations) {
         if (t && typeof t === 'string' && t.trim().length >= 2) {
           candidateQueries.push(t.trim());
+          foundTranslation = true;
+        }
+      }
+      // Codename-only input with no dictionary entry yet: learn codenames
+      // from already-cached payloads once (marker-gated, singleflight),
+      // then retry the translation lookup before giving up to search tiers.
+      const codenameLike =
+        /^[A-Za-z0-9][A-Za-z0-9-]{2,19}$/.test(cleanInput.trim()) &&
+        /\d/.test(cleanInput) &&
+        /[A-Za-z]/.test(cleanInput);
+      if (!foundTranslation && codenameLike) {
+        await backfillModelCodes(redis).catch(() => 0);
+        const retryVals = await redis.mget<(string | null)[]>(...uniqueKeys);
+        for (const t of retryVals ?? []) {
+          if (t && typeof t === 'string' && t.trim().length >= 2) {
+            candidateQueries.push(t.trim());
+          }
         }
       }
     } catch (e) {
@@ -998,6 +1021,110 @@ export function extractModelCodes(
   return [...codes];
 }
 
+/**
+ * Teach the device dictionary one payload's codenames (best effort).
+ * Used on cache hits so pre-existing payloads heal the dictionary without
+ * waiting for a seed backfill.
+ */
+export async function learnModelCodes(redis: Redis, payload: SpecPayload): Promise<void> {
+  try {
+    if (!payload.matched_device) return;
+    const codes = extractModelCodes(payload.specifications);
+    if (codes.length === 0) return;
+    const pipe = redis.pipeline();
+    for (const code of codes) {
+      pipe.set(`device:${code.toLowerCase()}`, payload.matched_device);
+    }
+    await pipe.exec();
+  } catch { /* dictionary learning is best effort */ }
+}
+
+const DICT_COMPLETE_KEY = 'device:codes:backfilled';
+const DICT_CURSOR_KEY = 'device:codes:cursor';
+let dictBackfillInFlight: Promise<number> | null = null;
+
+/**
+ * One-time resumable dictionary build from already-cached payloads.
+ * Singleflight per warm instance; marker-gated across instances.
+ */
+export function backfillModelCodes(redis: Redis): Promise<number> {
+  if (!dictBackfillInFlight) {
+    dictBackfillInFlight = backfillModelCodesInner(redis).finally(() => {
+      dictBackfillInFlight = null;
+    });
+  }
+  return dictBackfillInFlight;
+}
+
+async function backfillModelCodesInner(redis: Redis): Promise<number> {
+  const marker: unknown = await redis.get(DICT_COMPLETE_KEY).catch(() => null);
+  if (marker !== null && marker !== undefined && marker !== '') return 0;
+
+  const sliceStartedAt = Date.now();
+  const allKeys = (await scanKeys(redis, 'specs:url:*')).filter(Boolean).sort();
+
+  let cursorKey = '';
+  try {
+    const storedCursor: unknown = await redis.get(DICT_CURSOR_KEY);
+    if (typeof storedCursor === 'string') cursorKey = storedCursor;
+    else if (storedCursor !== null && storedCursor !== undefined) cursorKey = String(storedCursor);
+  } catch { /* start from the beginning on cursor read failure */ }
+
+  let startIdx = 0;
+  if (cursorKey) {
+    const atCursor = allKeys.indexOf(cursorKey);
+    if (atCursor >= 0) {
+      startIdx = atCursor + 1;
+    } else {
+      const firstAfter = allKeys.findIndex((key) => key > cursorKey);
+      startIdx = firstAfter >= 0 ? firstAfter : allKeys.length;
+    }
+  }
+
+  let written = 0;
+  let pipe = redis.pipeline();
+  let ops = 0;
+  let lastProcessedKey = cursorKey;
+
+  const flush = async (): Promise<void> => {
+    if (ops === 0) return;
+    await pipe.exec();
+    pipe = redis.pipeline();
+    ops = 0;
+  };
+
+  for (let i = startIdx; i < allKeys.length; i += 100) {
+    if (Date.now() - sliceStartedAt > 12_000) break;
+    const chunk = allKeys.slice(i, i + 100);
+    const rawPayloads = await redis.mget<unknown[]>(...chunk);
+    for (const raw of rawPayloads ?? []) {
+      const parsed = parseCachedPayload(raw);
+      if (!isValidPayload(parsed)) continue;
+      for (const code of extractModelCodes(parsed.specifications)) {
+        pipe.set(`device:${code.toLowerCase()}`, parsed.matched_device);
+        ops += 1;
+        written += 1;
+        if (ops >= 500) await flush();
+      }
+    }
+    await flush();
+    lastProcessedKey = chunk[chunk.length - 1] ?? lastProcessedKey;
+    if (lastProcessedKey) {
+      await redis.set(DICT_CURSOR_KEY, lastProcessedKey);
+    }
+  }
+
+  const scanComplete =
+    allKeys.length === 0 ||
+    startIdx >= allKeys.length ||
+    lastProcessedKey === allKeys[allKeys.length - 1];
+  if (scanComplete) {
+    await redis.set(DICT_COMPLETE_KEY, '1');
+    await redis.del(DICT_CURSOR_KEY).catch(() => {});
+  }
+  return written;
+}
+
 export async function writeSpecsCache(
   redis: Redis,
   payload: SpecsPayloadAlias,
@@ -1182,6 +1309,7 @@ export async function lookupSpecByModel(args: {
     if (!cached) return { status: 'miss' };
     const payload = parseCachedPayload(cached);
     if (isValidPayload(payload)) {
+      await learnModelCodes(redis, payload);
       return { status: 'hit', payload: { ...payload, cached: true } };
     }
     await redis.del(`specs:url:${deviceId}`).catch(() => {});

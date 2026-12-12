@@ -977,4 +977,75 @@ describe('discoverViaGsmarenaSearch + codename lookup', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('scores a full-token dictionary translation at or above threshold', () => {
+    const catalog = parseCatalogDevices([
+      { 62: 'ZTE' },
+      [[62, '13939', 'RedMagic Tablet 3 Pro', 'redmagic tablet3pro rmt3p', 'zte-nubia-red-magic-tablet-3-pro.jpg', 'RedMagic Astra']],
+    ]);
+    const match = searchCatalog(catalog, 'ZTE RedMagic Astra');
+    expect(match?.matchedName).toBe('ZTE RedMagic Tablet 3 Pro');
+  });
+
+  it('lazy-backfills codenames on a dictionary miss and resolves NP05J', async () => {
+    const fake = new FakeRedis();
+    fake.store.set(
+      'specs:url:13939',
+      JSON.stringify(
+        validPayload({
+          matched_device: 'ZTE RedMagic Astra',
+          specifications: {
+            Misc: { Models: 'NP05J' },
+            Display: { Type: 'OLED' },
+            Platform: { Chipset: 'Snapdragon 8 Elite' },
+          },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', routedFetch());
+    try {
+      const outcome = await lookupSpecByModel({
+        model: 'NP05J',
+        redis: asRedis(fake),
+        signal: new AbortController().signal,
+      });
+      expect(outcome.kind).toBe('hit');
+      if (outcome.kind === 'hit') {
+        expect(outcome.payload.matched_device).toBe('ZTE RedMagic Astra');
+      }
+      expect(fake.store.get('device:np05j')).toBe('ZTE RedMagic Astra');
+      expect(fake.store.get('device:codes:backfilled')).toBe('1');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('learns codenames on a Tier 1 cache hit', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('url_map:np05j', 'https://www.gsmarena.com/zte-nubia-red-magic-tablet-3-pro-13939.php');
+    fake.store.set(
+      'specs:url:13939',
+      JSON.stringify(
+        validPayload({
+          matched_device: 'ZTE RedMagic Astra',
+          specifications: {
+            Misc: { Models: 'NP05J' },
+            Display: { Type: 'OLED' },
+          },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', routedFetch());
+    try {
+      const outcome = await lookupSpecByModel({
+        model: 'NP05J',
+        redis: asRedis(fake),
+        signal: new AbortController().signal,
+      });
+      expect(outcome.kind).toBe('hit');
+      expect(fake.store.get('device:np05j')).toBe('ZTE RedMagic Astra');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
