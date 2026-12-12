@@ -20,6 +20,7 @@ import {
   releaseTokenLock,
   writeSpecsCache,
   discoverDeviceUrl,
+  discoverViaGsmarenaSearch,
   URL_MAP_TTL_SEC,
   type CatalogDevice,
 } from '../../api/_lib/gsmarena';
@@ -809,6 +810,82 @@ describe('lookupSpecById', () => {
       expect(outcome.kind).toBe('hit');
       const stored = JSON.parse(String(fake.store.get('specs:url:2001')));
       expect(stored.matched_device).toBe('Google Pixel 8');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('discoverViaGsmarenaSearch + codename lookup', () => {
+  const searchHtml = [
+    '<html><body><div class="makers"><ul>',
+    '<li><a href="zte-nubia-red-magic-tablet-3-pro-13939.php"><img src="https://fdn2.gsmarena.com/vv/bigpic/zte-nubia-red-magic-tablet-3-pro.jpg" />ZTE nubia RedMagic Tablet 3 Pro</a></li>',
+    '<li><a href="zte-axon-40-ultra-11500.php">ZTE Axon 40 Ultra</a></li>',
+    '</ul></div></body></html>',
+  ].join('');
+
+  const codenameCatalogJson = JSON.stringify([
+    { 62: 'ZTE' },
+    [[62, '13939', 'RedMagic Tablet 3 Pro', 'redmagic tablet3pro rmt3p', 'zte-nubia-red-magic-tablet-3-pro.jpg', 'RedMagic Astra']],
+  ]);
+
+  function devicePageHtml(): string {
+    return (
+      '<html><body><h1 class="specs-phone-name-title">ZTE RedMagic Astra</h1>' +
+      '<div id="specs-list">' +
+      '<table><tr><th>Display</th></tr>' +
+      '<tr><td class="ttl">Type</td><td class="nfo">OLED</td></tr>' +
+      '<tr><td class="ttl">Size</td><td class="nfo">9.06 inches</td></tr>' +
+      '<tr><td class="ttl">Resolution</td><td class="nfo">2056 x 2368</td></tr></table>' +
+      '<table><tr><th>Platform</th></tr>' +
+      '<tr><td class="ttl">Chipset</td><td class="nfo">Snapdragon 8 Elite</td></tr></table>' +
+      '</div></body></html>'
+    );
+  }
+
+  function routedFetch() {
+    return vi.fn(async (url: unknown) => {
+      const u = String(url);
+      if (u.includes('quicksearch')) {
+        return new Response(codenameCatalogJson, { status: 200 });
+      }
+      if (u.includes('res.php3')) {
+        return new Response(searchHtml, { status: 200 });
+      }
+      if (u.includes('13939')) {
+        return new Response(devicePageHtml(), { status: 200 });
+      }
+      return new Response('not found', { status: 404 });
+    });
+  }
+
+  it('returns the first device result for a codename with no catalog tokens', async () => {
+    vi.stubGlobal('fetch', routedFetch());
+    try {
+      const found = await discoverViaGsmarenaSearch('NP05J');
+      expect(found?.url).toBe('https://www.gsmarena.com/zte-nubia-red-magic-tablet-3-pro-13939.php');
+      expect(found?.matchedName).toContain('RedMagic Tablet 3 Pro');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('looks up NP05J end to end and indexes it under its devId', async () => {
+    const fake = new FakeRedis();
+    vi.stubGlobal('fetch', routedFetch());
+    try {
+      const outcome = await lookupSpecByModel({
+        model: 'NP05J',
+        redis: asRedis(fake),
+        signal: new AbortController().signal,
+      });
+      expect(outcome.kind).toBe('hit');
+      if (outcome.kind === 'hit') {
+        expect(outcome.payload.matched_device).toBe('ZTE RedMagic Astra');
+        expect(outcome.payload.specifications.Platform?.Chipset).toBe('Snapdragon 8 Elite');
+      }
+      const stored = JSON.parse(String(fake.store.get('specs:url:13939')));
+      expect(stored.matched_device).toBe('ZTE RedMagic Astra');
     } finally {
       vi.unstubAllGlobals();
     }

@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Redis } from '@upstash/redis';
-import { timingSafeEqualStr } from './_lib/auth.js';
+import { syncPasswordFromRequest, timingSafeEqualStr } from './_lib/auth.js';
 import { clientIp, guardAdminOrigin, methodGuard, sendError, sendJson } from './_lib/http.js';
 import { isAuthLocked, recordAuthFailure, clearAuthFailures } from './_lib/ratelimit.js';
 import { seedSpecsHandler } from './_lib/seed-specs.js';
@@ -118,7 +118,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return sendError(res, 403, 'Too many failed attempts. Try again later.');
   }
 
-  const providedPw = typeof req.body?.pw === 'string' ? req.body.pw.trim() : '';
+  const providedPw = syncPasswordFromRequest(req);
 
   if (!isCron) {
     if (!providedPw || !timingSafeEqualStr(providedPw, SYNC_PASSWORD.trim())) {

@@ -569,7 +569,7 @@ export function searchCatalog(catalog: readonly CatalogDevice[], queryStr: strin
 export async function discoverDeviceUrl(
   inputQuery: string,
   redis: Redis | null,
-  opts?: { catalog?: readonly CatalogDevice[] }
+  opts?: { catalog?: readonly CatalogDevice[]; signal?: AbortSignal }
 ): Promise<{ url: string; matchedName: string; image: string } | null> {
   let catalog: readonly CatalogDevice[];
   if (opts?.catalog) {
@@ -578,7 +578,8 @@ export async function discoverDeviceUrl(
     const rawCatalog = await getRawCatalog(redis);
     catalog = parseCatalogDevices(rawCatalog);
   }
-  if (catalog.length === 0) return null;
+  // Empty catalog: candidate scoring below simply finds nothing, and the
+  // GSMArena site-search fallback at the end still gets its chance.
 
   const cleanInput = inputQuery.trim();
   const candidateQueries: string[] = [];
@@ -658,7 +659,80 @@ export async function discoverDeviceUrl(
     };
   }
 
+  // Codename-only inputs (NP05J) share no tokens with catalog text, so
+  // catalog scoring can never match them. GSMArena's own site search
+  // indexes model numbers the quicksearch catalog omits; use it as the
+  // last discovery tier (proxy-capable fetch handles its challenge page).
+  const viaSearch = await discoverViaGsmarenaSearch(cleanInput, opts?.signal ?? null);
+  if (viaSearch) {
+    console.info(`[Discovery] Query "${inputQuery}" matched via GSMArena site search → ${viaSearch.matchedName}`);
+    return viaSearch;
+  }
+
   return null;
+}
+
+/**
+ * Last-resort discovery through GSMArena's site search (res.php3?sSearch=).
+ * Returns the first device result, preferring one whose link text or slug
+ * shares the normalized query. Null on challenge pages, fetch failures,
+ * or when no device-shaped result links are present.
+ */
+export async function discoverViaGsmarenaSearch(
+  input: string,
+  signal?: AbortSignal | null,
+): Promise<{ url: string; matchedName: string; image: string } | null> {
+  const q = input.trim();
+  if (q.length < 2) return null;
+  let result: FetchResult;
+  try {
+    result = await fetchHtml(
+      `https://www.gsmarena.com/res.php3?sSearch=${encodeURIComponent(q)}`,
+      signal ?? null,
+      { timeoutMs: 8_000 },
+    );
+  } catch {
+    return null;
+  }
+  if (!result.text || result.turnstile) return null;
+
+  const $ = cheerio.load(result.text);
+  interface SearchCandidate {
+    url: string;
+    name: string;
+    image: string;
+  }
+  const seen = new Set<string>();
+  const candidates: SearchCandidate[] = [];
+  $('a[href]').each((_, el) => {
+    const href = $(el).attr('href') ?? '';
+    const pathPart = href.split(/[?#]/)[0].replace(/^\.\//, '').replace(/^\//, '');
+    if (!/^[a-z0-9-]+-\d+\.php$/i.test(pathPart)) return;
+    const url = `https://www.gsmarena.com/${pathPart}`;
+    if (!getDeviceId(url) || seen.has(url)) return;
+    seen.add(url);
+    const text = $(el).text().replace(/\s+/g, ' ').trim();
+    const imgSrc = $(el).find('img').first().attr('src') ?? '';
+    const image = imgSrc.startsWith('http')
+      ? imgSrc
+      : imgSrc.startsWith('//')
+        ? `https:${imgSrc}`
+        : imgSrc
+          ? `https://www.gsmarena.com/${imgSrc.replace(/^\//, '')}`
+          : '';
+    candidates.push({ url, name: text, image });
+  });
+  if (candidates.length === 0) return null;
+
+  const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const qn = norm(q);
+  const preferred =
+    candidates.find((c) => qn && norm(`${c.name} ${c.url}`).includes(qn)) ?? candidates[0];
+  return {
+    url: preferred.url,
+    matchedName: preferred.name || preferred.url,
+    image: preferred.image,
+  };
 }
 
 export function parseSpecPage(html: string): ExtractionResult {
@@ -1171,7 +1245,10 @@ export async function lookupSpecByModel(args: {
 
     if (!targetDeviceUrl) {
       const catalog = await loadCatalogOnce();
-      const discovery = await discoverDeviceUrl(cleanInput, redis, { catalog });
+      const discovery = await discoverDeviceUrl(cleanInput, redis, {
+        catalog,
+        signal: args.signal,
+      });
       if (discovery) {
         targetDeviceUrl = discovery.url;
         matchedDeviceName = discovery.matchedName;
