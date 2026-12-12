@@ -57,11 +57,6 @@ export function DownloadDetails({ minSdk, license, packageId }: DownloadDetailsP
           </dd>
         </div>
       </dl>
-
-      <p className="m3-body-medium mt-5 text-on-surface-variant">
-        Every APK on this page comes from a public release in that
-        repository.
-      </p>
     </section>
   );
 }

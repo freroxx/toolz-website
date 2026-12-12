@@ -22,7 +22,6 @@ import { DASH_MOTION, PRESS_SPRING } from "@/lib/motion";
 import { AbiSelector } from "@/components/downloads/AbiSelector";
 import { ChangelogExpander } from "@/components/downloads/ChangelogExpander";
 import { DownloadDetails } from "@/components/downloads/DownloadDetails";
-import { InstallGuidance } from "@/components/downloads/InstallGuidance";
 import { ReleaseHistoryRow } from "@/components/downloads/ReleaseHistoryRow";
 import { StickyDownloadBar } from "@/components/downloads/StickyDownloadBar";
 import { FOCUS_RING } from "@/components/downloads/styles";
@@ -41,15 +40,7 @@ function formatPublishedLabel(iso: string | undefined): string {
   });
 }
 
-/** Generic guidance per ABI, rendered only for ABIs that ship in the
- * selected release. The selector component owns the options; the page
- * owns this sentence beside them. */
-const ABI_GUIDANCE: Partial<Record<Abi, string>> = {
-  "arm64-v8a": "arm64-v8a fits most Android phones today.",
-  "armeabi-v7a": "Choose armeabi-v7a only for an older 32-bit device.",
-  x86_64: "Choose x86_64 only for a 64-bit emulator.",
-  x86: "Choose x86 only for a 32-bit emulator.",
-};
+
 
 /** "v1.1.8" from a tag; falls back to the raw tag when it has no version. */
 function displayVersion(tag: string): string {
@@ -73,7 +64,7 @@ const Downloads = () => {
   } = useGithubDownloads();
   const reduceMotion = useReducedMotion();
   const [selectedAbi, setSelectedAbi] = useState<Abi | null>(null);
-  const [latestChangelogOpen, setLatestChangelogOpen] = useState(true);
+  const [latestChangelogOpen, setLatestChangelogOpen] = useState(false);
   const latestChangelogId = `latest-changelog-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const latestChangelogButtonId = `${latestChangelogId}-button`;
 
@@ -108,26 +99,8 @@ const Downloads = () => {
         .filter(Boolean)
         .join(" · ")})`
     : "";
-  const latestPublishedLabel = latestRelease
-    ? formatPublishedLabel(latestRelease.published_at)
-    : "";
-  const latestHits = latestRelease ? apkDownloadTotal(latestRelease) : 0;
-  const latestMeta = latestRelease
-    ? [
-        latestPublishedLabel ? `Published ${latestPublishedLabel}` : "",
-        `${androidVersionLabel(minSdk)} (API ${minSdk})`,
-        selectedSize ? `APK size ${selectedSize}` : "",
-        latestHits > 0 ? `${latestHits.toLocaleString()} downloads` : "",
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : "";
-
-  const detectedBuildPresent = latestApks.some((apk) => apk.abi === detectedAbi);
-  const abiGuidanceText = latestApks
-    .map((apk) => ABI_GUIDANCE[apk.abi])
-    .filter(Boolean)
-    .join(" ");
+  // Published date and per-release totals stay available via the history
+  // rows below; the hero no longer repeats them as a meta paragraph.
 
   const showStickyBar = Boolean(selectedApk && !isLoading && !isError);
 
@@ -320,12 +293,6 @@ const Downloads = () => {
                     )}
                   </span>
                 </div>
-                {latestMeta && (
-                  <p className="mt-3 max-w-2xl text-sm leading-relaxed tabular-nums text-on-surface-variant sm:mt-4 sm:text-base">
-                    {latestMeta}
-                  </p>
-                )}
-
                 {selectedApk ? (
                   <>
                     <h3
@@ -342,22 +309,7 @@ const Downloads = () => {
                         onSelect={setSelectedAbi}
                         headingId="abi-selector-heading"
                       />
-                      {(detectedBuildPresent || abiGuidanceText) && (
-                        <p className="mt-4 max-w-2xl text-sm leading-relaxed text-on-surface-variant sm:mt-5">
-                          {detectedBuildPresent && selectedApk && (
-                            <>
-                              This device was detected as{" "}
-                              <strong className="font-semibold text-on-surface">
-                                {detectedAbi}
-                              </strong>
-                              {selectedApk.abi === detectedAbi
-                                ? ", and that build is selected."
-                                : "."}{" "}
-                            </>
-                          )}
-                          {abiGuidanceText}
-                        </p>
-                      )}
+
                     </div>
 
                     {/* One filled accent per viewport: the download. The
@@ -396,6 +348,9 @@ const Downloads = () => {
                         <Symbol name="open_in_new" size={18} />
                       </m.a>
                     </div>
+                    <p className="mt-4 text-sm leading-relaxed text-on-surface-variant">
+                      {androidVersionLabel(minSdk)}. After downloading, tap the APK to install it.
+                    </p>
                   </>
                 ) : (
                   <div className="mt-9 flex flex-col gap-4 rounded-[24px] bg-surface-container p-5 sm:mt-11 sm:flex-row sm:items-center sm:justify-between sm:p-6">
@@ -463,18 +418,9 @@ const Downloads = () => {
               </ExpressiveReveal>
             )}
 
-            {/* Below the hero, sections separate by whitespace and tonal
-                steps, not by a stack of identical bordered cards. DOM
-                order is the job order on mobile and tablet (install,
-                details, history); on desktop the grid places the details
-                ledger in a sticky right rail beside install and history. */}
-            <div className="mt-14 flex flex-col gap-12 sm:mt-20 sm:gap-14 lg:mt-24 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-12 lg:gap-y-14">
-              <ExpressiveReveal
-                delay={0.06}
-                className="min-w-0 lg:col-start-1 lg:row-start-1"
-              >
-                <InstallGuidance minSdk={minSdk} />
-              </ExpressiveReveal>
+            {/* Below the hero: history in the left column, details ledger
+                as a sticky right rail on desktop. */}
+            <div className="mt-10 flex flex-col gap-10 sm:mt-14 sm:gap-12 lg:mt-16 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-12 lg:gap-y-12">
 
               <ExpressiveReveal
                 delay={0.08}
@@ -488,7 +434,7 @@ const Downloads = () => {
               {previousReleases.length > 0 && (
                 <ExpressiveReveal
                   delay={0.08}
-                  className="min-w-0 lg:col-start-1 lg:row-start-2"
+                  className="min-w-0 lg:col-start-1"
                 >
                   <section aria-labelledby="previous-releases-heading">
                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
