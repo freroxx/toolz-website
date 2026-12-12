@@ -772,6 +772,39 @@ describe('lookupSpecById', () => {
     }
   });
 
+  it('learns codename dictionary entries on a cache hit', async () => {
+    const fake = new FakeRedis();
+    fake.store.set(
+      'specs:url:2001',
+      JSON.stringify(
+        validPayload({
+          matched_device: 'ZTE RedMagic Astra',
+          specifications: {
+            Misc: { Models: 'NP05J' },
+            Display: { Type: 'OLED' },
+          },
+        }),
+      ),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('fetch must not run on a cache hit');
+      }),
+    );
+    try {
+      const outcome = await lookupSpecById({
+        entry: pixelEntry,
+        redis: asRedis(fake),
+        signal: new AbortController().signal,
+      });
+      expect(outcome.kind).toBe('hit');
+      expect(fake.store.get('device:np05j')).toBe('ZTE RedMagic Astra');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('extracts on a cache miss and writes payload plus index entry', async () => {
     const fake = new FakeRedis();
     const fetchMock = vi.fn(async () => new Response(byIdPageHtml(), { status: 200 }));

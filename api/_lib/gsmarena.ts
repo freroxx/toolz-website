@@ -1415,6 +1415,18 @@ export async function lookupSpecById(args: {
     if (cached == null) return null;
     const parsed = parseCachedPayload(cached);
     if (isValidPayload(parsed)) {
+      // Self-heal the codename dictionary from cached payloads too: a by-id
+      // hit on a pre-fix payload still teaches device:<code> mappings.
+      try {
+        const codes = extractModelCodes(parsed.specifications);
+        if (codes.length > 0) {
+          const pipe = redis.pipeline();
+          for (const code of codes) {
+            pipe.set(`device:${code.toLowerCase()}`, parsed.matched_device);
+          }
+          await pipe.exec();
+        }
+      } catch { /* dictionary learning is best effort */ }
       return { ...parsed, cached: true };
     }
     await redis.del(`specs:url:${devId}`).catch(() => {});
