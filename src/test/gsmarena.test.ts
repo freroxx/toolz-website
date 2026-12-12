@@ -4,6 +4,7 @@ import type { Redis } from '@upstash/redis';
 import {
   buildCatalogDeviceUrl,
   extractDeviceSpecs,
+  extractModelCodes,
   getDeviceId,
   getRawCatalog,
   isTurnstile,
@@ -813,6 +814,59 @@ describe('lookupSpecById', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('extractModelCodes + dictionary writes', () => {
+  it('extracts letter+digit codes from Misc Models', () => {
+    expect(
+      extractModelCodes({
+        Misc: { Colors: 'Eclipse Black, Starfrost', Models: 'NP05J, NP05JX', Price: 'About 500 EUR' },
+      }),
+    ).toEqual(['NP05J', 'NP05JX']);
+  });
+
+  it('ignores codes without digits or letters and other sections', () => {
+    expect(
+      extractModelCodes({
+        Misc: { Models: 'Black, 12345, SM-S928B', Colors: 'NP05J' },
+        Network: { Models: 'XX1' },
+      }),
+    ).toEqual(['SM-S928B', 'XX1']);
+  });
+
+  it('writeSpecsCache stores device:<code> dictionary entries', async () => {
+    const fake = new FakeRedis();
+    const payload = validPayload({
+      matched_device: 'ZTE RedMagic Astra',
+      search_query: 'NP05J',
+      specifications: {
+        Misc: { Models: 'NP05J', Colors: 'Black' },
+        Display: { Type: 'OLED' },
+      },
+    }) as never;
+    await writeSpecsCache(
+      asRedis(fake),
+      payload,
+      'https://www.gsmarena.com/zte-nubia-red-magic-tablet-3-pro-13939.php',
+    );
+    expect(fake.store.get('device:np05j')).toBe('ZTE RedMagic Astra');
+  });
+});
+
+describe('compact search matching', () => {
+  it('finds Galaxy S24 Ultra from spacing-free input', () => {
+    const match = searchCatalog(catalogFixture(), 'galaxys24ultra');
+    expect(match?.matchedName).toBe('Samsung Galaxy S24 Ultra');
+  });
+
+  it('finds iPhone 16 from iphone16 input', () => {
+    const catalog = parseCatalogDevices([
+      { 1: 'Apple' },
+      [[1, '13317', 'iPhone 16', 'iphone16 apple', 'apple-iphone-16.jpg', '']],
+    ]);
+    const match = searchCatalog(catalog, 'iphone16');
+    expect(match?.matchedName).toBe('Apple iPhone 16');
   });
 });
 

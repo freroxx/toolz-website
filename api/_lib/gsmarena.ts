@@ -484,6 +484,17 @@ function cachedCandidateTokenSet(dev: CatalogDevice): Set<string> {
   return set;
 }
 
+const candidateCompactCache = new WeakMap<CatalogDevice, string>();
+
+function cachedCompactSearchable(dev: CatalogDevice): string {
+  let compact = candidateCompactCache.get(dev);
+  if (!compact) {
+    compact = dev.searchable.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    candidateCompactCache.set(dev, compact);
+  }
+  return compact;
+}
+
 function scoreCandidate(dev: CatalogDevice, cleanQ: string, tokens: string[]): number {
   const searchable = dev.searchable.toLowerCase();
   const candidateTokens = cachedCandidateTokenSet(dev);
@@ -519,11 +530,23 @@ function scoreCandidate(dev: CatalogDevice, cleanQ: string, tokens: string[]): n
   // Exact digit-token eligibility is kept on purpose: allowing a prefix-only
   // digit match would make OnePlus 12 match a lone 12R entry. Prefix points
   // only help candidates that already have at least one exact digit token.
+  // Exception: spacing-free input whose whole compact form appears in the
+  // candidate (galaxys24ultra, iphone16) is eligible at full token weight,
+  // because the user typed the name without spaces rather than a neighbor.
   const hasDigitToken = tokens.some((t) => /\d/.test(t));
-  if (hasDigitToken && exactDigitMatches === 0) return 0;
+  const compactQuery = tokens.join('');
+  // Single-token spacing-free input only: a spaced query like "oneplus 12"
+  // must keep exact digit eligibility so it cannot match a lone 12R entry.
+  const compactContains =
+    tokens.length === 1 &&
+    compactQuery.length >= 4 &&
+    cachedCompactSearchable(dev).includes(compactQuery);
+  if (hasDigitToken && exactDigitMatches === 0 && !compactContains) return 0;
+  if (compactContains && matchedWeight < perTokenWeight) matchedWeight = perTokenWeight;
 
   const fullLower = dev.fullName.toLowerCase();
   let score = matchedWeight;
+  if (compactContains) score += 200;
 
   if (cleanQ === fullLower) {
     score += 2000;
@@ -945,6 +968,36 @@ function isValidTargetUrl(url: unknown): url is string {
   }
 }
 
+/**
+ * Model codenames declared on the spec page itself (Misc > Models), e.g.
+ * NP05J for the ZTE RedMagic Astra. These feed the device:* dictionary so
+ * codename lookups (app Build.MODEL, /specs search) resolve by translation
+ * instead of fuzzy token search. Only letter+digit tokens qualify.
+ */
+export function extractModelCodes(
+  specifications: Record<string, Record<string, string>> | null | undefined,
+): string[] {
+  if (!specifications) return [];
+  const codes = new Set<string>();
+  for (const rows of Object.values(specifications)) {
+    if (!rows) continue;
+    for (const [key, value] of Object.entries(rows)) {
+      if (!/models?/i.test(key)) continue;
+      for (const part of String(value).split(/[,;]/)) {
+        const token = part.trim();
+        if (
+          /^[A-Za-z0-9][A-Za-z0-9-]{1,19}$/.test(token) &&
+          /\d/.test(token) &&
+          /[A-Za-z]/.test(token)
+        ) {
+          codes.add(token);
+        }
+      }
+    }
+  }
+  return [...codes];
+}
+
 export async function writeSpecsCache(
   redis: Redis,
   payload: SpecsPayloadAlias,
@@ -986,6 +1039,13 @@ export async function writeSpecsCache(
     }
   };
 
+  const addDictionaryWrites = (pipe: ReturnType<Redis['pipeline']>): void => {
+    if (!matchedDevice) return;
+    for (const code of extractModelCodes(payload.specifications)) {
+      pipe.set(`device:${code.toLowerCase()}`, matchedDevice);
+    }
+  };
+
   if (opts?.nx && deviceId) {
     let won = false;
     try {
@@ -1003,6 +1063,7 @@ export async function writeSpecsCache(
     const pipe = redis.pipeline();
     addUrlMapWrites(pipe);
     addIndexWrites(pipe);
+    addDictionaryWrites(pipe);
     await pipe.exec().catch((e) => console.error('[Cache] Pipeline write failed:', e));
     return { written: true };
   }
@@ -1013,6 +1074,7 @@ export async function writeSpecsCache(
   }
   addUrlMapWrites(pipe);
   addIndexWrites(pipe);
+  addDictionaryWrites(pipe);
   await pipe.exec().catch((e) => console.error('[Cache] Pipeline write failed:', e));
   return { written: true };
 }

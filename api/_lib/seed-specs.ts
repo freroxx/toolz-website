@@ -11,6 +11,7 @@ import {
   buildCatalogDeviceUrl,
   buildSpecsPayload,
   extractDeviceSpecs,
+  extractModelCodes,
   getDeviceId,
   getRawCatalog,
   parseCatalogDevices,
@@ -33,6 +34,8 @@ const INDEX_KEY = 'specs:index';
 const INDEX_NAMES_KEY = 'specs:index_names';
 const INDEX_COMPLETE_KEY = 'specs:index:complete';
 const BACKFILL_CURSOR_KEY = 'specs:index:backfill_cursor';
+const DICT_COMPLETE_KEY = 'device:codes:backfilled';
+const DICT_CURSOR_KEY = 'device:codes:cursor';
 const TIME_BUDGET_MS = 18_000;
 const FETCH_TIMEOUT_MS = 7_000;
 const USER_LOCK_TTL_SEC = 15;
@@ -154,6 +157,84 @@ async function backfillIndex(redis: Redis): Promise<number> {
 // deployment stays within the Hobby plan function limit (12 max). Behavior,
 // auth, mutex, cooldown, cursor, and stats are unchanged from the former
 // standalone /api/seed-specs endpoint.
+// One-time codename dictionary build from already-cached payloads: every
+// Misc > Models code on a stored spec sheet becomes device:<code> ->
+// matched_device, so codename lookups resolve by translation afterwards.
+// Resumable via cursor, time-sliced like the index backfill.
+async function backfillModelCodes(redis: Redis): Promise<number> {
+  const marker: unknown = await redis.get(DICT_COMPLETE_KEY).catch(() => null);
+  if (marker !== null && marker !== undefined && marker !== '') return 0;
+
+  const sliceStartedAt = Date.now();
+  const allKeys = (await scanKeys(redis, 'specs:url:*')).filter(Boolean).sort();
+
+  let cursorKey = '';
+  try {
+    const storedCursor: unknown = await redis.get(DICT_CURSOR_KEY);
+    if (typeof storedCursor === 'string') cursorKey = storedCursor;
+    else if (storedCursor !== null && storedCursor !== undefined) cursorKey = String(storedCursor);
+  } catch { /* start from the beginning on cursor read failure */ }
+
+  let startIdx = 0;
+  if (cursorKey) {
+    const atCursor = allKeys.indexOf(cursorKey);
+    if (atCursor >= 0) {
+      startIdx = atCursor + 1;
+    } else {
+      const firstAfter = allKeys.findIndex((key) => key > cursorKey);
+      startIdx = firstAfter >= 0 ? firstAfter : allKeys.length;
+    }
+  }
+
+  let written = 0;
+  let pipe = redis.pipeline();
+  let ops = 0;
+  let lastProcessedKey = cursorKey;
+
+  const flush = async (): Promise<void> => {
+    if (ops === 0) return;
+    await pipe.exec();
+    pipe = redis.pipeline();
+    ops = 0;
+  };
+
+  for (let i = startIdx; i < allKeys.length; i += BACKFILL_MGET_BATCH) {
+    if (Date.now() - sliceStartedAt > BACKFILL_TIME_SLICE_MS) break;
+    const chunk = allKeys.slice(i, i + BACKFILL_MGET_BATCH);
+    const rawPayloads = await redis.mget<unknown[]>(...chunk);
+    for (const raw of rawPayloads ?? []) {
+      const payload = parseStoredPayload(raw);
+      if (!payload) continue;
+      const matched = payload.matched_device;
+      if (typeof matched !== 'string' || !matched.trim()) continue;
+      const specs = payload.specifications;
+      if (!specs || typeof specs !== 'object') continue;
+      const codes = extractModelCodes(specs as Record<string, Record<string, string>>);
+      for (const code of codes) {
+        pipe.set(`device:${code.toLowerCase()}`, matched);
+        ops += 1;
+        written += 1;
+        if (ops >= BACKFILL_PIPELINE_OPS) await flush();
+      }
+    }
+    await flush();
+    lastProcessedKey = chunk[chunk.length - 1] ?? lastProcessedKey;
+    if (lastProcessedKey) {
+      await redis.set(DICT_CURSOR_KEY, lastProcessedKey);
+    }
+  }
+
+  const scanComplete =
+    allKeys.length === 0 ||
+    startIdx >= allKeys.length ||
+    lastProcessedKey === allKeys[allKeys.length - 1];
+  if (scanComplete) {
+    await redis.set(DICT_COMPLETE_KEY, '1');
+    await redis.del(DICT_CURSOR_KEY).catch(() => {});
+  }
+  return written;
+}
+
 export async function seedSpecsHandler(req: VercelRequest, res: VercelResponse) {
   if (guardAdminOrigin(req, res)) return;
   if (!methodGuard(req, res, ['GET', 'POST'])) return;
@@ -230,6 +311,11 @@ export async function seedSpecsHandler(req: VercelRequest, res: VercelResponse) 
     const indexMarker: unknown = await redis.get(INDEX_COMPLETE_KEY);
     if (indexMarker === null || indexMarker === undefined || indexMarker === '') {
       backfilled = await backfillIndex(redis);
+    }
+    try {
+      await backfillModelCodes(redis);
+    } catch (e) {
+      console.error('[seed-specs] model code backfill failed:', e);
     }
 
     const cursorRaw: unknown = await redis.get(CURSOR_KEY);

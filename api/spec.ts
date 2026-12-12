@@ -214,6 +214,53 @@ function normalizeSearchText(value: string): string {
   return value.toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+export function compactSearchText(value: string): string {
+  return normalizeSearchText(value).replace(/ /g, '');
+}
+
+function editDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+  let prev: number[] = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const cur: number[] = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      cur.push(Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/**
+ * forgiving query match for catalog and enriched segments: case, spacing,
+ * hyphen variants, missing spaces (compact substring), token prefixes, and
+ * one-edit typos on longer tokens all count as guesses users actually type.
+ */
+export function fuzzyTokenMatch(query: string, candidate: string): boolean {
+  const qNorm = normalizeSearchText(query);
+  if (!qNorm) return true;
+  const cNorm = normalizeSearchText(candidate);
+  if (!cNorm) return false;
+  if (cNorm.includes(qNorm)) return true;
+  const qc = qNorm.replace(/ /g, '');
+  if (qc.length >= 4 && cNorm.replace(/ /g, '').includes(qc)) return true;
+  const qTokens = qNorm.split(' ').filter(Boolean);
+  const cTokens = cNorm.split(' ').filter(Boolean);
+  const cSet = new Set(cTokens);
+  return qTokens.every((t) => {
+    if (cSet.has(t)) return true;
+    if (cTokens.some((ct) => ct.startsWith(t))) return true;
+    // Reverse prefix only for alphabetic tokens of substance: a digit token
+    // like "10" must never match candidate token "1" by containment.
+    if (!/\d/.test(t) && cTokens.some((ct) => ct.length >= 3 && t.startsWith(ct))) return true;
+    if (t.length >= 5) return cTokens.some((ct) => editDistance(t, ct) <= 1);
+    return false;
+  });
+}
+
 function indexMemberName(member: string): string {
   const idx = member.lastIndexOf('|');
   return idx >= 0 ? member.slice(0, idx) : member;
@@ -446,7 +493,7 @@ async function resolveCatalogIndex(args: {
 
   // Codename searches (SM-S928B, device codes) resolve through the device
   // dictionary synced by sync-devices, mirroring specs discovery variants.
-  const translatedNorm = new Set<string>();
+  const translatedNames: string[] = [];
   if (args.redis && args.activeQuery) {
     const rawLower = args.activeQuery.toLowerCase();
     const variants = new Set([
@@ -460,7 +507,7 @@ async function resolveCatalogIndex(args: {
       try {
         const vals = (await args.redis.mget(...dictKeys)) as unknown[];
         for (const v of vals ?? []) {
-          if (typeof v === 'string' && v.trim()) translatedNorm.add(normalizeSearchText(v));
+          if (typeof v === 'string' && v.trim()) translatedNames.push(v.trim());
         }
       } catch { /* dictionary translation is best effort */ }
     }
@@ -476,13 +523,13 @@ async function resolveCatalogIndex(args: {
     if (/^\d{1,10}$/.test(trimmedQuery) && String(entry.devId ?? '') === trimmedQuery) {
       return true;
     }
-    const q = args.normalizedQuery;
-    const fullNameNorm = normalizeSearchText(String(entry.fullName ?? ''));
-    return (
-      normalizeSearchText(String(entry.searchable ?? '')).includes(q) ||
-      fullNameNorm.includes(q) ||
-      translatedNorm.has(fullNameNorm)
-    );
+    const candidateText = `${String(entry.fullName ?? '')} ${String(entry.searchable ?? '')}`;
+    if (fuzzyTokenMatch(args.activeQuery, candidateText)) return true;
+    // Dictionary translations (codename to market name) match fuzzily too:
+    // the dictionary value may be the page name while the catalog name
+    // differs (ZTE RedMagic Astra vs RedMagic Tablet 3 Pro), with the
+    // shared tokens living in searchable/altName text.
+    return translatedNames.some((t) => fuzzyTokenMatch(t, candidateText));
   });
 
   filtered.sort((a, b) => {
@@ -633,9 +680,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const matchesQuery = (dev: SpecPayload): boolean => {
       if (!activeQuery) return true;
-      const title = (dev.matched_device || '').toLowerCase();
-      const queryStr = (dev.search_query || '').toLowerCase();
-      return title.includes(cleanQ) || queryStr.includes(cleanQ);
+      return fuzzyTokenMatch(activeQuery, `${dev.matched_device || ''} ${dev.search_query || ''}`);
     };
     const matchesBrand = (dev: SpecPayload): boolean =>
       !brandFilter ||
@@ -643,7 +688,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const matchesBrandByName = (name: string): boolean =>
       !brandFilter || brandMatchesFilter(getBrand(name), brandFilter);
     const matchesQueryByName = (name: string): boolean =>
-      !activeQuery || normalizeSearchText(name).includes(normalizedQ);
+      !activeQuery || fuzzyTokenMatch(activeQuery, name);
 
     // Fetch a missed query via /api/specs (which caches specs:url:*), then
     // apply the brand filter. totalInRedis only grows when the fetched
