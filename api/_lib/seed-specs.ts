@@ -1,7 +1,12 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Redis } from '@upstash/redis';
 import crypto from 'crypto';
-import { syncPasswordFromRequest, timingSafeEqualStr } from './auth.js';
+import {
+  syncAdminCsrfValid,
+  syncPasswordFromRequest,
+  timingSafeEqualStr,
+  validateSyncAdminSession,
+} from './auth.js';
 import {
   buildCatalogDeviceUrl,
   buildSpecsPayload,
@@ -168,13 +173,19 @@ export async function seedSpecsHandler(req: VercelRequest, res: VercelResponse) 
       timingSafeEqualStr(authHeader, `Bearer ${process.env.CRON_SECRET}`),
   );
 
-  if (!isCron && (await isAuthLocked(redis, 'sync-specs', ip))) {
+  const cookieSession = isCron
+    ? null
+    : await validateSyncAdminSession(req, redis).catch(() => null);
+  const cookieOk = Boolean(cookieSession && cookieSession.ok);
+  const cookieCsrf = cookieSession?.ok ? cookieSession.csrf : '';
+
+  if (!isCron && !cookieOk && (await isAuthLocked(redis, 'sync-specs', ip))) {
     return sendError(res, 403, 'Too many failed attempts. Try again later.');
   }
 
   const providedPw = syncPasswordFromRequest(req);
 
-  if (!isCron) {
+  if (!isCron && !cookieOk) {
     if (!providedPw || !timingSafeEqualStr(providedPw, SYNC_PASSWORD.trim())) {
       console.error(
         `[seed-specs] auth failed cronSecretSet=${Boolean(process.env.CRON_SECRET)} providedPasswordMissing=${!providedPw} authHeaderPresent=${typeof authHeader === 'string' && authHeader.length > 0}`,
@@ -183,6 +194,10 @@ export async function seedSpecsHandler(req: VercelRequest, res: VercelResponse) 
       return sendError(res, 401, 'Authentication failed');
     }
     await clearAuthFailures(redis, 'sync-specs', ip);
+  }
+
+  if (cookieOk && req.method === 'POST' && !syncAdminCsrfValid(req, cookieCsrf)) {
+    return sendError(res, 403, 'Invalid CSRF token');
   }
 
   const startedAt = Date.now();

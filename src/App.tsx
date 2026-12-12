@@ -20,6 +20,7 @@ const CookiePolicy = lazy(() => import("./pages/CookiePolicy"));
 const AdminNews = lazy(() => import("./pages/AdminNews"));
 const AdminSkins = lazy(() => import("./pages/AdminSkins"));
 const DeviceFinder = lazy(() => import("./pages/DeviceFinder"));
+const AdminSync = lazy(() => import("./pages/AdminSync"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 const queryClient = new QueryClient();
@@ -126,6 +127,7 @@ const App = () => (
                   <Route path="/admin/news" element={<AdminNews />} />
                   <Route path="/admin/skins" element={<AdminSkins />} />
                   <Route path="/admin/device-finder" element={<DeviceFinder />} />
+                  <Route path="/admin/sync" element={<AdminSync />} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Suspense>

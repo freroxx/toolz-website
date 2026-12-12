@@ -96,7 +96,7 @@ const ROUTES: Record<string, RouteMeta> = {
   },
 };
 
-const ADMIN_ROUTES = ["/admin/news", "/admin/skins", "/admin/device-finder"];
+const ADMIN_ROUTES = ["/admin/news", "/admin/skins", "/admin/device-finder", "/admin/sync"];
 
 type DocMetaState =
   | { slug: string; title: string; description: string }

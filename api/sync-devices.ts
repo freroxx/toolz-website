@@ -1,11 +1,18 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Redis } from '@upstash/redis';
-import { syncPasswordFromRequest, timingSafeEqualStr } from './_lib/auth.js';
+import {
+  clearSyncAdminSession,
+  issueSyncAdminSession,
+  syncAdminCsrfValid,
+  syncPasswordFromRequest,
+  timingSafeEqualStr,
+  validateSyncAdminSession,
+} from './_lib/auth.js';
 import { clientIp, guardAdminOrigin, methodGuard, sendError, sendJson } from './_lib/http.js';
 import { isAuthLocked, recordAuthFailure, clearAuthFailures } from './_lib/ratelimit.js';
 import { seedSpecsHandler } from './_lib/seed-specs.js';
 import { handleBotAction } from './_lib/device-bot.js';
-import { getRawCatalog, parseCatalogDevices } from './_lib/gsmarena.js';
+import { getRawCatalog, parseCatalogDevices, scanKeys } from './_lib/gsmarena.js';
 
 const BRAND_ALIASES: Readonly<Record<string, string>> = {
   lge: 'lg',
@@ -106,6 +113,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const redis = Redis.fromEnv();
   const ip = clientIp(req);
+  const action = String(req.query.action ?? '');
+
+  // Logout is idempotent and needs no auth: clear whatever session cookie
+  // was presented, then expire it client-side.
+  if (action === 'logout') {
+    await clearSyncAdminSession(req, res, redis);
+    return sendJson(res, 200, { ok: true });
+  }
 
   const authHeader = req.headers.authorization;
   const isCron = Boolean(
@@ -114,18 +129,80 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       timingSafeEqualStr(authHeader, `Bearer ${process.env.CRON_SECRET}`),
   );
 
-  if (!isCron && (await isAuthLocked(redis, 'sync-devices', ip))) {
+  const cookieSession = isCron
+    ? null
+    : await validateSyncAdminSession(req, redis).catch(() => null);
+  const cookieOk = Boolean(cookieSession && cookieSession.ok);
+  const cookieCsrf = cookieSession?.ok ? cookieSession.csrf : '';
+
+  if (!isCron && !cookieOk && (await isAuthLocked(redis, 'sync-devices', ip))) {
     return sendError(res, 403, 'Too many failed attempts. Try again later.');
   }
 
   const providedPw = syncPasswordFromRequest(req);
 
-  if (!isCron) {
+  if (!isCron && !cookieOk) {
     if (!providedPw || !timingSafeEqualStr(providedPw, SYNC_PASSWORD.trim())) {
       await recordAuthFailure(redis, 'sync-devices', ip);
       return sendError(res, 401, 'Authentication failed');
     }
     await clearAuthFailures(redis, 'sync-devices', ip);
+  }
+
+  // Cookie-authenticated mutations require the CSRF header (login exempt:
+  // it is the password proof itself). Password/cron paths are unaffected.
+  if (
+    cookieOk &&
+    req.method === 'POST' &&
+    action !== 'login' &&
+    !syncAdminCsrfValid(req, cookieCsrf)
+  ) {
+    return sendError(res, 403, 'Invalid CSRF token');
+  }
+
+  if (action === 'login') {
+    const csrf = cookieOk ? cookieCsrf : await issueSyncAdminSession(req, res, redis);
+    if (!csrf) return sendError(res, 500, 'Server configuration incomplete');
+    return sendJson(res, 200, { ok: true, csrf });
+  }
+
+  if (action === 'sync-state') {
+    const readJson = async (key: string): Promise<unknown> => {
+      try {
+        const raw: unknown = await redis.get(key);
+        if (typeof raw === 'string') {
+          try { return JSON.parse(raw); } catch { return null; }
+        }
+        return raw ?? null;
+      } catch {
+        return null;
+      }
+    };
+    const [lastSync, seedStats, cooldownRaw] = await Promise.all([
+      readJson('sync:stats'),
+      readJson('sync:gsm_stats'),
+      redis.get('sync_cooldown').catch(() => null),
+    ]);
+    let deviceKeys = 0;
+    try {
+      deviceKeys = (await scanKeys(redis, 'device:*')).length;
+    } catch { /* count is best effort */ }
+    let specsIndexMembers = 0;
+    try {
+      specsIndexMembers = Number(await redis.zcard('specs:index')) || 0;
+    } catch { /* best effort */ }
+    let specsIndexComplete = false;
+    try {
+      specsIndexComplete = Number(await redis.exists('specs:index:complete')) > 0;
+    } catch { /* best effort */ }
+    return sendJson(res, 200, {
+      lastSync,
+      seedStats,
+      cooldownActive: Boolean(cooldownRaw),
+      deviceKeys,
+      specsIndex: { members: specsIndexMembers, complete: specsIndexComplete },
+      csrf: cookieOk ? cookieCsrf : null,
+    });
   }
 
   // Device Finder bot actions (admin page loop). Auth above already passed
@@ -204,6 +281,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (chunkCount > 0) await pipe.exec();
   await redis.set('sync_cooldown', 'active', { ex: 120 });
+  await redis
+    .set(
+      'sync:stats',
+      JSON.stringify({
+        at: new Date().toISOString(),
+        processedKeys,
+        sourceDevices: rawDevices.length,
+        keptDevices,
+        excludedDevices,
+      }),
+      { ex: 90 * 86400 },
+    )
+    .catch(() => {});
 
   return sendJson(res, 200, {
     success: true,
