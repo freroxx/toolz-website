@@ -416,7 +416,7 @@ export async function seedSpecsHandler(req: VercelRequest, res: VercelResponse) 
         let extraction: ExtractionResult | null = null;
         let fetchFailed = false;
         try {
-          extraction = await extractDeviceSpecs(url, controller.signal, { directOnly: true });
+          extraction = await extractDeviceSpecs(url, controller.signal, { directOnly: true, redis });
         } catch (err) {
           fetchFailed = true;
           console.error('[seed-specs] extraction failed:', err);

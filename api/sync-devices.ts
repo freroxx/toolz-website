@@ -12,6 +12,7 @@ import { clientIp, guardAdminOrigin, methodGuard, sendError, sendJson } from './
 import { isAuthLocked, recordAuthFailure, clearAuthFailures } from './_lib/ratelimit.js';
 import { seedSpecsHandler } from './_lib/seed-specs.js';
 import { handleBotAction } from './_lib/device-bot.js';
+import { handleScraperAction } from './_lib/scraper-keys.js';
 import { getRawCatalog, parseCatalogDevices, scanKeys } from './_lib/gsmarena.js';
 
 const BRAND_ALIASES: Readonly<Record<string, string>> = {
@@ -210,6 +211,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const botAction = String(req.query.action ?? '');
   if (botAction.startsWith('bot-')) {
     if (await handleBotAction(req, res, redis, botAction)) return;
+  }
+
+  // ScraperAPI key pool admin (status, check jobs, cooldown reset/toggle).
+  // Same auth/CSRF gates as bot-* above; the daily due-check cron calls
+  // scraper-check with GET + CRON_SECRET bearer.
+  if (botAction.startsWith('scraper-')) {
+    if (await handleScraperAction(req, res, redis, botAction)) return;
+    return sendError(res, 404, 'Unknown scraper action');
   }
 
   const cooldown = await redis.get('sync_cooldown');

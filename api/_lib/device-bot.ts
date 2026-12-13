@@ -339,7 +339,7 @@ export async function handleBotAction(
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), SINGLE_FETCH_TIMEOUT_MS);
           try {
-            const extraction = await extractDeviceSpecs(url, controller.signal);
+            const extraction = await extractDeviceSpecs(url, controller.signal, { redis });
             if (!extraction.specifications || !hasEnoughSectionsLocal(extraction.specifications)) {
               result = 'failed';
               errorText = extraction.blocked

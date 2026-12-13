@@ -2,6 +2,15 @@ import type { Redis } from '@upstash/redis';
 import * as cheerio from 'cheerio';
 import { createHash, randomUUID } from 'node:crypto';
 import { rateLimited } from './ratelimit.js';
+import {
+  classifyScraperError,
+  eligibleKeyDefs,
+  getScraperPool,
+  recordKeyFailure,
+  recordKeySuccess,
+  sanitizeErrorSnippet,
+  type ScraperKeyDef,
+} from './scraper-keys.js';
 
 export interface SpecPayload {
   search_query: string;
@@ -158,7 +167,14 @@ export function isTurnstile(html: string): boolean {
   );
 }
 
-export type FetchResult = { text: string | null; status: number | null; turnstile?: boolean };
+export type FetchResult = {
+  text: string | null;
+  status: number | null;
+  turnstile?: boolean;
+  // Short slice of an error body (proxy failures only), used to classify
+  // why a ScraperAPI key failed. Never contains the key value.
+  errorSnippet?: string | null;
+};
 
 export async function readCappedText(resp: Response, maxBytes = MAX_FETCH_BYTES): Promise<string | null> {
   const len = Number(resp.headers?.get?.('content-length') || '');
@@ -196,15 +212,16 @@ export async function readCappedText(resp: Response, maxBytes = MAX_FETCH_BYTES)
 export async function fetchHtml(
   targetUrl: string,
   signal?: AbortSignal | null,
-  options?: { render?: boolean; timeoutMs?: number; forceProxy?: boolean; directOnly?: boolean }
+  options?: {
+    render?: boolean;
+    timeoutMs?: number;
+    forceProxy?: boolean;
+    directOnly?: boolean;
+    redis?: Redis | null;
+  }
 ): Promise<FetchResult> {
   const { render = false, timeoutMs = render ? 12_000 : 6_000, forceProxy = false, directOnly = false } = options ?? {};
-
-  const proxyKeys = [
-    process.env.SCRAPER_API_KEY,
-    process.env.SCRAPER_API_KEY_1,
-    process.env.SCRAPER_API_KEY_2,
-  ].filter(Boolean) as string[];
+  const redis = options?.redis ?? null;
 
   let lastStatus: number | null = null;
   let sawTurnstile = false;
@@ -252,7 +269,9 @@ export async function fetchHtml(
       const text = await readCappedText(resp);
       if (text === null) return { text: null, status: resp.status };
 
-      if (!resp.ok) return { text: null, status: resp.status };
+      if (!resp.ok) {
+        return { text: null, status: resp.status, errorSnippet: text.slice(0, 500) };
+      }
       if (isTurnstile(text)) {
         sawTurnstile = true;
         return { text, status: resp.status, turnstile: true };
@@ -273,15 +292,55 @@ export async function fetchHtml(
     return { text: null, status: null };
   }
 
-  for (const key of proxyKeys) {
+  // Key pool: every SCRAPER_API_KEY* env secret is a candidate, but keys
+  // parked in Redis cooldown (out of credits, invalid, rate-limited) are
+  // skipped entirely instead of burning a timeout on each request. Each
+  // attempt's outcome is recorded back so the pool learns (see
+  // scraper-keys.ts). Without Redis the pool still remembers within this
+  // warm instance.
+  const pool = await getScraperPool(redis);
+  // One outcome per key per fetch, but a differing render-retry verdict
+  // overrides the plain attempt's: a 200 turnstile page proves the key
+  // works, yet a render-mode credit failure right after must still park it.
+  const recordedCategory = new Map<string, 'ok' | 'fail'>();
+  const recordTransport = async (def: ScraperKeyDef, res: FetchResult): Promise<void> => {
+    // Caller aborted: the failure is ours, not the key's. Recording it
+    // would park healthy keys on transient strikes.
+    if (signal?.aborted) return;
+    const category =
+      res.status !== null && res.status >= 200 && res.status < 300 ? 'ok' : 'fail';
+    if (recordedCategory.get(def.fingerprint) === category) return;
+    recordedCategory.set(def.fingerprint, category);
+    const now = Date.now();
+    const state = pool.states.get(def.fingerprint);
+    if (res.status !== null && res.status >= 200 && res.status < 300) {
+      // ScraperAPI accepted the key (even if GSMArena then served a
+      // challenge page): the key itself is healthy.
+      await recordKeySuccess(redis, def, state, now);
+    } else {
+      await recordKeyFailure(
+        redis,
+        def,
+        state,
+        classifyScraperError(res.status, res.errorSnippet),
+        res.status,
+        sanitizeErrorSnippet(res.errorSnippet, def.value) || null,
+        now,
+      );
+    }
+  };
+
+  for (const def of eligibleKeyDefs(pool, Date.now())) {
+    if (signal?.aborted) break;
     const pUrl = new URL('https://api.scraperapi.com/');
-    pUrl.searchParams.set('api_key', key);
+    pUrl.searchParams.set('api_key', def.value);
     pUrl.searchParams.set('url', targetUrl);
     if (render) {
       pUrl.searchParams.set('render', 'true');
       pUrl.searchParams.set('premium', 'true');
     }
     const proxyRes = await doFetch(pUrl.toString(), true);
+    await recordTransport(def, proxyRes);
     if (proxyRes.text && !proxyRes.turnstile) return proxyRes;
     if (proxyRes.turnstile) sawTurnstile = true;
 
@@ -289,6 +348,7 @@ export async function fetchHtml(
       pUrl.searchParams.set('render', 'true');
       pUrl.searchParams.set('premium', 'true');
       const renderRes = await doFetch(pUrl.toString(), true);
+      await recordTransport(def, renderRes);
       if (renderRes.text && !renderRes.turnstile) return renderRes;
       if (renderRes.turnstile) sawTurnstile = true;
     }
@@ -732,7 +792,7 @@ export async function discoverDeviceUrl(
   // catalog scoring can never match them. GSMArena's own site search
   // indexes model numbers the quicksearch catalog omits; use it as the
   // last discovery tier (proxy-capable fetch handles its challenge page).
-  const viaSearch = await discoverViaGsmarenaSearch(cleanInput, opts?.signal ?? null);
+  const viaSearch = await discoverViaGsmarenaSearch(cleanInput, opts?.signal ?? null, { redis });
   if (viaSearch) {
     console.info(`[Discovery] Query "${inputQuery}" matched via GSMArena site search → ${viaSearch.matchedName}`);
     return viaSearch;
@@ -750,6 +810,7 @@ export async function discoverDeviceUrl(
 export async function discoverViaGsmarenaSearch(
   input: string,
   signal?: AbortSignal | null,
+  opts?: { redis?: Redis | null },
 ): Promise<{ url: string; matchedName: string; image: string } | null> {
   const q = input.trim();
   if (q.length < 2) return null;
@@ -758,7 +819,7 @@ export async function discoverViaGsmarenaSearch(
     result = await fetchHtml(
       `https://www.gsmarena.com/res.php3?sSearch=${encodeURIComponent(q)}`,
       signal ?? null,
-      { timeoutMs: 8_000 },
+      { timeoutMs: 8_000, redis: opts?.redis ?? null },
     );
   } catch {
     return null;
@@ -892,10 +953,11 @@ function hasSpecifications(extraction: ExtractionResult | null): boolean {
 export async function extractDeviceSpecs(
   url: string,
   signal: AbortSignal,
-  opts?: { directOnly?: boolean }
+  opts?: { directOnly?: boolean; redis?: Redis | null }
 ): Promise<ExtractionResult> {
   const directOnly = opts?.directOnly ?? false;
-  let res = await fetchHtml(url, signal, { timeoutMs: 7_000, directOnly });
+  const redis = opts?.redis ?? null;
+  let res = await fetchHtml(url, signal, { timeoutMs: 7_000, directOnly, redis });
   let parsed: ExtractionResult | null = res.text && !res.turnstile ? parseSpecPage(res.text) : null;
 
   const sweep1Blocked = Boolean(
@@ -911,7 +973,7 @@ export async function extractDeviceSpecs(
     !signal.aborted &&
     (sweep1Blocked || res.text === null);
   if (needsSweep2) {
-    const retryRes = await fetchHtml(url, signal, { timeoutMs: 10_000, forceProxy: true, render: false });
+    const retryRes = await fetchHtml(url, signal, { timeoutMs: 10_000, forceProxy: true, render: false, redis });
     const retryParsed = retryRes.text && !retryRes.turnstile ? parseSpecPage(retryRes.text) : null;
     if (hasSpecifications(retryParsed)) return retryParsed as ExtractionResult;
     if (retryParsed) parsed = retryParsed;
@@ -1506,7 +1568,7 @@ export async function lookupSpecByModel(args: {
     }
 
     console.info(`[Extraction] Fetching: ${targetDeviceUrl}`);
-    const extraction = await extractDeviceSpecs(targetDeviceUrl, args.signal);
+    const extraction = await extractDeviceSpecs(targetDeviceUrl, args.signal, { redis });
 
     if (!extraction.specifications || !passesSanity(extraction.specifications)) {
       return { kind: 'extract_failed', source_url: targetDeviceUrl };
@@ -1662,7 +1724,7 @@ export async function lookupSpecById(args: {
     let extraction: ExtractionResult | null = null;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       console.info(`[Extraction] Fetching by id ${devId}: ${url}`);
-      extraction = await extractDeviceSpecs(url, args.signal);
+      extraction = await extractDeviceSpecs(url, args.signal, { redis });
       if (extraction.specifications && passesSanity(extraction.specifications)) break;
       if (args.signal.aborted) break;
       if (Date.now() - startTime > TOTAL_BUDGET_MS - 6_000) break;

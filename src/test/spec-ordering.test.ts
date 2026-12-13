@@ -10,6 +10,7 @@ function catalogEntry(devId: string): CatalogDevice {
     fullName: `Samsung Model ${devId}`,
     searchable: `samsung model ${devId}`,
     img: `samsung-model-${devId}.jpg`,
+    altName: '',
   };
 }
 

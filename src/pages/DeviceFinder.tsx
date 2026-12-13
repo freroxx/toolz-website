@@ -6,6 +6,7 @@ import { ENTRANCE_SPRING } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ScraperKeysPanel } from '@/components/admin/ScraperKeysPanel';
 
 /*
  * Device Finder admin console.
@@ -897,6 +898,8 @@ export default function DeviceFinder() {
             <p className="mt-3 max-w-2xl break-words text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">
               Each step processes one device in a single request, so keep this page open while the finder runs. The loop is driven from here and stops when the page closes. The cursor is shared with the daily seeder.
             </p>
+
+            <ScraperKeysPanel pw={pw} onAuthFailure={handleAuthFailure} locked={consoleLocked} />
 
             <div className="mt-5 grid min-w-0 items-start gap-4 lg:grid-cols-2">
               <section aria-labelledby="device-finder-failures-heading" className="min-w-0 rounded-2xl border border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface-container-low))] p-4">

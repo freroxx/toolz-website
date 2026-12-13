@@ -370,6 +370,7 @@ describe('devicebot id and brand modes', () => {
     fullName: 'Samsung Galaxy S24 Ultra',
     searchable: 'samsung galaxy s24 ultra',
     img: 'samsung-galaxy-s24-ultra.jpg',
+    altName: '',
   };
   const samsungEntry2: CatalogDevice = {
     ...samsungEntry,

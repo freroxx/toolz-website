@@ -222,6 +222,7 @@ describe('buildCatalogDeviceUrl', () => {
     fullName: 'Samsung Galaxy S24 Ultra',
     searchable: '',
     img: 'samsung-galaxy-s24-ultra.jpg',
+    altName: '',
   };
 
   it('builds the plain variant', () => {
