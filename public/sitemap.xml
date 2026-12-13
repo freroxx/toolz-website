@@ -61,6 +61,21 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://toolz-app.vercel.app/docs/api-reference</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://toolz-app.vercel.app/docs/deployment</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://toolz-app.vercel.app/docs/specs-system</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://toolz-app.vercel.app/docs/background-remover</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>

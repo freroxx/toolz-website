@@ -1779,6 +1779,7 @@ export async function lookupSpecByModel(args: {
     }
 
     if (payloadContradictsCodeQuery(cleanInput, payload)) {
+      if (redis) await redis.del(urlMapKey).catch(() => {});
       await noteCodeMiss();
       return { kind: 'miss', query: cleanInput, suggestions: await buildSuggestions() };
     }

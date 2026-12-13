@@ -211,7 +211,7 @@ async function backfillModelCodes(redis: Redis): Promise<number> {
       if (!specs || typeof specs !== 'object') continue;
       const codes = extractModelCodes(specs as Record<string, Record<string, string>>);
       for (const code of codes) {
-        pipe.set(`device:${code.toLowerCase()}`, matched);
+        pipe.set(`device:${code.toLowerCase()}`, matched, { nx: true });
         ops += 1;
         written += 1;
         if (ops >= BACKFILL_PIPELINE_OPS) await flush();

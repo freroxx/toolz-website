@@ -11,7 +11,7 @@ Toolz (package com.frerox.toolz) puts 51 tools on one dashboard in a single APK.
 - [Downloads](https://toolz-app.vercel.app/downloads): Download Toolz v1.1.8 for Android 8.0+: releases, architecture-specific APK builds and release notes. Free and open source.
 - [Phone specs catalog](https://toolz-app.vercel.app/specs): Search a live catalog of phone specifications, filter by brand, open full spec sheets and compare up to three devices side by side.
 - [News and changelog](https://toolz-app.vercel.app/news): Release notes, feature updates and project announcements for Toolz.
-- [Documentation](https://toolz-app.vercel.app/docs): 17 project documents and feature notes synced from the Toolz repository.
+- [Documentation](https://toolz-app.vercel.app/docs): 20 documents: project documents and feature notes synced from the Toolz repositories, plus website-maintained API, specs-system, and deployment references.
 
 ## Tools by category
 
@@ -90,26 +90,29 @@ Toolz tools live in the Android app, not on separate web pages, so every tool li
 
 ### Project
 
-- [Readme](https://toolz-app.vercel.app/docs/readme): 52 tools in one Android app. Offline tools run on-device. GPL-3.0. No ads or analytics SDKs.
-- [Privacy Policy for Toolz](https://toolz-app.vercel.app/docs/privacy): Toolz keeps most data on this device. The app has no analytics, ads, or tracking SDKs. There is no Toolz account to create. Whisper has its own sign-in, described below. Toolz does not sell data.
-- [Security Policy](https://toolz-app.vercel.app/docs/security): Toolz stores private data on the device (vault passwords, notes, and notifications). For Whisper messages, the server stores ciphertext rather than readable message text. Encryption limits differ by message version.…
-- [Accessibility Statement for Toolz](https://toolz-app.vercel.app/docs/accessibility): This statement describes TalkBack support and known limits in Toolz. It makes no claim of certification under the Web Content Accessibility Guidelines (WCAG) or any other accessibility standard.
-- [Contributing to Toolz](https://toolz-app.vercel.app/docs/contributing): Thanks for considering a contribution to Toolz. Toolz is an Android app with 51 dashboard tools plus the Network Power Suite screen (see DefaultToolCatalog.kt).
-- [Code of Conduct](https://toolz-app.vercel.app/docs/code-of-conduct): Toolz is an independent open-source project. The goal is simple: build great tools and collaborate respectfully.
+- [Readme](https://toolz-app.vercel.app/docs/readme.md): 52 tools in one Android app. Offline tools run on-device. GPL-3.0. No ads or analytics SDKs.
+- [Privacy Policy for Toolz](https://toolz-app.vercel.app/docs/privacy.md): Toolz keeps most data on this device. The app has no analytics, ads, or tracking SDKs. There is no Toolz account to create. Whisper has its own sign-in, described below. Toolz does not sell data.
+- [Security Policy](https://toolz-app.vercel.app/docs/security.md): Toolz stores private data on the device (vault passwords, notes, and notifications). For Whisper messages, the server stores ciphertext rather than readable message text. Encryption limits differ by message version.…
+- [Accessibility Statement for Toolz](https://toolz-app.vercel.app/docs/accessibility.md): This statement describes TalkBack support and known limits in Toolz. It makes no claim of certification under the Web Content Accessibility Guidelines (WCAG) or any other accessibility standard.
+- [Contributing to Toolz](https://toolz-app.vercel.app/docs/contributing.md): Thanks for considering a contribution to Toolz. Toolz is an Android app with 51 dashboard tools plus the Network Power Suite screen (see DefaultToolCatalog.kt).
+- [Code of Conduct](https://toolz-app.vercel.app/docs/code-of-conduct.md): Toolz is an independent open-source project. The goal is simple: build great tools and collaborate respectfully.
+- [Toolz Website API Reference](https://toolz-app.vercel.app/docs/api-reference.md): Base URL: https://toolz-app.vercel.app. All endpoints are read-only GET unless noted. JSON responses carry permissive CORS headers. Errors use { "error": "..." } unless an endpoint documents otherwise. Specification…
+- [Deployment and Configuration](https://toolz-app.vercel.app/docs/deployment.md): How this site is built, synced, and configured in production. Client contracts are in the API reference; the specs pipeline is documented in the specs system document.
+- [Device Specs System](https://toolz-app.vercel.app/docs/specs-system.md): How the Toolz website and app resolve, cache, and search device specifications. Data source is GSMArena device pages; attribution is shown on the specs page. This document describes the server pipeline in…
 
 ### Feature notes
 
-- [Background Remover: Architecture](https://toolz-app.vercel.app/docs/background-remover): On-device AI background removal via ONNX Runtime. Companion to BR-MODELS.md (model table is the source of truth for hashes/sizes — not duplicated here). Architecture notes verified from code in this repository.
-- [Background Remover: Model Info](https://toolz-app.vercel.app/docs/br-models): Every model below runs fully on-device and is downloaded on-demand from the Model Hub. No model weights ship inside the APK (there is no .onnx/.tflite anywhere in the repo — app/src/main/assets/ holds only Tesseract…
-- [Developer Mode](https://toolz-app.vercel.app/docs/developer-mode): Developer Mode is Toolz's on-device sandbox and diagnostics console. It ships in release builds behind a visible Settings switch, but every fixture and diagnostic is local. There is no account, no upload path and no…
-- [Focus Flow + Music Karaoke: Architecture](https://toolz-app.vercel.app/docs/focus-flow-karaoke): Focus Flow app limits and sessions, a local music player, and karaoke scoring. Architecture notes verified from code in this repository. File paths below are shortened. They live under…
-- [Living Widgets](https://toolz-app.vercel.app/docs/living-widgets): Living Widgets are looping GIF/video frames, single photos, and photo slideshows on the Android home screen. Frames are prepared ahead of time and shown with RemoteViews, so playback does not require a foreground…
-- [Media Downloader: Architecture](https://toolz-app.vercel.app/docs/media-downloader): In-app saver for YouTube, TikTok, and Instagram Reels. Architecture notes verified from code in this repository; every section names the source file.
-- [Password Vault architecture](https://toolz-app.vercel.app/docs/password-vault): SQLCipher vault with biometric gate and autofill. Architecture notes verified from code in this repository.
-- [Private Browser + Network Power Suite: Architecture](https://toolz-app.vercel.app/docs/private-browser-network-suite): Two Toolz tools, one story: browse clean, prove the network is fast. Architecture notes verified from code in this repository.
-- [PurgeShot architecture](https://toolz-app.vercel.app/docs/purge-shot): Self-destructing screenshots with triple-redundant detection. Architecture notes verified from code in this repository.
-- [Toolz News Architecture](https://toolz-app.vercel.app/docs/toolz-news): Remote announcements for the Toolz Android app, authored in the toolz-website admin panel (/admin/news) and delivered through Upstash Redis + Vercel serverless functions.
-- [Whisper: Architecture and Design Guide](https://toolz-app.vercel.app/docs/whisper): Whisper is the private messenger module inside Toolz. It is a friends-only chat with end-to-end encryption, groups, and 24-hour photo stories (Daily Ups). It runs on its own Supabase backend and is decoupled from the…
+- [Background Remover: Architecture](https://toolz-app.vercel.app/docs/background-remover.md): On-device AI background removal via ONNX Runtime. Companion to BR-MODELS.md (model table is the source of truth for hashes/sizes — not duplicated here). Architecture notes verified from code in this repository.
+- [Background Remover: Model Info](https://toolz-app.vercel.app/docs/br-models.md): Every model below runs fully on-device and is downloaded on-demand from the Model Hub. No model weights ship inside the APK (there is no .onnx/.tflite anywhere in the repo — app/src/main/assets/ holds only Tesseract…
+- [Developer Mode](https://toolz-app.vercel.app/docs/developer-mode.md): Developer Mode is Toolz's on-device sandbox and diagnostics console. It ships in release builds behind a visible Settings switch, but every fixture and diagnostic is local. There is no account, no upload path and no…
+- [Focus Flow + Music Karaoke: Architecture](https://toolz-app.vercel.app/docs/focus-flow-karaoke.md): Focus Flow app limits and sessions, a local music player, and karaoke scoring. Architecture notes verified from code in this repository. File paths below are shortened. They live under…
+- [Living Widgets](https://toolz-app.vercel.app/docs/living-widgets.md): Living Widgets are looping GIF/video frames, single photos, and photo slideshows on the Android home screen. Frames are prepared ahead of time and shown with RemoteViews, so playback does not require a foreground…
+- [Media Downloader: Architecture](https://toolz-app.vercel.app/docs/media-downloader.md): In-app saver for YouTube, TikTok, and Instagram Reels. Architecture notes verified from code in this repository; every section names the source file.
+- [Password Vault architecture](https://toolz-app.vercel.app/docs/password-vault.md): SQLCipher vault with biometric gate and autofill. Architecture notes verified from code in this repository.
+- [Private Browser + Network Power Suite: Architecture](https://toolz-app.vercel.app/docs/private-browser-network-suite.md): Two Toolz tools, one story: browse clean, prove the network is fast. Architecture notes verified from code in this repository.
+- [PurgeShot architecture](https://toolz-app.vercel.app/docs/purge-shot.md): Self-destructing screenshots with triple-redundant detection. Architecture notes verified from code in this repository.
+- [Toolz News Architecture](https://toolz-app.vercel.app/docs/toolz-news.md): Remote announcements for the Toolz Android app, authored in the toolz-website admin panel (/admin/news) and delivered through Upstash Redis + Vercel serverless functions.
+- [Whisper: Architecture and Design Guide](https://toolz-app.vercel.app/docs/whisper.md): Whisper is the private messenger module inside Toolz. It is a friends-only chat with end-to-end encryption, groups, and 24-hour photo stories (Daily Ups). It runs on its own Supabase backend and is decoupled from the…
 
 ## Legal
 
@@ -122,13 +125,205 @@ Toolz tools live in the Android app, not on separate web pages, so every tool li
 - [Toolz news RSS feed](https://toolz-app.vercel.app/api/news-rss): RSS 2.0 feed of published Toolz news announcements.
 - [Sitemap](https://toolz-app.vercel.app/sitemap.xml): XML sitemap of the public Toolz pages.
 - [llms-full.txt](https://toolz-app.vercel.app/llms-full.txt): The full markdown text of every Toolz document and legal policy in one file, for AI agents that fetch without JavaScript.
+- [Documentation Markdown twins](https://toolz-app.vercel.app/docs/): Every documentation page also has a static Markdown twin at /docs/<slug>.md (for example /docs/api-reference.md), generated from the same source as the rendered page.
 - [llms.txt](https://toolz-app.vercel.app/llms.txt): This file - the Toolz link index for search engines and AI agents.
 
 ---
 
 # Full documentation text
 
-The complete markdown text of 17 Toolz documents follows, one section per document. Each section starts with its title and canonical URL, then the document itself. This file exists so AI agents and crawlers can read every document in a single fetch, without executing JavaScript.
+The complete markdown text of 21 Toolz documents follows, one section per document. Each section starts with its title and canonical URL, then the document itself. This file exists so AI agents and crawlers can read every document in a single fetch, without executing JavaScript.
+
+---
+
+## Toolz Website Repository README
+
+Canonical URL: https://github.com/freroxx/toolz-website/blob/main/README.md
+Source: README.md (toolz-website repository)
+
+# Toolz Website
+
+The official website and backend for [Toolz](https://github.com/freroxx/toolz),
+a free open-source Android utility suite (51 tools in 6 categories, one APK,
+Android 8.0+, GPL-3.0). This repository contains the marketing site, the
+tools catalog, downloads, a live phone-spec catalog, news, and the public
+JSON APIs the Android app consumes. Live site: <https://toolz-app.vercel.app>
+
+- [Live site](https://toolz-app.vercel.app) ·
+  [Toolz Android app repo](https://github.com/freroxx/toolz) ·
+  [Documentation](https://toolz-app.vercel.app/docs) ·
+  [llms.txt](https://toolz-app.vercel.app/llms.txt) ·
+  [llms-full.txt](https://toolz-app.vercel.app/llms-full.txt)
+
+## What is here
+
+| Route | Purpose |
+|---|---|
+| `/` | Landing page with live download count and real app screenshots |
+| `/tools` | Full tools catalog synced from the app repo (`?q=`, `?cat=`, `?tool=` deep links) |
+| `/downloads` | Latest release, per-architecture APKs, live download counter, changelog |
+| `/specs` | Phone spec catalog: search by name or codename, filter by brand, compare up to 3 devices (`/spec` is an alias) |
+| `/news` | Release notes and project announcements behind the app news feed |
+| `/docs`, `/docs/:slug` | Project documents and feature notes (see Documentation below) |
+| `/privacy`, `/security`, `/cookies` | Legal pages |
+| `/admin/device-finder`, `/admin/sync`, `/admin/news`, `/admin/skins` | Authenticated admin consoles |
+
+## Architecture
+
+Static Vite + React + TypeScript SPA, plus Vercel serverless functions.
+Redis (Upstash) is the only stateful dependency. The deployment uses
+exactly 10 functions; the Hobby plan caps deployments at 12, so the
+seeder, Device Finder bot, and scraper-key admin fold into
+`sync-devices` by action parameter instead of separate functions.
+
+| Function | Public surface | Purpose |
+|---|---|---|
+| `spec` | `GET /api/spec` | Catalog browsing/search (staged enriched + index paging) |
+| `specs` | `GET /api/specs` | Single-device lookup by model or codename (app contract) |
+| `devicebot` | `GET /api/devicebot` | Public device API: by-id, by-query, brand lists, HTML mode |
+| `releases` | `GET /api/releases` | GitHub releases plus the app update manifest, ETag cached |
+| `models` | `GET /api/models` | AI provider/model catalog the app fetches on launch |
+| `news` | `GET /api/news`, `?action=version`, `?action=rss` | News feed, version counter, RSS (also at `/api/news-rss`) |
+| `news-admin` | `/api/news-admin?action=...` | News publishing console API (session + CSRF) |
+| `skins` | `GET /api/skins`, admin actions | Published skins, submission status, moderation |
+| `info` | `GET /api/info` | Service descriptor listing the public endpoints |
+| `sync-devices` | admin actions | Device dictionary sync, seeder, bot, scraper-key admin |
+
+Cron jobs (all authenticated with `CRON_SECRET`):
+
+| Schedule | Job |
+|---|---|
+| `0 0 1,15 * *` | Device dictionary sync |
+| `0 3 * * *` | Spec seeder batch (also rebuilds indexes) |
+| `0 4 * * *` | Scraper key due-probe checks |
+
+Key subsystems, documented in depth in [`website-docs/specs-system.md`](website-docs/specs-system.md):
+
+- **Specs pipeline**: GSMArena quicksearch catalog (about 6,190 devices)
+  plus per-device sheets cached in Redis (`specs:url:<devId>`), a sorted-set
+  index, an alias map, and a codename dictionary learned from each sheet's
+  Misc model codes. Lookups coalesce on per-device locks; fuzzy matching
+  handles compact, spaced, and codename input, with post-resolution
+  contradiction guards so a codename query cannot bind to the wrong
+  sibling when the resolved page lists Misc model codes.
+- **Scraper key pool**: every `SCRAPER_API_KEY_*` environment secret joins
+  automatically. Exhausted keys park with escalating cooldowns (1h to 24h)
+  and are skipped until a probe proves them healthy; status and controls
+  live in the Device Finder admin panel.
+- **Sync pipeline**: catalog, docs, legal pages, logo, and screenshots sync
+  from the Toolz app repo into `src/generated/` and `public/app/` (local
+  sibling checkout first, GitHub in CI). Website-local docs from
+  `website-docs/` merge into the same docs index.
+
+## Public APIs
+
+Full contracts, parameters, and examples: [API reference](website-docs/api-reference.md)
+(rendered at `/docs/api-reference`). Headlines:
+
+```bash
+# Spec sheet by name or codename (fuzzy, cache-backed)
+curl "https://toolz-app.vercel.app/api/specs?model=NP05J"
+
+# Catalog browsing, enriched phase then index phase
+curl "https://toolz-app.vercel.app/api/spec?brand=Apple&offset=0&limit=60&indexLimit=0"
+curl "https://toolz-app.vercel.app/api/spec?brand=Apple&offset=119&limit=60&indexOffset=0&indexLimit=120"
+
+# By-id lookup and brand listing
+curl "https://toolz-app.vercel.app/api/devicebot?id=13317"
+curl "https://toolz-app.vercel.app/api/devicebot?q=samsung&limit=20"
+```
+
+Single-device lookups are rate-limited on the scrape path (60/min/IP);
+first-tier alias-map and by-id cache hits skip the limiter, while
+discovered-URL rechecks and lock-waiter hits are counted. Specification
+data is sourced from GSMArena; see the attribution on the specs page.
+
+## Documentation and LLM access
+
+Human-readable docs render at [`/docs`](https://toolz-app.vercel.app/docs)
+with search and per-page table of contents. Sources:
+
+- **Synced from the app repo**: project documents (README, Privacy,
+  Security, Accessibility, Contributing, Code of Conduct) and feature
+  notes (Whisper, Password Vault, Purge Shot, and others).
+- **Website-maintained** (`website-docs/` in this repo):
+  [API reference](website-docs/api-reference.md),
+  [specs system](website-docs/specs-system.md) (internal architecture),
+  and [deployment](website-docs/deployment.md) (environment variables,
+  crons, sync and CSP rules).
+
+Machine-readable surfaces, regenerated on every build by
+`scripts/generate-crawler-files.mjs`:
+
+- [`/llms.txt`](https://toolz-app.vercel.app/llms.txt): link index of all
+  public pages, tools, documents, and legal pages for AI agents.
+- [`/llms-full.txt`](https://toolz-app.vercel.app/llms-full.txt): this
+  README plus the full markdown of every document in one fetch.
+- Per-document Markdown twins at `/docs/<slug>.md` (for example
+  `/docs/api-reference.md`), generated from the same source as the
+  rendered pages, for fetchers that do not run JavaScript.
+- [`/sitemap.xml`](https://toolz-app.vercel.app/sitemap.xml) and
+  [`/robots.txt`](https://toolz-app.vercel.app/robots.txt): crawlers are
+  welcome; only admin pages and non-content API endpoints are disallowed.
+
+## Development
+
+Prerequisites: Node.js 20+ and npm. Bun is used for the sync scripts.
+
+```bash
+git clone https://github.com/freroxx/toolz-website.git
+cd toolz-website
+npm install
+npm run dev        # http://localhost:8080
+```
+
+| Script | Purpose |
+|---|---|
+| `npm run dev` | Frontend dev server |
+| `npm run build` | Production build (syncs app data, regenerates crawler files, bundles) |
+| `npm run preview` | Preview the production build |
+| `npm test` | Unit test suite (vitest, includes API handler and pipeline tests) |
+| `npm run lint` | ESLint |
+| `npm run typecheck` / `typecheck:api` | TypeScript checks (app / api) |
+| `npm run check:csp` | Verify the CSP inline-script hash matches `index.html` |
+| `bun run sync:app` | Sync catalog, docs, and assets from `../toolz` (or GitHub in CI) |
+| `bun run sync:check` | Fail if committed generated files drift from sources |
+| `npm run crawler:gen` | Regenerate sitemap, llms files, and document Markdown twins only |
+
+Frontend-only development works with no environment variables. Full
+backend behavior needs an Upstash Redis pair. The complete environment
+list (admin passwords, cron secret, internal signing secret, scraper
+keys) is in the [deployment document](website-docs/deployment.md).
+
+## Deployment notes
+
+- **Function cap**: stay at or under 12 deployed functions. New endpoints
+  should fold into existing handlers by action parameter.
+- **CSP hash**: `vercel.json` pins the boot script in `index.html` by
+  SHA-256. Editing that script without recomputing the hash breaks the
+  boot shell in production only. Run `npm run check:csp` after any edit.
+- **Cron auth**: set `CRON_SECRET` or all three cron jobs silently 401.
+- **Internal signing**: set `INTERNAL_AUTH_SECRET` (at least 32 random
+  characters) so internal self-calls rate-limit per user. Unset means
+  the safe shared-bucket fallback.
+
+## Contributing and policies
+
+- [Contributing](CONTRIBUTING.md) · [Security policy](SECURITY.md) ·
+  [Accessibility statement](ACCESSIBILITY.md) ·
+  [Code of conduct](CODE_OF_CONDUCT.md)
+- Bugs in the Android app belong in the
+  [toolz repo](https://github.com/freroxx/toolz); website and API issues
+  belong here.
+
+## Legal
+
+Distributed under the GNU General Public License v3.0; see
+[`LICENSE`](LICENSE). Toolz is not affiliated with Google, GitHub,
+Vercel, or GSMArena. All trademarks belong to their respective owners
+and are used descriptively only. Specification content is attributed to
+GSMArena. External links are provided for convenience; their content is
+outside this project's control.
 
 ---
 
@@ -1016,6 +1211,541 @@ Toolz is an independent open-source project. The goal is simple: build great too
 ## Enforcement
 
 If someone is being toxic or harassing others in our GitHub repo or Discord, report it to **frerox.toolz@gmail.com**. I will review what happened and block/ban anyone who cannot interact like an adult.
+
+---
+
+## Toolz Website API Reference
+
+Canonical URL: https://toolz-app.vercel.app/docs/api-reference
+Source: website-docs/api-reference.md
+
+# Toolz Website API Reference
+
+Base URL: `https://toolz-app.vercel.app`. All endpoints are read-only `GET`
+unless noted. JSON responses carry permissive CORS headers. Errors use
+`{ "error": "..." }` unless an endpoint documents otherwise. Specification
+data is sourced from GSMArena and cached server-side in Redis; see the
+[specs system](specs-system.md) document for how resolution, caching, and
+codename lookup work.
+
+Contents:
+
+- [Service index: GET /api/info](#service-index-get-apiinfo)
+- [Common spec payload](#common-spec-payload)
+- [Catalog browsing: GET /api/spec](#catalog-browsing-get-apispec)
+- [Single device by name: GET /api/specs](#single-device-by-name-get-apispecs)
+- [Devicebot: GET /api/devicebot](#devicebot-get-apidevicebot)
+- [Releases: GET /api/releases](#releases-get-apireleases)
+- [AI model catalog: GET /api/models](#ai-model-catalog-get-apimodels)
+- [News: GET /api/news](#news-get-apinews)
+- [Skins: GET /api/skins](#skins-get-apiskins)
+- [Admin endpoints](#admin-endpoints)
+- [Rate limits](#rate-limits)
+
+## Service index: GET /api/info
+
+Returns `{ service, version, endpoints }` listing the public endpoints
+with one-line descriptions. Cached publicly (`max-age=300,
+s-maxage=3600`). Handy as a machine-readable starting point; this
+document is the detailed contract.
+
+## Common spec payload
+
+Single-device endpoints return this shape. `specifications` is a map of
+section name to key/value rows, exactly as extracted from the device page.
+
+| Field | Type | Notes |
+|---|---|---|
+| `search_query` | string | What the caller asked for (or the catalog full name for by-id lookups) |
+| `search_name` | string | Human name used for the search |
+| `matched_device` | string | Final device name |
+| `source_url` | string | Canonical GSMArena device page URL |
+| `image` | string | Device image URL, may be empty |
+| `specifications` | object | Section name to row map, for example `Display`, `Network`, `Misc` |
+| `timing_ms` | number | Server-side resolution time in milliseconds |
+| `cached` | boolean | True when served from the Redis cache without scraping |
+
+## Catalog browsing: GET /api/spec
+
+The staged catalog behind the [specs page](/specs) and the app catalog tab.
+Results stream in two phases: enriched spec sheets first, then catalog
+index entries (devices that may not have a sheet yet).
+
+Query parameters:
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `q` (aliases `model`, `search`) | empty | Text search. One character never filters and never auto-enriches (legacy gate) |
+| `brand` | all brands | Brand filter, case-insensitive, for example `Apple` or `Samsung` |
+| `offset` | 0 | Offset into the enriched devices list |
+| `limit` | 200 (max 200) | Enriched page size |
+| `indexOffset` | 0 | Offset into the catalog index list |
+| `indexLimit` | none | Index page size. A present, parseable value enables the index segment; `0` returns `indexTotal` with zero entries (and forces `no-store`), which suits first specs-phase requests |
+
+Response fields: `totalInRedis` (indexed sheet count), `count` and `total`
+(enriched segment), `offset`, `limit`, `query`, `autoEnriched` (whether this
+response populated itself from the single-device pipeline),
+`attribution`, `devices` (full spec payloads), and when the index segment
+is enabled, `indexTotal` plus `indexDevices` entries of the form
+`{ devId, name, model, image, sourceUrl, enriched }`. The `enriched` flag
+is a cache-existence check only: true means a sheet exists in Redis, even
+if it has not been loaded into this response. `autoEnriched` is true when
+this response populated itself without a scrape of its own: either the
+alias-map probe found the sheet, or the single-device pipeline fetched
+and cached it.
+
+Behavior notes worth knowing:
+
+- A text query with no cached match triggers one server-side single-device
+  fetch (`/api/specs`), whose result is cached and may appear in the same
+  response with `autoEnriched: true`. Exception on the index-marker path:
+  the alias-map probe can satisfy the query from cache first, with no
+  `/api/specs` fetch. Responses on those paths, and any response carrying
+  an index segment, are `Cache-Control: no-store`.
+- Brand filtering matches the catalog brand for index entries and the
+  payload device name for enriched entries. Sub-brand aliases apply
+  (Redmi and Poco count as Xiaomi).
+- Codename queries are guarded: a cached payload whose own Misc model
+  codes contradict the asked code is never served for that query. See the
+  specs system document.
+
+Examples:
+
+```bash
+# Enriched sheets, first page, Apple only
+curl "https://toolz-app.vercel.app/api/spec?brand=Apple&offset=0&limit=60&indexLimit=0"
+
+# Catalog index page (after the enriched segment is exhausted)
+curl "https://toolz-app.vercel.app/api/spec?brand=Apple&offset=119&limit=60&indexOffset=0&indexLimit=120"
+```
+
+## Single device by name: GET /api/specs
+
+The app-facing contract. Resolves any reasonable input (marketing name,
+model token, codename) to one device and returns its full spec payload.
+
+| Parameter | Meaning |
+|---|---|
+| `model` (required) | Name or codename, nonempty to 80 chars after trimming (a 1-char model enters lookup and usually 404s); URLs and HTML-shaped input are rejected with 400 |
+| `refresh=1` | Bypass cache reads and re-scrape (still writes the result back) |
+
+Matching is forgiving: case, spacing, compact forms (`galaxys24ultra`,
+`iphone16`), market names, and common codenames all resolve. Resolution
+order is URL alias map, device dictionary, catalog scoring (exact and
+alt-name matches rank highest), then GSMArena site search. If a codename
+query resolves to a page whose Misc codes contradict the code, the
+endpoint returns 404 instead of the wrong device.
+
+Statuses: `200` payload, `400` invalid model, `404` device not found,
+`405` non-GET method, `429` rate limited, `500` internal failure,
+`502` extraction failed (body includes `url` and `timing_ms`).
+
+```bash
+curl "https://toolz-app.vercel.app/api/specs?model=NP05J"
+curl "https://toolz-app.vercel.app/api/specs?model=Samsung%20Galaxy%20S24%20Ultra"
+```
+
+## Devicebot: GET /api/devicebot
+
+Public device lookup API with three modes. `id` takes precedence over `q`.
+
+| Mode | Parameters | Returns |
+|---|---|---|
+| Index | no parameters | Endpoint descriptor as JSON (or an HTML form page with `format=html`) |
+| By id | `id` (1 to 10 digits) | Full spec payload for that GSMArena catalog id, scraping and caching on miss |
+| Single device | `q` (2 to 80 chars) | Full spec payload, or 404 with `suggestions` |
+| Brand list | `q` set to exactly one catalog brand word, plus optional `limit` (default 20, max 100) and `offset` | Paged brand catalog; rows carry `enriched: true/false`, and the page opportunistically fills up to 10 missing sheets within a time budget |
+
+`format=html` renders a zero-JavaScript HTML page for browsers and simple
+fetchers, including an HTML error page for failures (one exception:
+invalid brand-mode pagination parameters return the JSON error shape).
+Errors in JSON mode use `{ "error": "..." }` with the matching HTTP status.
+
+```bash
+curl "https://toolz-app.vercel.app/api/devicebot?q=NP05J"
+curl "https://toolz-app.vercel.app/api/devicebot?id=13317"
+curl "https://toolz-app.vercel.app/api/devicebot?q=samsung&limit=20&offset=40"
+curl "https://toolz-app.vercel.app/api/devicebot?q=galaxys24ultra&format=html"
+```
+
+## Releases: GET /api/releases
+
+Aggregates the 15 most recent GitHub releases of `freroxx/toolz` with the
+app update manifest (`update_manifest.json` on the default branch).
+Response: `{ releases, manifest, cachedAt }`, cached 5 minutes in Redis
+with ETag/304 support and `public, max-age=60, s-maxage=300` semantics.
+Operates without Redis (direct GitHub fetch), degrading to uncached.
+
+## AI model catalog: GET /api/models
+
+The single source of truth for every AI provider and model the Toolz app
+knows: provider list, model lists, recommended and fallback models,
+retired-model replacements, vision and file support, endpoints, key
+formats, and setup notes. The app fetches it on launch, caches it 24
+hours on-device, and falls back to a bundled snapshot offline.
+Maintainer rules for editing live in the handler source file header
+(version bump requirements included). No parameters.
+
+## News: GET /api/news
+
+Query parameters: `appVersion` (or `app_version`) for version-aware
+filtering, `preview=1` to bypass the short CDN/ETag caching (published
+status always applies either way), `all=1` to skip version filtering.
+Two action
+variants: `?action=version` returns the generation counter the app polls,
+and `?action=rss` returns the RSS feed, also published at the stable
+`/api/news-rss` URL.
+
+## Skins: GET /api/skins
+
+Serves the published skin catalog (official skins plus approved community
+skins) consumed by the app and the website skins pages. Query parameters:
+`status=id1,id2,...` (max 50 ids) returns public status for the caller's
+own submissions, with missing or removed ids reported in `removed`.
+Draft skins are omitted from both lists while in review. Community
+submissions are `POST` requests with a JSON body. On admin endpoints,
+credentials in the URL query string are rejected outright with 400
+(the skins admin login enforces this).
+
+## Admin endpoints
+
+Admin surfaces are not public APIs, but their shape matters for anyone
+self-hosting or integrating. Mutations require authentication, with one
+exception: `sync-devices?action=logout` is idempotent and clears the
+presented cookie without auth. Passwords travel in JSON bodies or
+headers, never URLs.
+
+| Endpoint | Auth | Purpose |
+|---|---|---|
+| `/api/sync-devices` | Cron bearer, sync password (body `pw` or `X-Sync-Password` header), or admin cookie + CSRF | Device dictionary sync; folded actions: `seed` spec seeder, `bot-*` Device Finder bot, `scraper-*` key pool admin, plus `login`/`logout`/`sync-state` for the Sync Admin page |
+| `/api/news-admin` | `NEWS_ADMIN_PASSWORD` session cookie + CSRF | News publishing, image upload, feed health and repair |
+| `/api/skins` with `action` | `SKINS_ADMIN_PASSWORD` session | Skin moderation (list, create, update, publish, unpublish, archive, delete) |
+
+The seed, bot, and scraper-key actions share the `sync-devices` function
+to respect the Vercel Hobby 12-function deployment cap. Vercel cron jobs
+authenticate with the `CRON_SECRET` bearer automatically. Failed password
+attempts lock out per IP (5 failures, 15 minutes). See the
+[deployment](deployment.md) document for the full environment list.
+
+## Rate limits
+
+Limits are per client IP per minute, keyed on edge-derived headers.
+
+| Route | Limit | Notes |
+|---|---|---|
+| `/api/spec` | 60/min | Catalog paging and search |
+| `/api/specs` and devicebot lookups | 60/min | Applied on cache miss (scrape path); cache hits are not counted |
+| `/api/news` feed | 120/min | Version and RSS actions bypass the feed limiter |
+| Skins submission status | 60/min (degraded response) | Degrades to an empty status payload instead of erroring |
+| Skins submission create | 5/min | Community skin submissions |
+| Internal self-calls | attributed to the signed end-user | See specs system document; unsigned when `INTERNAL_AUTH_SECRET` is not configured |
+
+First-tier cache hits (alias map on the by-name path, direct read on the
+by-id path) skip the limiter entirely. Hits found later, through the
+discovered-URL recheck or by waiting on a concurrent scrape lock, are
+counted.
+
+---
+
+## Deployment and Configuration
+
+Canonical URL: https://toolz-app.vercel.app/docs/deployment
+Source: website-docs/deployment.md
+
+# Deployment and Configuration
+
+How this site is built, synced, and configured in production. Client
+contracts are in the [API reference](api-reference.md); the specs
+pipeline is documented in the [specs system](specs-system.md) document.
+
+## Shape of the deployment
+
+- Static Vite/React SPA served from `dist/`, plus Vercel serverless
+  functions under `api/`. Exactly **10 functions** are deployed:
+  `devicebot`, `info`, `models`, `news`, `news-admin`, `releases`,
+  `skins`, `spec`, `specs`, `sync-devices`.
+- The Vercel Hobby plan caps deployments at 12 functions, so secondary
+  surfaces fold into existing handlers by action query parameter:
+  `sync-devices` also hosts the seeder (`?action=seed`), the Device
+  Finder bot (`?action=bot-*`), and the scraper key pool admin
+  (`?action=scraper-*`). Public URLs like `/api/news-rss` are rewrites
+  onto `news?action=rss`, not separate functions.
+- Redis (Upstash) is the only stateful dependency: spec sheets, catalog
+  and dictionary caches, news, skins, rate buckets, locks, and admin
+  sessions.
+
+## Environment variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Yes, for data endpoints | Redis connection. Without them, data endpoints fail closed or degrade per-handler |
+| `SYNC_PASSWORD` | Yes, for admin sync | Password for sync-devices actions (device sync, seed, bot, scraper admin) |
+| `CRON_SECRET` | Yes, for crons | Vercel cron bearer. Without it the three cron jobs below receive 401 and the work simply does not run |
+| `INTERNAL_AUTH_SECRET` | No (recommended) | HMAC key for signed internal `/api/spec` to `/api/specs` calls, at least 32 characters. Unset or shorter means unsigned calls and the shared-bucket fallback. Signing also requires a deployment URL variable (below) |
+| `SCRAPER_API_KEY`, `SCRAPER_API_KEY_1`, ... | No | ScraperAPI keys for challenge pages. Any `SCRAPER_API_KEY_*` name joins the pool automatically; unlimited count, see the specs system document |
+| `SYNC_SESSION_SECRET` | No | Optional override for the sync admin cookie HMAC key (defaults to `SYNC_PASSWORD`) |
+| `NEWS_ADMIN_PASSWORD` | Yes, for news admin | News console password |
+| `SKINS_ADMIN_PASSWORD` | Yes, for skins admin | Skins console password |
+| `IMGBB_API_KEY` | For news images | Image uploads from the news admin |
+| `GITHUB_TOKEN` | No | Raises GitHub API limits for sync and releases fetching |
+| `TOOLZ_SYNC_REF` | No | Branch/ref of the toolz repo to sync from in CI (default `master`) |
+| `VERCEL_URL`, `VERCEL_PROJECT_PRODUCTION_URL` | Auto-set by Vercel | This deployment's host. Internal signing only happens when one is present; the hard-coded production fallback stays unsigned |
+| `NODE_ENV` | Auto-set | Standard runtime env, read by framework code paths |
+
+Never commit secret values. The repository contains no `.env` contract
+beyond this table; set values in the Vercel dashboard per environment,
+then redeploy (env changes apply to new deployments only).
+
+## Cron jobs
+
+Configured in `vercel.json`, all authenticated by `CRON_SECRET`:
+
+| Schedule | Path | Job |
+|---|---|---|
+| `0 0 1,15 * *` | `/api/sync-devices` | Device dictionary sync from the pbakondy device list, filtered to phones/tablets against the GSMArena catalog brands |
+| `0 3 * * *` | `/api/sync-devices?action=seed` | Spec seeder batch. Pre-walk backfills are conditional and time-sliced: the index backfill only runs while its marker is missing; the codename backfill only while its marker is missing |
+| `0 4 * * *` | `/api/sync-devices?action=scraper-check&mode=due` | Scraper key due-probe job |
+
+## Sync pipeline (app repo to website)
+
+`bun run sync:app` copies the tool catalog, legal docs, all markdown
+docs, logo, and curated screenshots from the Toolz app repo into
+`src/generated/` and `public/app/`:
+
+- Locally it reads the sibling `../toolz` checkout (working tree,
+  including uncommitted edits) when present.
+- In CI it fetches the toolz repo `master` over the GitHub API, or
+  `TOOLZ_SYNC_REF` when set.
+- `bun run sync:check` verifies committed generated files match the
+  sources and the lock hashes in `src/generated/manifest.lock.json`.
+
+Markdown docs land in `src/generated/docs.json` and render at `/docs`.
+Sources, in order: toolz repo root `*.md` (project docs first: README,
+PRIVACY, SECURITY, ACCESSIBILITY, CONTRIBUTING, CODE_OF_CONDUCT), toolz
+repo `docs/*.md` (feature notes), then this repo's `website-docs/*.md`
+(website-maintained docs, group `project`). Hidden files are excluded;
+on a slug collision the earlier source wins. Website docs live in the
+website repo on purpose: they describe website behavior and must not
+depend on app-repo state.
+
+`npm run build` runs sync (`--if-local`) and then
+`scripts/generate-crawler-files.mjs`, which regenerates
+`public/sitemap.xml`, `public/llms.txt`, `public/llms-full.txt`, and
+per-document Markdown twins under `public/docs/<slug>.md`. Inputs are
+the generated JSON files plus this repo's root `README.md`, which leads
+`llms-full.txt` as its first section. Generation is deterministic and
+idempotent; twins for removed or renamed docs are pruned.
+
+## Content Security Policy
+
+`vercel.json` serves a strict CSP. The boot fallback script in
+`index.html` is pinned by SHA-256 hash (`script-src 'self'`
+plus the one hash). Any edit to that inline script must recompute the
+hash and pass `npm run check:csp`, or the boot shell breaks in
+production while looking fine locally.
+
+## Local development
+
+```bash
+npm install
+npm run dev        # frontend dev server on port 8080 (vite.config.ts)
+npm test           # full unit suite (vitest)
+npm run build      # production build (sync + crawler files + vite)
+npm run lint       # eslint
+npm run typecheck  # app types; npm run typecheck:api for api/
+```
+
+Frontend-only development works without any env vars (data endpoints
+degrade). Full backend behavior needs Upstash env vars in a local `.env`
+or the Vercel CLI env pair.
+
+---
+
+## Device Specs System
+
+Canonical URL: https://toolz-app.vercel.app/docs/specs-system
+Source: website-docs/specs-system.md
+
+# Device Specs System
+
+How the Toolz website and app resolve, cache, and search device
+specifications. Data source is GSMArena device pages; attribution is
+shown on the [specs page](/specs). This document describes the server
+pipeline in `api/_lib/gsmarena.ts` and its callers. Client-facing
+contracts live in the [API reference](api-reference.md).
+
+## Source data
+
+- **Quicksearch catalog**: GSMArena's public quicksearch index (about
+  6,190 phones and tablets) provides `devId`, brand, model name,
+  keywords, alt name, and image per device. It is cached in Redis for 7
+  days (`cache:gsm_quicksearch_catalog:<hash>`) with singleflight fetch
+  coalescing. Catalog rows are the identity authority for by-id lookups.
+- **Device pages**: spec sheets are parsed from GSMArena HTML tables
+  (section, key, value rows) by a Cheerio extractor. A page behind a
+  bot challenge is retried through the ScraperAPI proxy pool (below),
+  first plain, then with JS rendering on the same key.
+
+## Redis data model
+
+| Key | Contents |
+|---|---|
+| `specs:url:<devId>` | Full spec payload JSON for one device. The sheet store |
+| `specs:index` | Sorted set of `<matched_device.lower>\|<devId>` members, score 0 |
+| `specs:index_names` | Hash of devId to matched device name (rename cleanup) |
+| `specs:index:complete` | Marker set by the index backfill; gates the fast ZSET read path |
+| `url_map:<lowered query>` | Alias from a past successful query to a device page URL, 30 day TTL |
+| `device:<code.lower>` | Codename dictionary: model code to matched device name |
+| `device:codes:backfilled`, `device:codes:cursor` | Dictionary backfill progress |
+| `lock:specs:<name.lower>`, `lock:specs:id:<devId>` | Scrape locks in the lookup pipeline, 25 second TTL, token compared on release (the seeder's per-device lock of the same name pattern uses 15 seconds) |
+| `scraper:key:<fingerprint>` | ScraperAPI key health state (see pool section) |
+
+Payload writes update the sheet, index member, name hash, alias
+mappings, and dictionary codenames together, with one wrinkle: NX
+(by-id/seeder/bot) writes set the sheet first and only pipeline the
+rest when they win the race; an NX loser pipelines alias mappings only
+and leaves the winner's index and dictionary writes standing. Writes
+are sanity-gated before they happen (at least 3 spec rows), and reads
+validate shape (`isValidPayload`); invalid cached payloads are evicted
+(sheet deleted always; index member removed only when a matched device
+name can be reconstructed for it, best effort; name hash entry
+removed) so the next lookup re-scrapes cleanly instead of serving
+corruption forever.
+
+## Read paths
+
+**Enriched-first staging.** `/api/spec` serves payloads first
+(`devices`), then catalog index entries (`indexDevices`) with an
+`enriched` existence flag. Until the index marker exists, it falls back
+to scanning `specs:url:*` keys. A background backfill (below) reconciles
+the sorted set from the sheet keys and sets the marker; afterwards the
+requested payload slice is loaded per request, although the full member
+list is still ranged and sorted per request on the unfiltered path.
+
+**Single device by name.** Cache tiers in order: alias map, alias target
+payload, then (under lock) dictionary translation, catalog scoring, and
+GSMArena site search as the last tier. Catalog scoring is token based
+with exact-name and exact-alt-name bonuses on top, so inputs like
+`galaxys24ultra`, `iphone16`, and `ZTE RedMagic Astra` resolve to the
+right device without exact typing. Spaced queries keep digit-token
+eligibility rules (`Pixel 8` never resolves to a lone `8a`).
+
+**Single device by id.** Skips discovery entirely: catalog entry by
+`devId`, cache read by devId, lock by devId, scrape the catalog-built
+URL, NX-write under the same devId. This is the path index-row
+enrichment uses, and it guarantees a successful scrape indexes under the
+id the catalog uses.
+
+## Codename correctness
+
+Codename input (NP05J, SM-S928B) is where fuzzy resolution can bind to a
+wrong sibling and then poison future lookups through the alias map.
+Guards, all server-side in the by-name pipeline:
+
+- A payload whose own Misc model codes contradict a codename query is
+  never served for it (checked at every cache-hit return, after
+  extraction, in the catalog SCAN matcher, and in the alias probe).
+- Per path: the initial alias hit deletes the poisoned `url_map:<code>`
+  binding and re-resolves from scratch; the recheck and lock-poll paths
+  delete the binding and return miss with suggestions; after extraction
+  the binding write is refused, any pre-existing binding is deleted, and
+  the answer is miss with suggestions. The extracted sheet still files
+  under its own devId, where it is correct.
+- Alias writes are refused when the payload contradicts the query, so
+  the binding can never be (re)created by the guarded path.
+- Dictionary claiming is atomic: by-name writes claim codenames with
+  SET NX (unowned only), cache-hit learning is claim-only, and the
+  codename backfill is claim-only. Exact-identity writes (by-id, seeder,
+  bot) remain authoritative overwrites.
+- Contradictions stamp a 10-minute `codemiss:<code>` negative marker so
+  repeats skip site-search rediscovery. `forceRefresh` bypasses it, and
+  a healed dictionary entry clears it.
+- Matching rules are conservative: exact normalized equality, a shared
+  prefix of at least 6 chars (regional variants such as SM-A556E vs
+  SM-A556B), or hyphen-segment containment (S928 shorthand inside
+  SM-S928B). Single-segment near misses (NP05J vs NP05JA) still block.
+  Spaced name queries never trigger the guard, and payloads with no
+  listed Misc codes never block.
+
+## Enrichment and indexing growth
+
+Sheets index themselves: any successful by-name or by-id scrape writes
+the payload and index member, so `totalInRedis` grows monotonically as
+devices are looked up. Direct lookups from the website, app, and API
+are foreground writers through the same pipeline. Three background
+writers feed the index between lookups:
+
+- **Website/app enrichment**: index rows on `/specs` (and the app
+  catalog) auto-fetch by id near the viewport, concurrency 2, one retry,
+  30 second pause on 429. Rows the server already reports as enriched
+  are skipped by the background fetcher; tapping still loads the sheet.
+- **Daily seeder**: `sync-devices?action=seed` walks the catalog with a
+  shared cursor, scraping device pages directly (no proxy) in batches.
+- **Device Finder bot**: the admin console version of the same walk,
+  client-driven one device per request, sharing the seeder cursor.
+
+Background backfills: the index backfill runs in the seeder pre-walk
+and is also kicked opportunistically (fire-and-forget, throttled) by
+`/api/spec` itself while its marker is missing; it rebuilds
+`specs:index` from existing sheets. The codename dictionary backfill
+runs in the seeder pre-walk (its own resumable implementation) and
+lazily inside discovery when a codename dictionary lookup misses (the
+pipeline implementation); both teach `device:<code>` from cached
+payloads' Misc codes and both claim with SET NX. Cache hits also
+self-heal the dictionary, claim-only.
+
+## ScraperAPI key pool
+
+Pages behind bot challenges go through ScraperAPI. Keys are discovered
+from every environment variable matching `SCRAPER_API_KEY` or
+`SCRAPER_API_KEY_<anything>`: add `SCRAPER_API_KEY_4`, `_5`, and so on
+in Vercel, redeploy, and they join the pool automatically. Raw values
+never reach Redis or responses; state is keyed by SHA-256 fingerprint
+and the admin panel shows only a masked suffix.
+
+Behavior:
+
+- Proxy failures are classified from status and body: invalid key,
+  credit/quota exhaustion, rate limit, transient.
+- Credit-exhausted keys park with escalating delays (1h, 4h, 12h, 24h
+  cap) and are skipped entirely until expiry or a healthy probe. Any
+  success resets the ladder. Invalid keys park 24h. Rate-limit parks
+  escalate from 20 minutes to a 60 minute cap across consecutive
+  failures. Transient failures need 3 consecutive strikes before a
+  5 minute park.
+- API-check jobs probe keys account-first (the account endpoint reports
+  remaining credits at zero scrape cost), falling back to one real
+  scrape only when inconclusive. Due mode covers expired cooldowns and
+  never-checked keys with no active cooldown, samples one random
+  active key when nothing is due, and stops inside a 20 second budget.
+  Runs daily by cron and on
+  demand from the Device Finder panel, which shows per-key status,
+  cooldown countdown, last error, counters, and credits left.
+- Caller-aborted requests record nothing against a key, so client
+  timeouts cannot park healthy keys.
+
+## Internal call attribution
+
+`/api/spec` resolves missed queries by calling `/api/specs` on the same
+deployment. Those calls carry an HMAC signature over the end-user IP and
+model (`INTERNAL_AUTH_SECRET`, at least 32 chars, 60 second skew,
+single-use nonce), so scrape attempts count against the real user's
+rate bucket instead of one bucket shared by all users. Unset or weak
+secret means unsigned calls and the previous shared-bucket fallback;
+never an error. See [deployment](deployment.md) for the env table.
+
+## Failure behavior
+
+- Extraction below the sanity threshold (fewer than 3 spec rows) is a
+  failure, never cached: `extract_failed` upstream, 502 on `/api/specs`.
+- Concurrent lookups of the same device coalesce on the per-device lock:
+  waiters poll the cache and return the holder's result.
+- Lock holders that lose an NX write race return the winner's cached
+  payload when it can be read back; when it cannot, they return their
+  own payload marked `cached: true` (the winner's write still filed the
+  sheet under the device's own devId).
+- Everything degrades to direct fetch when no proxy keys exist, and to
+  cache-only reads when scraping is impossible.
 
 ---
 
@@ -2041,7 +2771,13 @@ For a full build check:
   message. Cover/hash failures can no longer abort an import, hardware
   bitmaps from the retriever are converted to software before
   scaling/encoding, and the codec window fails fast to the retriever
-  instead of decoding the wrong segment.
+  instead of decoding the wrong segment. Both decoders are fault
+  tolerant per frame: a substantially covered codec decode is accepted
+  with its honest derived rate, retriever timestamps that fail to
+  decode are skipped (with a `CLOSEST_SYNC` retry), and individual
+  frame encode failures drop only that frame — `finish()` compacts the
+  survivors contiguously before publishing. When both decoders fail,
+  the retriever's actual error is shown instead of a generic message.
 
 - The editor is one scrolling list again (stage first, settings below):
   the previous fixed-stage layout starved the settings list to zero
@@ -2318,6 +3054,81 @@ For a full build check:
   intervals now run from 1 minute to daily and use scrollable choice chips
   instead of a squashed connected button group.
 
+### Living Widgets persistent imports + decode reliability pass
+
+- Imports now run in an expedited WorkManager worker
+  (`LivingFramesImportWorker`) instead of the screen's ViewModel scope:
+  leaving the screen, backgrounding the app, or process death no longer
+  cancels the job; WorkManager reschedules it and the UI reattaches to
+  WorkInfo (progress, success selection/message, failure with Retry from
+  the persisted import spec). The leave dialog now says the import
+  continues in the background. Notification Cancel cancels the work by
+  tag. Source URIs get a best-effort persistable grant and long slideshow
+  URI lists go through a staging file (WorkManager Data is capped at
+  10 KB); staging files survive failure for Retry and are cleaned after
+  24 h.
+- Codec decode no longer stalls to EOF on one bad frame: targets a frame
+  is already too late for are dropped, failed YUV conversions skip their
+  slots (three in a row fail fast to the retriever), input feeding stops
+  shortly past the window (anchored at the first real sample), targets
+  rebase onto the decoder's pts domain, tolerance is floored at a quarter
+  slot, and the stall guard tracks pts progress rather than any output.
+  The extractor reports the covered span; a prefix-only decode falls back
+  to the retriever instead of being stretched over the full window.
+- YUV→NV21 conversion precomputes column maps (no per-pixel Long
+  division), bulk-copies identity-scale packed luma, reuses the NV21
+  scratch array, and handles 10-bit planes (16-bit samples with valid
+  bits on top, gated on interleaved chroma stride) instead of reading
+  the low byte into near-black noise. Retriever fallback distinguishes
+  method exceptions (breaker after 3) from missing timestamps (longer
+  streak, periodic re-probe) and scales before rotating.
+- `Writer.finish()` compaction verifies every rename, recounts the
+  contiguous on-disk prefix and its bytes, recomputes fingerprints over
+  the survivors, and recomputes the exact capture rate from the final
+  landed count. A truly static video window downgrades to a photo only
+  when hash motion AND fingerprints both agree (fingerprints now sample
+  head/middle/tail windows). A failed cover leaves no file behind, so it
+  can never abort publish; HARDWARE-config bitmaps get a software-copy
+  retry at encode time; all-frames-failed reports the encode error, not
+  "nothing to import"; audio is validated after the muxer stops.
+- Failure reporting is honest and localized end to end: framework text
+  is logged, never shown; known causes map to `lw_import_oom`,
+  `lw_import_source_gone`, or the detailed decode-failed sentence.
+  Repository save/publish errors use localized strings, an empty
+  metadata file counts as an empty library (not corruption), the video
+  preflight storage check no longer doubles the estimate, sub-1fps
+  exact rates survive validation when uncontradicted, and
+  `probeVideo` falls back to MediaExtractor metadata for containers the
+  retriever reports nothing for. A codec-pass OOM now falls back to the
+  retriever's scaled path instead of aborting.
+- UI: persistent import-error snackbar with Retry (no longer vanishes on
+  timeout), toolbar Back routes through the leave dialog, pickers refuse
+  to launch during an import/probe, progress is indeterminate until the
+  first frame lands, and a preview-audio error turns sound off instead
+  of recreating a player every tick.
+- Root cause of the long-running "This job has not completed yet" /
+  "Import failed" reports: `Writer.add()` scanned frame-encode
+  `Deferred`s with `getCompletionExceptionOrNull()` unguarded. On a
+  still-running job, kotlinx `JobSupport` throws
+  `IllegalStateException("This job has not completed yet")`, aborting
+  the import whenever a frame encode was in flight at the next frame —
+  i.e. most videos, intermittently on faster ones. The scan now only
+  inspects completed jobs (regression test
+  `encodeJobScan_runningDeferredMustNotThrow` pins the semantics), and
+  the error filters treat that message as technical text, never shown.
+- The worker also gained a progress-stall watchdog (90 s without a
+  progress callback fails the job with a timeout result) and a 10-minute
+  overall deadline, a decoupled progress scope (a missed cancel can no
+  longer hold completion hostage via structured-concurrency join), a
+  distinct terminal-notification id (WorkManager removes the foreground
+  id on completion), and a single fixed unique-work name observed via
+  `getWorkInfosForUniqueWorkFlow` (timestamped names accumulated zombie
+  ENQUEUED works the UI re-adopted forever). The ViewModel distinguishes
+  waiting-to-start from decoding, offers Restart after 90 s stale, lets
+  a stale zombie be replaced instead of locking out all future imports,
+  clamps progress monotonic per work id, prunes finished work, and
+  resubscribes its observation flow on failure instead of freezing.
+
 ### Living Widgets hardening
 
 - Imports are streamed and staged, and only published after encoding
@@ -2545,6 +3356,10 @@ Public demo notes: these beats are filming steps for the demo recording, in orde
 - Do not say "cloud sync": there is none. Backup is via local `.tzbk` export, which contains the plaintext SQLCipher passphrase inside the inner zip whenever database items are included (an unprotected archive exposes it directly; PIN/password protection wraps the whole archive, and a PIN is weak). Do not say scheduled backups include the vault: they exclude Password Vault, AI keys, Whisper access/history, and clipboard entirely.
 - Do not say the biometric gate cryptographically locks the database: it is a UI lock over an eagerly-opened SQLCipher database keyed from EncryptedSharedPreferences.
 - Do not say autofill saves passwords from apps: `onSaveRequest()` is a no-op; creation happens in the vault.
+
+## UI refinement (December 2026)
+
+The vault list is built on the shared expressive kit. The stats row, tier distribution, and reused-password warning now scroll away with the list instead of staying pinned, while search and the active-filter chip stay reachable. Stat cards and tier legend chips are working filters (total clears, breached/weak/reused and per-tier chips toggle), the breach scan button shows live progress and cancels on tap, and a skeleton covers the first database emission so an empty vault never flashes before load finishes. Credential cards use the compact liquid-glass tile dose when the global liquid-glass option is on (full glass stays reserved for the biometric hero tile), carry an expand chevron with screen-reader state, expose copy-username and open-site actions, and wrap long secrets to three lines when revealed. The biometric gate prompts automatically on entry and the add/edit form scrolls with the keyboard, shows inline required-field errors, and keeps non-secret fields across process death (the password field intentionally does not).
 
 ---
 

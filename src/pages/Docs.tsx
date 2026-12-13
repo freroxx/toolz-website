@@ -44,7 +44,7 @@ export function Docs() {
           Documentation
         </h1>
         <p className="mt-2.5 max-w-xl text-pretty text-sm leading-relaxed text-on-surface-variant sm:text-base">
-          Project documents and feature notes synced from the Toolz repository and rendered for the web.
+          Project documents, feature notes, and website references, rendered for the web.
         </p>
 
         {hasDocs && (

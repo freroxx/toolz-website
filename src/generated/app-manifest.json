@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "app": {
     "versionName": "1.1.8",
-    "versionCode": 19,
+    "versionCode": 20,
     "minSdk": 26,
     "targetSdk": 37,
     "license": "GPL-3.0",

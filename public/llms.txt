@@ -11,7 +11,7 @@ Toolz (package com.frerox.toolz) puts 51 tools on one dashboard in a single APK.
 - [Downloads](https://toolz-app.vercel.app/downloads): Download Toolz v1.1.8 for Android 8.0+: releases, architecture-specific APK builds and release notes. Free and open source.
 - [Phone specs catalog](https://toolz-app.vercel.app/specs): Search a live catalog of phone specifications, filter by brand, open full spec sheets and compare up to three devices side by side.
 - [News and changelog](https://toolz-app.vercel.app/news): Release notes, feature updates and project announcements for Toolz.
-- [Documentation](https://toolz-app.vercel.app/docs): 17 project documents and feature notes synced from the Toolz repository.
+- [Documentation](https://toolz-app.vercel.app/docs): 20 documents: project documents and feature notes synced from the Toolz repositories, plus website-maintained API, specs-system, and deployment references.
 
 ## Tools by category
 
@@ -90,26 +90,29 @@ Toolz tools live in the Android app, not on separate web pages, so every tool li
 
 ### Project
 
-- [Readme](https://toolz-app.vercel.app/docs/readme): 52 tools in one Android app. Offline tools run on-device. GPL-3.0. No ads or analytics SDKs.
-- [Privacy Policy for Toolz](https://toolz-app.vercel.app/docs/privacy): Toolz keeps most data on this device. The app has no analytics, ads, or tracking SDKs. There is no Toolz account to create. Whisper has its own sign-in, described below. Toolz does not sell data.
-- [Security Policy](https://toolz-app.vercel.app/docs/security): Toolz stores private data on the device (vault passwords, notes, and notifications). For Whisper messages, the server stores ciphertext rather than readable message text. Encryption limits differ by message version.…
-- [Accessibility Statement for Toolz](https://toolz-app.vercel.app/docs/accessibility): This statement describes TalkBack support and known limits in Toolz. It makes no claim of certification under the Web Content Accessibility Guidelines (WCAG) or any other accessibility standard.
-- [Contributing to Toolz](https://toolz-app.vercel.app/docs/contributing): Thanks for considering a contribution to Toolz. Toolz is an Android app with 51 dashboard tools plus the Network Power Suite screen (see DefaultToolCatalog.kt).
-- [Code of Conduct](https://toolz-app.vercel.app/docs/code-of-conduct): Toolz is an independent open-source project. The goal is simple: build great tools and collaborate respectfully.
+- [Readme](https://toolz-app.vercel.app/docs/readme.md): 52 tools in one Android app. Offline tools run on-device. GPL-3.0. No ads or analytics SDKs.
+- [Privacy Policy for Toolz](https://toolz-app.vercel.app/docs/privacy.md): Toolz keeps most data on this device. The app has no analytics, ads, or tracking SDKs. There is no Toolz account to create. Whisper has its own sign-in, described below. Toolz does not sell data.
+- [Security Policy](https://toolz-app.vercel.app/docs/security.md): Toolz stores private data on the device (vault passwords, notes, and notifications). For Whisper messages, the server stores ciphertext rather than readable message text. Encryption limits differ by message version.…
+- [Accessibility Statement for Toolz](https://toolz-app.vercel.app/docs/accessibility.md): This statement describes TalkBack support and known limits in Toolz. It makes no claim of certification under the Web Content Accessibility Guidelines (WCAG) or any other accessibility standard.
+- [Contributing to Toolz](https://toolz-app.vercel.app/docs/contributing.md): Thanks for considering a contribution to Toolz. Toolz is an Android app with 51 dashboard tools plus the Network Power Suite screen (see DefaultToolCatalog.kt).
+- [Code of Conduct](https://toolz-app.vercel.app/docs/code-of-conduct.md): Toolz is an independent open-source project. The goal is simple: build great tools and collaborate respectfully.
+- [Toolz Website API Reference](https://toolz-app.vercel.app/docs/api-reference.md): Base URL: https://toolz-app.vercel.app. All endpoints are read-only GET unless noted. JSON responses carry permissive CORS headers. Errors use { "error": "..." } unless an endpoint documents otherwise. Specification…
+- [Deployment and Configuration](https://toolz-app.vercel.app/docs/deployment.md): How this site is built, synced, and configured in production. Client contracts are in the API reference; the specs pipeline is documented in the specs system document.
+- [Device Specs System](https://toolz-app.vercel.app/docs/specs-system.md): How the Toolz website and app resolve, cache, and search device specifications. Data source is GSMArena device pages; attribution is shown on the specs page. This document describes the server pipeline in…
 
 ### Feature notes
 
-- [Background Remover: Architecture](https://toolz-app.vercel.app/docs/background-remover): On-device AI background removal via ONNX Runtime. Companion to BR-MODELS.md (model table is the source of truth for hashes/sizes — not duplicated here). Architecture notes verified from code in this repository.
-- [Background Remover: Model Info](https://toolz-app.vercel.app/docs/br-models): Every model below runs fully on-device and is downloaded on-demand from the Model Hub. No model weights ship inside the APK (there is no .onnx/.tflite anywhere in the repo — app/src/main/assets/ holds only Tesseract…
-- [Developer Mode](https://toolz-app.vercel.app/docs/developer-mode): Developer Mode is Toolz's on-device sandbox and diagnostics console. It ships in release builds behind a visible Settings switch, but every fixture and diagnostic is local. There is no account, no upload path and no…
-- [Focus Flow + Music Karaoke: Architecture](https://toolz-app.vercel.app/docs/focus-flow-karaoke): Focus Flow app limits and sessions, a local music player, and karaoke scoring. Architecture notes verified from code in this repository. File paths below are shortened. They live under…
-- [Living Widgets](https://toolz-app.vercel.app/docs/living-widgets): Living Widgets are looping GIF/video frames, single photos, and photo slideshows on the Android home screen. Frames are prepared ahead of time and shown with RemoteViews, so playback does not require a foreground…
-- [Media Downloader: Architecture](https://toolz-app.vercel.app/docs/media-downloader): In-app saver for YouTube, TikTok, and Instagram Reels. Architecture notes verified from code in this repository; every section names the source file.
-- [Password Vault architecture](https://toolz-app.vercel.app/docs/password-vault): SQLCipher vault with biometric gate and autofill. Architecture notes verified from code in this repository.
-- [Private Browser + Network Power Suite: Architecture](https://toolz-app.vercel.app/docs/private-browser-network-suite): Two Toolz tools, one story: browse clean, prove the network is fast. Architecture notes verified from code in this repository.
-- [PurgeShot architecture](https://toolz-app.vercel.app/docs/purge-shot): Self-destructing screenshots with triple-redundant detection. Architecture notes verified from code in this repository.
-- [Toolz News Architecture](https://toolz-app.vercel.app/docs/toolz-news): Remote announcements for the Toolz Android app, authored in the toolz-website admin panel (/admin/news) and delivered through Upstash Redis + Vercel serverless functions.
-- [Whisper: Architecture and Design Guide](https://toolz-app.vercel.app/docs/whisper): Whisper is the private messenger module inside Toolz. It is a friends-only chat with end-to-end encryption, groups, and 24-hour photo stories (Daily Ups). It runs on its own Supabase backend and is decoupled from the…
+- [Background Remover: Architecture](https://toolz-app.vercel.app/docs/background-remover.md): On-device AI background removal via ONNX Runtime. Companion to BR-MODELS.md (model table is the source of truth for hashes/sizes — not duplicated here). Architecture notes verified from code in this repository.
+- [Background Remover: Model Info](https://toolz-app.vercel.app/docs/br-models.md): Every model below runs fully on-device and is downloaded on-demand from the Model Hub. No model weights ship inside the APK (there is no .onnx/.tflite anywhere in the repo — app/src/main/assets/ holds only Tesseract…
+- [Developer Mode](https://toolz-app.vercel.app/docs/developer-mode.md): Developer Mode is Toolz's on-device sandbox and diagnostics console. It ships in release builds behind a visible Settings switch, but every fixture and diagnostic is local. There is no account, no upload path and no…
+- [Focus Flow + Music Karaoke: Architecture](https://toolz-app.vercel.app/docs/focus-flow-karaoke.md): Focus Flow app limits and sessions, a local music player, and karaoke scoring. Architecture notes verified from code in this repository. File paths below are shortened. They live under…
+- [Living Widgets](https://toolz-app.vercel.app/docs/living-widgets.md): Living Widgets are looping GIF/video frames, single photos, and photo slideshows on the Android home screen. Frames are prepared ahead of time and shown with RemoteViews, so playback does not require a foreground…
+- [Media Downloader: Architecture](https://toolz-app.vercel.app/docs/media-downloader.md): In-app saver for YouTube, TikTok, and Instagram Reels. Architecture notes verified from code in this repository; every section names the source file.
+- [Password Vault architecture](https://toolz-app.vercel.app/docs/password-vault.md): SQLCipher vault with biometric gate and autofill. Architecture notes verified from code in this repository.
+- [Private Browser + Network Power Suite: Architecture](https://toolz-app.vercel.app/docs/private-browser-network-suite.md): Two Toolz tools, one story: browse clean, prove the network is fast. Architecture notes verified from code in this repository.
+- [PurgeShot architecture](https://toolz-app.vercel.app/docs/purge-shot.md): Self-destructing screenshots with triple-redundant detection. Architecture notes verified from code in this repository.
+- [Toolz News Architecture](https://toolz-app.vercel.app/docs/toolz-news.md): Remote announcements for the Toolz Android app, authored in the toolz-website admin panel (/admin/news) and delivered through Upstash Redis + Vercel serverless functions.
+- [Whisper: Architecture and Design Guide](https://toolz-app.vercel.app/docs/whisper.md): Whisper is the private messenger module inside Toolz. It is a friends-only chat with end-to-end encryption, groups, and 24-hour photo stories (Daily Ups). It runs on its own Supabase backend and is decoupled from the…
 
 ## Legal
 
@@ -122,4 +125,5 @@ Toolz tools live in the Android app, not on separate web pages, so every tool li
 - [Toolz news RSS feed](https://toolz-app.vercel.app/api/news-rss): RSS 2.0 feed of published Toolz news announcements.
 - [Sitemap](https://toolz-app.vercel.app/sitemap.xml): XML sitemap of the public Toolz pages.
 - [llms-full.txt](https://toolz-app.vercel.app/llms-full.txt): The full markdown text of every Toolz document and legal policy in one file, for AI agents that fetch without JavaScript.
+- [Documentation Markdown twins](https://toolz-app.vercel.app/docs/): Every documentation page also has a static Markdown twin at /docs/<slug>.md (for example /docs/api-reference.md), generated from the same source as the rendered page.
 - [llms.txt](https://toolz-app.vercel.app/llms.txt): This file - the Toolz link index for search engines and AI agents.

@@ -24,6 +24,10 @@ const OUT_LOCK = resolve(ROOT, "src", "generated", "manifest.lock.json");
 const OUT_LEGAL = resolve(ROOT, "src", "generated", "legal-docs.json");
 const OUT_DOCS = resolve(ROOT, "src", "generated", "docs.json");
 const PUBLIC_APP_DIR = resolve(ROOT, "public", "app");
+// Website-maintained docs live in this repo (they describe website
+// behavior, not app behavior) and merge into docs.json after the
+// upstream toolz candidates, as project-group docs.
+const WEBSITE_DOCS_DIR = resolve(ROOT, "website-docs");
 const LOGO_DEST = resolve(PUBLIC_APP_DIR, "toolz-logo.png");
 
 // Curated website screenshots: dest filename in public/app/shots/ mapped to the
@@ -487,6 +491,21 @@ function docsShaOf(docs) {
   return sha256Buffer(Buffer.from(JSON.stringify(docs), "utf8"));
 }
 
+function listWebsiteMdFiles() {
+  if (!existsSync(WEBSITE_DOCS_DIR)) return [];
+  const names = [];
+  for (const entry of readdirSync(WEBSITE_DOCS_DIR, { withFileTypes: true })) {
+    if (!entry.isFile() || entry.name.startsWith(".") || !/\.md$/i.test(entry.name)) continue;
+    if (!isSafeDocFilename(entry.name)) {
+      console.warn(`[sync-app] WARNING: Skipping unsafe website doc filename "${entry.name}".`);
+      continue;
+    }
+    names.push(entry.name);
+  }
+  names.sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
+  return names;
+}
+
 function listLocalMdFiles(dirRel) {
   const dirPath = dirRel ? resolve(LOCAL_TOOLZ_ROOT, dirRel) : LOCAL_TOOLZ_ROOT;
   if (!existsSync(dirPath)) return [];
@@ -558,7 +577,10 @@ async function discoverDocCandidates() {
   if (isIfLocal) {
     const committed = readCommittedDocs() ?? [];
     const candidates = committed
-      .filter((d) => d && typeof d.source === "string")
+      // Website-local docs are rebuilt from this repo in buildDocsArray;
+      // treating them as upstream candidates would fetch them from the
+      // toolz repo raw URLs and pre-claim their slugs.
+      .filter((d) => d && typeof d.source === "string" && !d.source.startsWith("website-docs/"))
       .map((d) => {
         const slash = d.source.lastIndexOf("/");
         return slash === -1
@@ -642,6 +664,39 @@ async function buildDocsArray(discovery, { strict }) {
     }
     docs.push(buildDocEntry(slug, candidate.source, group, markdown));
   }
+  // Website-local docs (website-docs/*.md): always read from this repo,
+  // in every origin mode, so CI builds them too. Upstream slugs win on
+  // collision, matching the candidates' first-wins rule.
+  for (const name of listWebsiteMdFiles()) {
+    const slug = slugForDocFilename(name);
+    if (seenSlugs.has(slug)) {
+      console.warn(
+        `[sync-app] WARNING: Skipping website-docs/${name}: slug "${slug}" already provided by ${seenSlugs.get(slug)}.`,
+      );
+      continue;
+    }
+    seenSlugs.set(slug, `website-docs/${name}`);
+    let markdown;
+    try {
+      markdown = readFileSync(resolve(WEBSITE_DOCS_DIR, name), "utf8");
+    } catch (err) {
+      if (strict) {
+        throw new Error(`Cannot verify website doc website-docs/${name}: source unreadable (${err.message}).`);
+      }
+      const fallback = committedBySource.get(`website-docs/${name}`);
+      if (!fallback) {
+        throw new Error(
+          `Cannot obtain website doc website-docs/${name} (${err.message}) and no committed copy exists in src/generated/docs.json.`,
+        );
+      }
+      console.warn(
+        `[sync-app] WARNING: Could not read website-docs/${name} (${err.message}). Keeping committed copy.`,
+      );
+      docs.push(fallback);
+      continue;
+    }
+    docs.push(buildDocEntry(slug, `website-docs/${name}`, "project", markdown));
+  }
   docs.sort(compareDocs);
   return docs;
 }
@@ -692,10 +747,49 @@ function checkCommittedDocsAgainstLock(lock) {
   return committed;
 }
 
+/**
+ * Website-local docs are verifiable from this checkout even when
+ * upstream sources are unreachable: compare committed entries against
+ * freshly built ones (including stale extras) so an edited
+ * website-docs file cannot pass on the lock hash alone.
+ */
+function assertWebsiteDocsCurrent(committed) {
+  const committedBySlug = new Map(committed.map((d) => [d.slug, d]));
+  const freshSlugs = new Set();
+  for (const name of listWebsiteMdFiles()) {
+    const slug = slugForDocFilename(name);
+    freshSlugs.add(slug);
+    const fresh = buildDocEntry(
+      slug,
+      `website-docs/${name}`,
+      "project",
+      readFileSync(resolve(WEBSITE_DOCS_DIR, name), "utf8"),
+    );
+    const current = committedBySlug.get(slug);
+    if (!current || JSON.stringify(current) !== JSON.stringify(fresh)) {
+      throw new Error(
+        `Committed src/generated/docs.json doc "${slug}" differs from website-docs/${name}. Run \`bun run sync:app\`.`,
+      );
+    }
+  }
+  for (const doc of committed) {
+    if (
+      typeof doc?.source === "string" &&
+      doc.source.startsWith("website-docs/") &&
+      !freshSlugs.has(doc.slug)
+    ) {
+      throw new Error(
+        `Committed src/generated/docs.json has stale website doc "${doc.slug}" (${doc.source}) with no matching website-docs file. Run \`bun run sync:app\`.`,
+      );
+    }
+  }
+}
+
 async function checkDocs(lock) {
   const committed = checkCommittedDocsAgainstLock(lock);
   const discovery = await discoverDocCandidates();
   if (discovery.origin === "unavailable" || discovery.origin === "committed") {
+    assertWebsiteDocsCurrent(committed);
     throw new Error(
       `Cannot verify docs.json drift: docs sources unavailable (${discovery.origin}). Run the check with a local ../toolz checkout or network access.`,
     );
@@ -912,6 +1006,7 @@ async function runCheck(resolved, manifest, manifestSha) {
     // --check combined with --if-local and no sibling checkout: only the
     // committed files can be validated, upstream drift is unknowable offline.
     const committedDocs = checkCommittedDocsAgainstLock(lock);
+    assertWebsiteDocsCurrent(committedDocs);
     console.warn(
       "[sync:check] WARNING: No local ../toolz repo and --if-local given. Validated committed files only; upstream drift cannot be detected offline.",
     );

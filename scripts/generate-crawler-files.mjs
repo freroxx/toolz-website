@@ -11,8 +11,8 @@
  * so running it twice produces byte-identical files. No dates are invented:
  * a <lastmod> is emitted only when a doc entry carries a real date field.
  */
-import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -315,7 +315,7 @@ const keyPages = [
   { path: "/downloads", title: "Downloads", annotation: `Download Toolz ${versionName ? `v${versionName} ` : ""}for ${androidLabel}: releases, architecture-specific APK builds and release notes. Free and open source.` },
   { path: "/specs", title: "Phone specs catalog", annotation: "Search a live catalog of phone specifications, filter by brand, open full spec sheets and compare up to three devices side by side." },
   { path: "/news", title: "News and changelog", annotation: "Release notes, feature updates and project announcements for Toolz." },
-  { path: "/docs", title: "Documentation", annotation: `${docs.length} project documents and feature notes synced from the Toolz repository.` },
+  { path: "/docs", title: "Documentation", annotation: `${docs.length} documents: project documents and feature notes synced from the Toolz repositories, plus website-maintained API, specs-system, and deployment references.` },
 ];
 for (const page of keyPages) {
   lines.push(`- [${mdLinkText(page.title)}](${absUrl(page.path)}): ${mdAnnotation(page.annotation)}`);
@@ -348,7 +348,10 @@ for (const group of ["project", "features"]) {
   lines.push(`### ${GROUP_LABELS[group]}`, "");
   for (const doc of groupDocs) {
     const excerpt = docExcerpt(doc.markdown) || `${stripInline(doc.title)} - Toolz documentation.`;
-    lines.push(`- [${mdLinkText(doc.title)}](${absUrl(`/docs/${encodeURIComponent(doc.slug)}`)}): ${mdAnnotation(excerpt)}`);
+    // Link the Markdown twin: this file is consumed by agents/crawlers
+    // without JavaScript, and the twin is the full document as static
+    // text. The rendered HTML page stays canonical in sitemap.xml.
+    lines.push(`- [${mdLinkText(doc.title)}](${absUrl(`/docs/${encodeURIComponent(doc.slug)}.md`)}): ${mdAnnotation(excerpt)}`);
   }
   lines.push("");
 }
@@ -374,6 +377,7 @@ lines.push("## Feeds and crawler files", "");
 lines.push(`- [Toolz news RSS feed](${absUrl("/api/news-rss")}): RSS 2.0 feed of published Toolz news announcements.`);
 lines.push(`- [Sitemap](${absUrl("/sitemap.xml")}): XML sitemap of the public Toolz pages.`);
 lines.push(`- [llms-full.txt](${absUrl("/llms-full.txt")}): The full markdown text of every Toolz document and legal policy in one file, for AI agents that fetch without JavaScript.`);
+lines.push(`- [Documentation Markdown twins](${absUrl("/docs/")}): Every documentation page also has a static Markdown twin at /docs/<slug>.md (for example /docs/api-reference.md), generated from the same source as the rendered page.`);
 lines.push(`- [llms.txt](${absUrl("/llms.txt")}): This file - the Toolz link index for search engines and AI agents.`);
 lines.push("");
 
@@ -402,6 +406,18 @@ function addSection({ title, markdown, urls, source }) {
   sections.push(section);
 }
 
+// The website repo README leads the corpus: it carries the architecture,
+// API summary, and configuration reference an agent needs before the
+// synced app documents make sense.
+const websiteReadmePath = resolve(ROOT, "README.md");
+if (existsSync(websiteReadmePath)) {
+  addSection({
+    title: "Toolz Website Repository README",
+    markdown: readFileSync(websiteReadmePath, "utf8"),
+    urls: ["https://github.com/freroxx/toolz-website/blob/main/README.md"],
+    source: "README.md (toolz-website repository)",
+  });
+}
 for (const doc of docs) {
   addSection({
     title: doc.title,
@@ -465,6 +481,67 @@ for (const [relPath, content] of outputs) {
   writeFileSync(resolve(ROOT, relPath), content, "utf8");
   console.log(`[crawler-files] wrote ${relPath} (${Buffer.byteLength(content, "utf8")} bytes)`);
 }
+
+// Per-document Markdown twins under public/docs/<slug>.md: static text
+// twins of the rendered /docs/<slug> pages, for fetchers without
+// JavaScript. Same source markdown, small header, deterministic. Twins
+// for removed or renamed docs are pruned so stale files never survive.
+const TWINS_DIR = resolve(ROOT, "public", "docs");
+const validTwinSlugs = new Set();
+let twinCount = 0;
+for (const doc of docs) {
+  // Mirror the sync slug space (slugForDocFilename output): lowercase
+  // alphanumerics plus '.', '_'(folded to '-' upstream), '-' separators,
+  // never a '..' run. Anything else is skipped with a warning rather
+  // than risking a path outside public/docs.
+  if (!/^[a-z0-9._-]+$/.test(doc.slug) || doc.slug.includes("..")) {
+    console.warn(`[crawler-files] WARNING: skipping twin for unsafe slug "${doc.slug}".`);
+    continue;
+  }
+  const body = String(doc.markdown ?? "").trim() || "_No content available._";
+  const twin = [
+    `# ${stripInline(doc.title) || doc.slug}`,
+    "",
+    `Canonical page: ${absUrl(`/docs/${encodeURIComponent(doc.slug)}`)}`,
+    `Source: ${doc.source}`,
+    "",
+    "---",
+    "",
+    body,
+    "",
+  ].join("\n");
+  const twinPath = resolve(TWINS_DIR, `${doc.slug}.md`);
+  if (!twinPath.startsWith(TWINS_DIR + sep)) {
+    console.warn(`[crawler-files] WARNING: skipping twin outside public/docs for slug "${doc.slug}".`);
+    continue;
+  }
+  mkdirSync(TWINS_DIR, { recursive: true });
+  writeFileSync(twinPath, twin, "utf8");
+  validTwinSlugs.add(doc.slug);
+  twinCount += 1;
+}
+let prunedTwins = 0;
+if (existsSync(TWINS_DIR)) {
+  for (const name of readdirSync(TWINS_DIR)) {
+    if (!name.endsWith(".md")) continue;
+    if (validTwinSlugs.has(name.slice(0, -3))) continue;
+    const stalePath = resolve(TWINS_DIR, name);
+    let stat;
+    try {
+      stat = statSync(stalePath);
+    } catch {
+      continue;
+    }
+    if (!stat.isFile()) continue;
+    rmSync(stalePath);
+    prunedTwins += 1;
+    console.log(`[crawler-files] pruned stale twin ${name}`);
+  }
+}
+console.log(
+  `[crawler-files] wrote ${twinCount} document markdown twins under public/docs/` +
+    (prunedTwins > 0 ? ` (pruned ${prunedTwins} stale)` : ""),
+);
 console.log(
   `[crawler-files] sitemap URLs: ${sitemapUrls.length} (static ${staticRoutes.length}, docs ${docs.length}, legal/cookies 3); ` +
     `tools: ${categories.reduce((n, c) => n + (Array.isArray(c.tools) ? c.tools.length : 0), 0)} across ${categories.length} categories; ` +

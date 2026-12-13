@@ -1,8 +1,8 @@
 {
   "versionName": "1.1.8",
-  "versionCode": 19,
-  "sha256": "10165007882e7b364c8b0861efba66f8fb2b9533d05b15979665e72823f9bc94",
-  "docsSha": "b9cdccd06a800da8be68c36db0c6ded7ac95f06925f5fa84883238c75e416b7e",
+  "versionCode": 20,
+  "sha256": "654d334826051784af7f94d89968c2c56b70cd8c74281addf944dca060b7f3fb",
+  "docsSha": "f6e0ec5cc8aa0241ab05292eb0fe76612829f6a80c1ebd3f42dac0d2a0ead81f",
   "screenshotSources": {
     "notepad.jpg": {
       "source": "5.jpg",
