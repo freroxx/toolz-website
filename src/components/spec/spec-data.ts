@@ -229,6 +229,17 @@ export function shouldAutoEnrich(entry: IndexDeviceEntry): boolean {
   return entry.enriched !== true;
 }
 
+/**
+ * Whether an enrichment response represents a brand-new indexed sheet
+ * (server total grows by one) as opposed to a cache hit or a payload the
+ * client already counts. Fresh by-id/model writes return cached:false;
+ * cache hits return cached:true. Used to keep the hero indexed count
+ * honest between page fetches.
+ */
+export function countsAsNewIndexedSheet(payload: SpecPayload, alreadyLoaded: boolean): boolean {
+  return payload.cached !== true && !alreadyLoaded;
+}
+
 export function isSpecPayload(x: unknown): x is SpecPayload {
   if (typeof x !== "object" || x === null || Array.isArray(x)) return false;
   const rec = x as Record<string, unknown>;

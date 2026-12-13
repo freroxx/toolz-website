@@ -7,6 +7,7 @@ import {
   isSpecPayload,
   normalizeDeviceName,
   payloadDevId,
+  countsAsNewIndexedSheet,
   payloadMatchesIndex,
   shouldAutoEnrich,
   type IndexDeviceEntry,
@@ -377,6 +378,21 @@ describe('shouldAutoEnrich', () => {
     const legacy = entry({ enriched: false });
     delete (legacy as Partial<IndexDeviceEntry>).enriched;
     expect(shouldAutoEnrich(legacy)).toBe(true);
+  });
+});
+
+describe('countsAsNewIndexedSheet', () => {
+  it('counts fresh writes (cached explicitly false or absent)', () => {
+    expect(countsAsNewIndexedSheet(payload({ cached: false }), false)).toBe(true);
+    expect(countsAsNewIndexedSheet(payload(), false)).toBe(true);
+  });
+
+  it('does not count cache hits', () => {
+    expect(countsAsNewIndexedSheet(payload({ cached: true }), false)).toBe(false);
+  });
+
+  it('does not double-count payloads already loaded', () => {
+    expect(countsAsNewIndexedSheet(payload({ cached: false }), true)).toBe(false);
   });
 });
 

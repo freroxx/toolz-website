@@ -20,6 +20,7 @@ import {
   PAGE_SIZE,
   buildDevicebotUrl,
   buildSpecApiUrl,
+  countsAsNewIndexedSheet,
   deviceKey,
   handleImgError,
   indexKey,
@@ -517,9 +518,22 @@ const SpecPage = () => {
   // a filtered indexTotal never poses as the whole catalog.
   const [indexedTotal, setIndexedTotal] = useState<number | undefined>(undefined);
   const [rememberedIndexTotal, setRememberedIndexTotal] = useState<number | undefined>(undefined);
+  // Sheets indexed by enrichment in this session, on top of the last
+  // server-reported total. Each new page response absorbs the delta (its
+  // total already includes those writes), so the adjustment is recomputed
+  // against the previous base instead of accumulating forever.
+  const [indexedDelta, setIndexedDelta] = useState(0);
+  const indexedBaseRef = useRef<number | undefined>(undefined);
   useEffect(() => {
-    const found = pages.find((p) => p.totalInRedis > 0)?.totalInRedis;
-    if (typeof found === "number") setIndexedTotal(found);
+    const found = [...pages].reverse().find((p) => p.totalInRedis > 0)?.totalInRedis;
+    if (typeof found === "number") {
+      const prevBase = indexedBaseRef.current;
+      indexedBaseRef.current = found;
+      setIndexedTotal(found);
+      if (prevBase !== undefined) {
+        setIndexedDelta((d) => Math.max(0, prevBase + d - found));
+      }
+    }
     if (!debouncedSearch && filter === "All") {
       const foundIndex = pages.find((p) => typeof p.indexTotal === "number")?.indexTotal;
       if (typeof foundIndex === "number") setRememberedIndexTotal(foundIndex);
@@ -598,6 +612,9 @@ const SpecPage = () => {
       const payload = body;
       const existing = deviceByKey.get(deviceKey(payload));
       if (!existing) {
+        if (countsAsNewIndexedSheet(payload, false)) {
+          setIndexedDelta((d) => d + 1);
+        }
         setEnrichedExtras((prev) =>
           prev.some((p) => deviceKey(p) === deviceKey(payload)) ? prev : [...prev, payload]
         );
@@ -848,6 +865,12 @@ const SpecPage = () => {
             autoQueueRef.current.unshift(item);
           } else if (res.status >= 200 && res.status < 300 && isSpecPayload(body)) {
             const payload = body;
+            const alreadyLoaded = enrichedExtrasRef.current.some(
+              (p) => deviceKey(p) === deviceKey(payload)
+            );
+            if (countsAsNewIndexedSheet(payload, alreadyLoaded)) {
+              setIndexedDelta((d) => d + 1);
+            }
             setEnrichedExtras((prev) =>
               prev.some((p) => deviceKey(p) === deviceKey(payload)) ? prev : [...prev, payload]
             );
@@ -1172,7 +1195,7 @@ const SpecPage = () => {
                   {" "}
                   <span className="whitespace-nowrap">
                     <span className="m3-body-medium-emphasized tabular-nums text-on-surface">
-                      {indexedTotal.toLocaleString()}
+                      {(indexedTotal + indexedDelta).toLocaleString()}
                     </span>{" "}
                     spec sheets
                   </span>{" "}
