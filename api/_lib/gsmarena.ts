@@ -1091,10 +1091,15 @@ export function extractModelCodes(
     if (!rows) continue;
     for (const [key, value] of Object.entries(rows)) {
       if (!/models?/i.test(key)) continue;
-      for (const part of String(value).split(/[,;]/)) {
-        const token = part.trim();
+      // Misc values pack variants many ways: "SM-S928B, SM-S928U",
+      // "SM-S928B/DS", "NP06J (5G)". Strip parenthetical qualifiers,
+      // split on every separator kind, and require >=3 chars so tails
+      // like "5G"/"DS" never become codes of their own.
+      const stripped = String(value).replace(/\([^)]*\)/g, ' ');
+      for (const part of stripped.split(/[,;/\s]+/)) {
+        const token = part.trim().replace(/\.$/, '');
         if (
-          /^[A-Za-z0-9][A-Za-z0-9-]{1,19}$/.test(token) &&
+          /^[A-Za-z0-9][A-Za-z0-9.-]{2,23}$/.test(token) &&
           /\d/.test(token) &&
           /[A-Za-z]/.test(token)
         ) {
@@ -1104,6 +1109,98 @@ export function extractModelCodes(
     }
   }
   return [...codes];
+}
+
+function normalizeCodeToken(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * Fold a user-typed codename to its canonical token: first
+ * whitespace/slash segment, parenthetical dropped, underscores and
+ * unicode dashes folded to '-'. "NP05J (5G)" -> "NP05J",
+ * "SM-S928B/DS" -> "SM-S928B", "SM_S928B" -> "SM-S928B".
+ */
+export function normalizeCodeQuery(query: string): string {
+  const firstToken = query.trim().split(/\s+/)[0] ?? '';
+  const slashPart = firstToken.split('/')[0] ?? '';
+  const parenPart = slashPart.split('(')[0] ?? '';
+  return parenPart.replace(/[_‐-―]/g, '-').replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Codename-shaped query (NP05J, SM-S928B, 2201123G): single normalized
+ * token with a digit and a letter. Spaced name queries never qualify, so
+ * ordinary fuzzy discovery is untouched by the contradiction guard below.
+ */
+export function isCodeLikeQuery(query: string): boolean {
+  // Spaced name queries are never codename queries, even when the first
+  // token looks like one ("G7 Power", "E7 Power"): after dropping
+  // parentheticals the query must be a single whitespace-free token.
+  const stripped = query.trim().replace(/\([^)]*\)/g, '').trim();
+  if (!stripped || /\s/.test(stripped)) return false;
+  const q = normalizeCodeQuery(query);
+  return /^[A-Za-z0-9][A-Za-z0-9-]{0,23}$/.test(q) && /\d/.test(q) && /[A-Za-z]/.test(q);
+}
+
+function commonPrefixLength(a: string, b: string): number {
+  const limit = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < limit && a[i] === b[i]) i += 1;
+  return i;
+}
+
+function codeSegments(raw: string): string[] {
+  return raw.toLowerCase().split('-').filter(Boolean);
+}
+
+/**
+ * True when a payload's own Misc model codes contradict a codename query:
+ * the page we resolved to is a different device than the code asked for
+ * (the NP05J -> Astra 2 failure). A listed code matches the query when:
+ * normalized forms are exactly equal; or they share a >=6 char prefix
+ * (regional variants of one family, SM-A556E vs SM-A556B); or the query's
+ * hyphen segments form a contiguous run inside the code's segments with
+ * each segment equal or a prefix of the code segment (S928 shorthand
+ * inside SM-S928B). Single-segment codes therefore require exact or
+ * long-prefix agreement: NP05J vs NP05JA still contradicts. Payloads
+ * with no listed codes never contradict: many legit pages omit them.
+ */
+export function payloadContradictsCodeQuery(query: string, payload: SpecPayload): boolean {
+  if (!isCodeLikeQuery(query)) return false;
+  const codes = extractModelCodes(payload.specifications);
+  if (codes.length === 0) return false;
+  const wantedRaw = normalizeCodeQuery(query);
+  const wanted = normalizeCodeToken(wantedRaw);
+  const wantedSegs = codeSegments(wantedRaw);
+  return !codes.some((code) => {
+    const normalized = normalizeCodeToken(code);
+    if (normalized === wanted) return true;
+    if (commonPrefixLength(wanted, normalized) >= 6) return true;
+    const segs = codeSegments(code);
+    if (wantedSegs.length > 1 || segs.length > 1) {
+      // Contiguous segment run either way (S928 inside SM-S928B, or a
+      // bare S928B code inside an SM-S928B query). Prefix matching needs
+      // a >=3 char wanted segment; shorter segments must match exactly.
+      const matchRun = (haystack: string[], needle: string[]): boolean => {
+        for (let i = 0; i + needle.length <= haystack.length; i += 1) {
+          let ok = true;
+          for (let j = 0; j < needle.length; j += 1) {
+            const seg = haystack[i + j];
+            const want = needle[j];
+            if (seg !== want && !(want.length >= 3 && seg.startsWith(want))) {
+              ok = false;
+              break;
+            }
+          }
+          if (ok) return true;
+        }
+        return false;
+      };
+      if (matchRun(segs, wantedSegs) || matchRun(wantedSegs, segs)) return true;
+    }
+    return false;
+  });
 }
 
 /**
@@ -1118,7 +1215,11 @@ export async function learnModelCodes(redis: Redis, payload: SpecPayload): Promi
     if (codes.length === 0) return;
     const pipe = redis.pipeline();
     for (const code of codes) {
-      pipe.set(`device:${code.toLowerCase()}`, payload.matched_device);
+      // Claim-only: never steal a codename another device owns. The
+      // payload is filed under its own devId, so its codes are its own;
+      // an NX set keeps a conflicting mapping stable instead of flipping
+      // it on every cache hit.
+      pipe.set(`device:${code.toLowerCase()}`, payload.matched_device, { nx: true });
     }
     await pipe.exec();
   } catch { /* dictionary learning is best effort */ }
@@ -1186,7 +1287,7 @@ async function backfillModelCodesInner(redis: Redis): Promise<number> {
       const parsed = parseCachedPayload(raw);
       if (!isValidPayload(parsed)) continue;
       for (const code of extractModelCodes(parsed.specifications)) {
-        pipe.set(`device:${code.toLowerCase()}`, parsed.matched_device);
+        pipe.set(`device:${code.toLowerCase()}`, parsed.matched_device, { nx: true });
         ops += 1;
         written += 1;
         if (ops >= 500) await flush();
@@ -1232,8 +1333,18 @@ export async function writeSpecsCache(
     } catch { /* orphan cleanup is best effort */ }
   }
 
+  // Dictionary claiming rules: NX writes (by-id/seed/bot, identity known
+  // exactly) are authoritative and may overwrite. Plain by-model writes
+  // come from fuzzy discovery, so they claim codenames atomically with
+  // SET NX: unclaimed codes are learned, foreign-owned codes stay put,
+  // and concurrent writers cannot race past each other.
+  const dictCodes = matchedDevice ? extractModelCodes(payload.specifications) : [];
+
   const addUrlMapWrites = (pipe: ReturnType<Redis['pipeline']>): void => {
-    if (searchQuery) {
+    // Never bind a codename query to a payload whose own Misc codes say
+    // it is a different device; that binding would poison every later
+    // lookup for the code. The payload still files under its own devId.
+    if (searchQuery && !payloadContradictsCodeQuery(searchQuery, payload)) {
       pipe.set(`url_map:${searchQuery.toLowerCase()}`, targetDeviceUrl, { ex: URL_MAP_TTL_SEC });
     }
     if (matchedDevice && matchedDevice.toLowerCase() !== searchQuery.toLowerCase()) {
@@ -1253,8 +1364,12 @@ export async function writeSpecsCache(
 
   const addDictionaryWrites = (pipe: ReturnType<Redis['pipeline']>): void => {
     if (!matchedDevice) return;
-    for (const code of extractModelCodes(payload.specifications)) {
-      pipe.set(`device:${code.toLowerCase()}`, matchedDevice);
+    for (const code of dictCodes) {
+      if (opts?.nx) {
+        pipe.set(`device:${code.toLowerCase()}`, matchedDevice);
+      } else {
+        pipe.set(`device:${code.toLowerCase()}`, matchedDevice, { nx: true });
+      }
     }
   };
 
@@ -1427,6 +1542,58 @@ export async function lookupSpecByModel(args: {
     return loadedCatalog;
   }
 
+  const buildSuggestions = async (): Promise<Suggestion[]> => {
+    try {
+      const catalog = await loadCatalogOnce();
+      if (catalog.length > 0) {
+        let ranked = searchCatalogRanked(catalog, cleanInput, 5)
+          .filter((entry) => entry.score > 0);
+        if (ranked.length === 0 && redis && isCodeLikeQuery(cleanInput)) {
+          // Codename queries share no tokens with catalog text, so rank by
+          // the dictionary translation instead when one is known.
+          const dictKeys = [
+            ...new Set(
+              [cleanInput, normalizeCodeQuery(cleanInput)].map(
+                (q) => `device:${q.trim().toLowerCase()}`,
+              ),
+            ),
+          ];
+          for (const dictKey of dictKeys) {
+            const dictName: unknown = await redis.get(dictKey).catch(() => null);
+            const dictStr =
+              typeof dictName === 'string'
+                ? dictName
+                : dictName != null && typeof dictName !== 'object'
+                  ? String(dictName)
+                  : '';
+            if (dictStr.trim()) {
+              ranked = searchCatalogRanked(catalog, dictStr, 5)
+                .filter((entry) => entry.score > 0);
+              if (ranked.length > 0) break;
+            }
+          }
+        }
+        return ranked.map((entry) => ({
+          name: entry.match.matchedName,
+          model: entry.match.matchedName,
+          source_url: entry.match.matchedUrl,
+          image: entry.match.image,
+        }));
+      }
+    } catch { /* fall through to empty */ }
+    return [];
+  };
+
+  // Short-lived negative marker for codename contradictions: without it
+  // every repeat of the same bad code re-runs site-search discovery up
+  // to the full budget. Lives in its own codemiss: namespace so device:
+  // dictionary readers and counts never mistake it for a translation.
+  const codeMissKey = `codemiss:${normalizeCodeQuery(cleanInput).toLowerCase()}`;
+  const noteCodeMiss = async (): Promise<void> => {
+    if (!redis || !isCodeLikeQuery(cleanInput)) return;
+    await redis.set(codeMissKey, '1', { ex: 600 }).catch(() => {});
+  };
+
   try {
     if (redis && !args.forceRefresh) {
       try {
@@ -1439,7 +1606,14 @@ export async function lookupSpecByModel(args: {
             targetDeviceUrl = mapped;
             const cachedRead = await readCachedPayload(mapped);
             if (cachedRead.status === 'hit') {
-              return { kind: 'hit', payload: cachedRead.payload };
+              if (payloadContradictsCodeQuery(cleanInput, cachedRead.payload)) {
+                // Poisoned codename binding: drop it and re-resolve from
+                // scratch instead of serving the wrong device's sheet.
+                await redis.del(urlMapKey).catch(() => {});
+                targetDeviceUrl = null;
+              } else {
+                return { kind: 'hit', payload: cachedRead.payload };
+              }
             }
             if (cachedRead.status === 'invalid') {
               targetDeviceUrl = null;
@@ -1474,6 +1648,7 @@ export async function lookupSpecByModel(args: {
         console.info(`[Lock] Waiting for concurrent scrape: "${cleanInput}"`);
         const deadline = Math.min(Date.now() + 10_000, startTime + TOTAL_BUDGET_MS);
         let delay = 300;
+        let pollContradiction = false;
         while (Date.now() < deadline && !args.signal.aborted) {
           const remaining = deadline - Date.now();
           if (remaining <= 0) break;
@@ -1488,6 +1663,11 @@ export async function lookupSpecByModel(args: {
               } else {
                 const polled = await readCachedPayload(polledUrl);
                 if (polled.status === 'hit') {
+                  if (payloadContradictsCodeQuery(cleanInput, polled.payload)) {
+                    await redis.del(urlMapKey).catch(() => {});
+                    pollContradiction = true;
+                    break;
+                  }
                   return { kind: 'hit', payload: polled.payload };
                 }
               }
@@ -1505,6 +1685,10 @@ export async function lookupSpecByModel(args: {
             break;
           }
         }
+        if (pollContradiction) {
+          await noteCodeMiss();
+          return { kind: 'miss', query: cleanInput, suggestions: await buildSuggestions() };
+        }
         if (!lockAcquired) {
           if (args.signal.aborted) {
             return { kind: 'extract_failed', source_url: targetDeviceUrl ?? '' };
@@ -1519,6 +1703,22 @@ export async function lookupSpecByModel(args: {
     }
 
     if (!targetDeviceUrl) {
+      if (redis && !args.forceRefresh && isCodeLikeQuery(cleanInput)) {
+        // A healed dictionary entry (seed/by-id since the marker) wins:
+        // drop the marker and resolve normally. forceRefresh always
+        // bypasses the marker, mirroring the cache skips above.
+        const dictNow: unknown = await redis
+          .get(`device:${normalizeCodeQuery(cleanInput).toLowerCase()}`)
+          .catch(() => null);
+        if (dictNow) {
+          await redis.del(codeMissKey).catch(() => {});
+        } else {
+          const missMarker: unknown = await redis.get(codeMissKey).catch(() => null);
+          if (missMarker) {
+            return { kind: 'miss', query: cleanInput, suggestions: await buildSuggestions() };
+          }
+        }
+      }
       const catalog = await loadCatalogOnce();
       const discovery = await discoverDeviceUrl(cleanInput, redis, {
         catalog,
@@ -1536,28 +1736,17 @@ export async function lookupSpecByModel(args: {
     }
 
     if (!targetDeviceUrl) {
-      let suggestions: Suggestion[] = [];
-      try {
-        const catalog = await loadCatalogOnce();
-        if (catalog.length > 0) {
-          suggestions = searchCatalogRanked(catalog, cleanInput, 5)
-            .filter((entry) => entry.score > 0)
-            .map((entry) => ({
-              name: entry.match.matchedName,
-              model: entry.match.matchedName,
-              source_url: entry.match.matchedUrl,
-              image: entry.match.image,
-            }));
-        }
-      } catch {
-        suggestions = [];
-      }
-      return { kind: 'miss', query: cleanInput, suggestions };
+      return { kind: 'miss', query: cleanInput, suggestions: await buildSuggestions() };
     }
 
     if (redis && !args.forceRefresh) {
       const rechecked = await readCachedPayload(targetDeviceUrl);
       if (rechecked.status === 'hit') {
+        if (payloadContradictsCodeQuery(cleanInput, rechecked.payload)) {
+          await redis.del(urlMapKey).catch(() => {});
+          await noteCodeMiss();
+          return { kind: 'miss', query: cleanInput, suggestions: await buildSuggestions() };
+        }
         await redis.set(urlMapKey, targetDeviceUrl, { ex: URL_MAP_TTL_SEC }).catch(() => {});
         return { kind: 'hit', payload: rechecked.payload };
       }
@@ -1584,7 +1773,14 @@ export async function lookupSpecByModel(args: {
     });
 
     if (redis) {
+      // Filed under its own devId either way; writeSpecsCache itself
+      // refuses the query binding when the codes contradict it.
       await writeSpecsCache(redis, payload, targetDeviceUrl);
+    }
+
+    if (payloadContradictsCodeQuery(cleanInput, payload)) {
+      await noteCodeMiss();
+      return { kind: 'miss', query: cleanInput, suggestions: await buildSuggestions() };
     }
 
     return { kind: 'hit', payload };
@@ -1635,7 +1831,7 @@ export async function lookupSpecById(args: {
         if (codes.length > 0) {
           const pipe = redis.pipeline();
           for (const code of codes) {
-            pipe.set(`device:${code.toLowerCase()}`, parsed.matched_device);
+            pipe.set(`device:${code.toLowerCase()}`, parsed.matched_device, { nx: true });
           }
           await pipe.exec();
         }

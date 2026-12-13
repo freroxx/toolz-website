@@ -3,6 +3,7 @@ import { Redis } from '@upstash/redis';
 import { clientIp } from './_lib/http.js';
 import { sanitizeDeviceToken } from './_lib/validate.js';
 import { lookupSpecByModel } from './_lib/gsmarena.js';
+import { verifiedInternalIp } from './_lib/internal-auth.js';
 
 /**
  * Device Specs API: thin handler over the GSMArena resolution pipeline in
@@ -43,12 +44,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       redis = Redis.fromEnv();
     }
 
+    // Server-to-self calls (api/spec auto-enrichment) carry an HMAC-signed
+    // end-user IP so their scrape attempts count against that user's
+    // bucket instead of one shared bucket for every user. Unsigned calls
+    // keep the edge-derived IP, and the signature cannot be forged without
+    // the server secret.
+    const rateLimitIp =
+      (await verifiedInternalIp(req.headers, cleanInput, redis)) ?? clientIp(req);
+
     const outcome = await lookupSpecByModel({
       model: cleanInput,
       redis,
       signal: controller.signal,
       forceRefresh,
-      rateLimit: redis ? { ip: clientIp(req), route: 'specs', limit: 60 } : null,
+      rateLimit: redis ? { ip: rateLimitIp, route: 'specs', limit: 60 } : null,
       startTime,
     });
 

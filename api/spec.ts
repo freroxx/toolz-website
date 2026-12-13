@@ -8,9 +8,12 @@ import {
   getDeviceId,
   getRawCatalog,
   parseCatalogDevices,
+  isCodeLikeQuery,
+  payloadContradictsCodeQuery,
   type CatalogDevice,
 } from './_lib/gsmarena.js';
 import { backfillIndex } from './_lib/seed-specs.js';
+import { hasInternalAuthSecret, signInternalSpecCall } from './_lib/internal-auth.js';
 
 const DEFAULT_SEED_MODELS = [
   'Samsung Galaxy S24 Ultra',
@@ -649,10 +652,29 @@ async function resolveCatalogIndex(args: {
  * are attacker-controlled and would turn this into an SSRF to an arbitrary
  * host. VERCEL_URL is set by Vercel per deployment.
  */
-async function fetchSpecByModel(model: string): Promise<SpecPayload | null> {
+let internalFetchWarned = false;
+
+async function fetchSpecByModel(model: string, callerIp: string): Promise<SpecPayload | null> {
+  const selfDeployment = Boolean(
+    process.env.VERCEL_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  );
   const internalBase = `https://${process.env.VERCEL_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL || 'toolz-app.vercel.app'}`;
   try {
+    // Sign the end-user IP so /api/specs rate-limits this scrape against
+    // that user, not one bucket shared by every internal caller. Only
+    // sign toward this deployment: the hard-coded production fallback
+    // would reject signatures from any other secret and silently degrade
+    // to the shared bucket, so it stays unsigned (and warned once).
+    const headers = selfDeployment ? signInternalSpecCall(callerIp, model) : {};
+    if (!selfDeployment && !internalFetchWarned) {
+      internalFetchWarned = true;
+      console.warn('[spec] internal spec fetch: no deployment URL env, calling production unsigned');
+    } else if (selfDeployment && !hasInternalAuthSecret() && !internalFetchWarned) {
+      internalFetchWarned = true;
+      console.warn('[spec] internal spec fetch: INTERNAL_AUTH_SECRET unset/weak, calls unsigned');
+    }
     const fetchResp = await fetch(`${internalBase}/api/specs?model=${encodeURIComponent(model)}`, {
+      headers,
       signal: AbortSignal.timeout(10_000),
     });
     if (!fetchResp.ok) return null;
@@ -735,8 +757,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const cleanQ = activeQuery.toLowerCase();
     const normalizedQ = normalizeSearchText(activeQuery);
 
+    const codeLikeActiveQuery = isCodeLikeQuery(activeQuery);
     const matchesQuery = (dev: SpecPayload): boolean => {
       if (!activeQuery) return true;
+      // A payload filed under its own devId can still carry a poisoned
+      // search_query from the fuzzy write that created it; never serve a
+      // sheet whose own Misc codes contradict a codename query. The
+      // code-like gate is hoisted so name queries pay no extraction scan.
+      if (codeLikeActiveQuery && payloadContradictsCodeQuery(activeQuery, dev)) return false;
       return fuzzyTokenMatch(activeQuery, `${dev.matched_device || ''} ${dev.search_query || ''}`);
     };
     const matchesBrand = (dev: SpecPayload): boolean =>
@@ -754,7 +782,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const autoEnrichFiltered = async (
       knownDevIds: ReadonlySet<string>,
     ): Promise<SpecPayload[]> => {
-      const newSpec = await fetchSpecByModel(activeQuery);
+      const newSpec = await fetchSpecByModel(activeQuery, ip);
       if (!newSpec) return [];
       autoEnriched = true;
       const deviceId = getDeviceId(newSpec.source_url || null);
@@ -819,7 +847,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const probedDevId = mappedIsGsmarena ? getDeviceId(mappedUrl) : null;
             if (probedDevId) {
               const loaded = await loadPayloads(redis, [`specs:url:${probedDevId}`]);
-              if (loaded.length > 0 && matchesBrand(loaded[0])) {
+              if (loaded.length > 0 && payloadContradictsCodeQuery(activeQuery, loaded[0])) {
+                // Poisoned alias binding: heal it here and let the
+                // guarded /api/specs path re-resolve the code.
+                await redis.del(`url_map:${cleanQ}`).catch(() => {});
+              } else if (loaded.length > 0 && matchesBrand(loaded[0])) {
                 probedList = [loaded[0]];
               }
             }
@@ -877,7 +909,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Seed fallback: Redis entirely empty (or absent) and no query.
       const seedDevices: SpecPayload[] = [];
       for (const model of DEFAULT_SEED_MODELS) {
-        const seedSpec = await fetchSpecByModel(model);
+        const seedSpec = await fetchSpecByModel(model, ip);
         if (seedSpec) seedDevices.push(seedSpec);
       }
       totalInRedis = seedDevices.length;

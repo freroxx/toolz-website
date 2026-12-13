@@ -20,8 +20,11 @@ import {
   tokenizeQuery,
   releaseTokenLock,
   writeSpecsCache,
+  backfillModelCodes,
   discoverDeviceUrl,
   discoverViaGsmarenaSearch,
+  isCodeLikeQuery,
+  payloadContradictsCodeQuery,
   URL_MAP_TTL_SEC,
   type CatalogDevice,
 } from '../../api/_lib/gsmarena';
@@ -521,6 +524,295 @@ describe('lookupSpecByModel Tier 1 paths with fake redis', () => {
     });
     expect(outcome).toEqual({ kind: 'rate_limited' });
     expect(fake.store.has('lock:specs:pixel 8')).toBe(false);
+  });
+});
+
+describe('code-query contradiction guard', () => {
+  function payloadWithCodes(models: string) {
+    return validPayload({
+      specifications: {
+        Misc: { Models: models },
+        Display: { Type: 'OLED' },
+      },
+    }) as Parameters<typeof payloadContradictsCodeQuery>[1];
+  }
+
+  it('classifies codename-shaped queries only', () => {
+    expect(isCodeLikeQuery('NP05J')).toBe(true);
+    expect(isCodeLikeQuery('SM-S928B')).toBe(true);
+    expect(isCodeLikeQuery('2201123G')).toBe(true);
+    expect(isCodeLikeQuery('ZTE RedMagic Astra')).toBe(false);
+    expect(isCodeLikeQuery('Pixel 8')).toBe(false);
+    expect(isCodeLikeQuery('12345')).toBe(false);
+    expect(isCodeLikeQuery('')).toBe(false);
+  });
+
+  it('blocks a payload whose Misc codes exclude the queried code', () => {
+    expect(payloadContradictsCodeQuery('NP05J', payloadWithCodes('NP06J'))).toBe(true);
+  });
+
+  it('accepts exact, hyphenated, and shorthand-contained codes', () => {
+    expect(payloadContradictsCodeQuery('NP06J', payloadWithCodes('NP06J'))).toBe(false);
+    expect(payloadContradictsCodeQuery('SM-S928B', payloadWithCodes('SM-S928B, SM-S928U'))).toBe(false);
+    expect(payloadContradictsCodeQuery('S928', payloadWithCodes('SM-S928B'))).toBe(false);
+    expect(payloadContradictsCodeQuery('2201123G', payloadWithCodes('2201123G'))).toBe(false);
+  });
+
+  it('never blocks spaced name queries or payloads without listed codes', () => {
+    expect(payloadContradictsCodeQuery('ZTE RedMagic Astra', payloadWithCodes('NP06J'))).toBe(false);
+    const noCodes = validPayload({
+      specifications: { Display: { Type: 'OLED' } },
+    }) as Parameters<typeof payloadContradictsCodeQuery>[1];
+    expect(payloadContradictsCodeQuery('NP05J', noCodes)).toBe(false);
+  });
+
+  it('normalizes slash, space, underscore, and parenthetical variants', () => {
+    expect(isCodeLikeQuery('SM-S928B/DS')).toBe(true);
+    expect(isCodeLikeQuery('NP05J (5G)')).toBe(true);
+    expect(isCodeLikeQuery('SM_S928B')).toBe(true);
+    expect(payloadContradictsCodeQuery('NP05J (5G)', payloadWithCodes('NP06J'))).toBe(true);
+    expect(payloadContradictsCodeQuery('SM_S928B', payloadWithCodes('SM-S928B'))).toBe(false);
+    expect(payloadContradictsCodeQuery('SM-S928B/DS', payloadWithCodes('SM-S928B'))).toBe(false);
+  });
+
+  it('blocks near-miss single-segment codes, accepts regional variants', () => {
+    expect(payloadContradictsCodeQuery('NP05J', payloadWithCodes('NP05JA'))).toBe(true);
+    expect(payloadContradictsCodeQuery('SM-A556E', payloadWithCodes('SM-A556B, SM-A556U'))).toBe(false);
+  });
+
+  it('extracts codes packed with slashes and spaces', () => {
+    const payload = payloadWithCodes('SM-S928B/DS, SM-S928U NP06J');
+    expect(extractModelCodes(payload.specifications)).toEqual(
+      expect.arrayContaining(['SM-S928B', 'SM-S928U', 'NP06J']),
+    );
+    expect(extractModelCodes(payload.specifications)).not.toContain('DS');
+  });
+
+  it('drops parenthetical qualifier tails instead of learning them as codes', () => {
+    const payload = payloadWithCodes('NP06J (5G)');
+    expect(extractModelCodes(payload.specifications)).toEqual(['NP06J']);
+  });
+
+  it('spaced name queries starting with code-like tokens are not codename queries', () => {
+    expect(isCodeLikeQuery('G7 Power')).toBe(false);
+    expect(isCodeLikeQuery('E7 Power')).toBe(false);
+    expect(payloadContradictsCodeQuery('G7 Power', payloadWithCodes('XT1941'))).toBe(false);
+  });
+});
+
+describe('lookupSpecByModel codename contradiction', () => {
+  const ASTRA2_URL = 'https://www.gsmarena.com/zte-redmagic-astra2-14762.php';
+  const catalogRaw = [
+    { 62: 'ZTE' },
+    [
+      [62, '13939', 'RedMagic Tablet 3 Pro', 'redmagic tablet 3 pro astra', 'zte-nubia-red-magic-tablet-3-pro.jpg', 'RedMagic Astra'],
+      [62, '14762', 'RedMagic Gaming Tablet 5 Pro', 'redmagic gaming tablet 5 pro', 'zte-redmagic-astra2.jpg', 'RedMagic Astra 2'],
+    ],
+  ];
+
+  function astra2Payload() {
+    return {
+      search_query: 'ZTE RedMagic Astra 2',
+      search_name: 'ZTE RedMagic Astra 2',
+      matched_device: 'ZTE RedMagic Astra 2',
+      source_url: ASTRA2_URL,
+      image: '',
+      specifications: {
+        Misc: { Models: 'NP06J' },
+        Display: { Type: 'OLED', Size: '10.9 inches' },
+      },
+      timing_ms: 5,
+      cached: false,
+    };
+  }
+
+  function specPageHtml(): string {
+    return `<html><body><h1 class="specs-phone-name-title">ZTE RedMagic Astra 2</h1><div id="specs-list"><table><tr><th>Misc</th></tr><tr><td class="ttl">Models</td><td class="nfo">NP06J</td></tr><tr><td class="ttl">Price</td><td class="nfo">500 EUR</td></tr><tr><td class="ttl">Rating</td><td class="nfo">8.1</td></tr></table></div></body></html>`;
+  }
+
+  function installFetchStub() {
+    let siteSearchCalls = 0;
+    let deviceCalls = 0;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.includes('quicksearch')) {
+        return new Response(JSON.stringify(catalogRaw), { status: 200 });
+      }
+      if (u.includes('res.php3')) {
+        siteSearchCalls += 1;
+        return new Response('<html><body><a href="zte-redmagic-astra2-14762.php">ZTE RedMagic Astra 2</a></body></html>', { status: 200 });
+      }
+      deviceCalls += 1;
+      return new Response(specPageHtml(), { status: 200 });
+    }));
+    return {
+      siteSearchCalls: () => siteSearchCalls,
+      deviceCalls: () => deviceCalls,
+    };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('drops a poisoned url_map binding instead of serving the wrong sibling', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('url_map:np05j', ASTRA2_URL);
+    fake.store.set('specs:url:14762', JSON.stringify(astra2Payload()));
+    installFetchStub();
+    const outcome = await lookupSpecByModel({
+      model: 'NP05J',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+    });
+    expect(outcome.kind).toBe('miss');
+    expect(fake.store.has('url_map:np05j')).toBe(false);
+    // The payload itself is valid for its own device and stays cached.
+    expect(fake.store.has('specs:url:14762')).toBe(true);
+  });
+
+  it('caches the extracted sheet under its own devId but refuses the codename binding and the hit', async () => {
+    const fake = new FakeRedis();
+    const stub = installFetchStub();
+    const outcome = await lookupSpecByModel({
+      model: 'NP05J',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+    });
+    expect(outcome.kind).toBe('miss');
+    expect(fake.store.has('specs:url:14762')).toBe(true);
+    expect(fake.store.has('url_map:np05j')).toBe(false);
+    expect(fake.store.get('device:np06j')).toBe('ZTE RedMagic Astra 2');
+    expect(fake.store.has('device:np05j')).toBe(false);
+
+    // Negative marker: the repeat request short-circuits to miss without
+    // another site-search discovery round or device fetch.
+    const searchesAfterFirst = stub.siteSearchCalls();
+    const deviceAfterFirst = stub.deviceCalls();
+    const second = await lookupSpecByModel({
+      model: 'NP05J',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+    });
+    expect(second.kind).toBe('miss');
+    expect(stub.siteSearchCalls()).toBe(searchesAfterFirst);
+    expect(stub.deviceCalls()).toBe(deviceAfterFirst);
+
+    // forceRefresh bypasses the marker and re-resolves from scratch.
+    const forced = await lookupSpecByModel({
+      model: 'NP05J',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+      forceRefresh: true,
+    });
+    expect(forced.kind).toBe('miss');
+    expect(stub.deviceCalls()).toBeGreaterThan(deviceAfterFirst);
+  });
+
+  it('a healed dictionary entry bypasses the negative marker', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('codemiss:np05j', '1');
+    fake.store.set('device:np05j', 'ZTE RedMagic Astra');
+    const stub = installFetchStub();
+    const outcome = await lookupSpecByModel({
+      model: 'NP05J',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+    });
+    // Proceeded past the marker into discovery+extraction (the stub page
+    // is the Astra 2 page, so the contradiction still ends in miss).
+    expect(stub.deviceCalls()).toBeGreaterThan(0);
+    expect(outcome.kind).toBe('miss');
+  });
+
+  it('backfillModelCodes claims codenames with NX and never steals an owned code', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('device:np06j', 'Wrong Name');
+    fake.store.set('specs:url:14762', JSON.stringify(astra2Payload()));
+    await backfillModelCodes(asRedis(fake));
+    expect(fake.store.get('device:np06j')).toBe('Wrong Name');
+  });
+
+  it('plain fuzzy writes cannot steal a foreign-owned codename', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('device:np06j', 'ZTE RedMagic Astra');
+    installFetchStub();
+    const outcome = await lookupSpecByModel({
+      model: 'NP06J',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+    });
+    expect(outcome.kind).toBe('hit');
+    expect(fake.store.get('device:np06j')).toBe('ZTE RedMagic Astra');
+  });
+
+  it('by-id writes are authoritative and overwrite a foreign codename', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('device:np06j', 'Wrong Name');
+    installFetchStub();
+    const outcome = await lookupSpecById({
+      entry: {
+        devId: '14762',
+        brand: 'ZTE',
+        model: 'RedMagic Gaming Tablet 5 Pro',
+        fullName: 'ZTE RedMagic Gaming Tablet 5 Pro',
+        searchable: '',
+        img: 'zte-redmagic-astra2.jpg',
+        altName: 'RedMagic Astra 2',
+      },
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+    });
+    expect(outcome.kind).toBe('hit');
+    expect(fake.store.get('device:np06j')).toBe('ZTE RedMagic Astra 2');
+  });
+
+  it('forceRefresh still refuses a contradicted codename', async () => {
+    const fake = new FakeRedis();
+    installFetchStub();
+    const outcome = await lookupSpecByModel({
+      model: 'NP05J',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+      forceRefresh: true,
+    });
+    expect(outcome.kind).toBe('miss');
+    expect(fake.store.has('url_map:np05j')).toBe(false);
+  });
+
+  it('poll-loop contradiction deletes the binding and returns miss instead of rate_limited', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('lock:specs:np05j', 'other-holder-token');
+    fake.store.set('specs:url:14762', JSON.stringify(astra2Payload()));
+    installFetchStub();
+    const origGet = fake.get.bind(fake);
+    let urlMapReads = 0;
+    fake.get = (async (key: string) => {
+      if (key === 'url_map:np05j') {
+        urlMapReads += 1;
+        return urlMapReads === 1 ? null : ASTRA2_URL;
+      }
+      return origGet(key);
+    }) as typeof fake.get;
+    const outcome = await lookupSpecByModel({
+      model: 'NP05J',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+    });
+    expect(outcome.kind).toBe('miss');
+  });
+
+  it('serves the hit when the queried code matches the payload codes', async () => {
+    const fake = new FakeRedis();
+    installFetchStub();
+    const outcome = await lookupSpecByModel({
+      model: 'NP06J',
+      redis: asRedis(fake),
+      signal: new AbortController().signal,
+    });
+    expect(outcome.kind).toBe('hit');
+    expect(fake.store.has('url_map:np06j')).toBe(true);
   });
 });
 
