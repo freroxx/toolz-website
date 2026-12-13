@@ -218,6 +218,17 @@ export function payloadMatchesIndex(payload: SpecPayload, entry: IndexDeviceEntr
   return modelSlug !== "" && payloadSlug === modelSlug;
 }
 
+/**
+ * Auto-enrichment gate: only index rows the server reports as sheet-less
+ * get a background by-id fetch. An enriched:true row already has a sheet
+ * in Redis; fetching it again on every reload is pure waste (and reads as
+ * a re-scrape loop). The tap-to-open dialog still loads such sheets on
+ * demand through the manual enrichment path.
+ */
+export function shouldAutoEnrich(entry: IndexDeviceEntry): boolean {
+  return entry.enriched !== true;
+}
+
 export function isSpecPayload(x: unknown): x is SpecPayload {
   if (typeof x !== "object" || x === null || Array.isArray(x)) return false;
   const rec = x as Record<string, unknown>;

@@ -10,6 +10,7 @@ import {
   parseCatalogDevices,
   type CatalogDevice,
 } from './_lib/gsmarena.js';
+import { backfillIndex } from './_lib/seed-specs.js';
 
 const DEFAULT_SEED_MODELS = [
   'Samsung Galaxy S24 Ultra',
@@ -19,6 +20,59 @@ const DEFAULT_SEED_MODELS = [
   'OnePlus 12',
   'Nothing Phone (2a)',
 ];
+
+// Opportunistic index backfill: while specs:index:complete is missing,
+// every spec request falls back to SCAN-loading ALL payloads (seconds per
+// page). The resumable backfill normally runs inside the daily seed, but
+// that depends on cron auth being configured. Instead, the first SCAN
+// request in an instance kicks one background backfill (fire-and-forget,
+// throttled); once the marker lands, requests take the ZSET slice path.
+const INDEX_BACKFILL_RETRY_MS = 60_000;
+let indexBackfillInFlight = false;
+let indexBackfillLastAttemptAt = 0;
+
+export function shouldTriggerIndexBackfill(args: {
+  hasIndexMarker: boolean;
+  payloadCount: number;
+  lastAttemptAt: number;
+  now: number;
+  inFlight: boolean;
+}): boolean {
+  return (
+    !args.hasIndexMarker &&
+    args.payloadCount > 0 &&
+    !args.inFlight &&
+    args.now - args.lastAttemptAt >= INDEX_BACKFILL_RETRY_MS
+  );
+}
+
+export function maybeTriggerIndexBackfill(redis: Redis, hasIndexMarker: boolean, payloadCount: number): void {
+  const now = Date.now();
+  if (
+    !shouldTriggerIndexBackfill({
+      hasIndexMarker,
+      payloadCount,
+      lastAttemptAt: indexBackfillLastAttemptAt,
+      now,
+      inFlight: indexBackfillInFlight,
+    })
+  ) {
+    return;
+  }
+  indexBackfillLastAttemptAt = now;
+  indexBackfillInFlight = true;
+  void backfillIndex(redis)
+    .catch(() => { /* next SCAN request retries after the throttle window */ })
+    .finally(() => {
+      indexBackfillInFlight = false;
+    });
+}
+
+// Test hook: reset the module-level throttle between cases.
+export function __resetIndexBackfillStateForTests(): void {
+  indexBackfillInFlight = false;
+  indexBackfillLastAttemptAt = 0;
+}
 
 const SCAN_COUNT = 200;
 // Safety cap only: at SCAN_COUNT keys per round trip this allows ~2M keys,
@@ -667,6 +721,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
     const useSpecsIndex = Boolean(redis && hasIndexMarker && zcard > 0);
     const keys = redis && !useSpecsIndex ? await scanKeys(redis, 'specs:url:*') : [];
+    if (redis && !useSpecsIndex) {
+      maybeTriggerIndexBackfill(redis, hasIndexMarker, keys.length);
+    }
     const sortedKeys = [...keys].sort();
     totalInRedis = useSpecsIndex ? zcard : sortedKeys.length;
     const scanKnownDevIds = new Set(

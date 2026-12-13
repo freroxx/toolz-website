@@ -29,6 +29,7 @@ import {
   normalizeSourceSlug,
   payloadDevId,
   payloadMatchesIndex,
+  shouldAutoEnrich,
   sourceSlug,
   type CatalogResponse,
   type DevicebotSuggestion,
@@ -890,6 +891,10 @@ const SpecPage = () => {
   const enqueueAutoEnrich = useCallback(
     (entry: IndexDeviceEntry) => {
       if (saveDataEnabled()) return;
+      // Server says a sheet already exists for this row: skip the
+      // background fetch (it would repeat on every reload). Tapping the
+      // row still loads the sheet through the manual enrichment dialog.
+      if (!shouldAutoEnrich(entry)) return;
       const key = indexKey(entry);
       if (failedIndexKeysRef.current.has(key)) return;
       if (autoAttemptedRef.current.has(key) || autoInFlightRef.current.has(key)) return;

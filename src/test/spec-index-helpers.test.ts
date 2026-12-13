@@ -8,6 +8,7 @@ import {
   normalizeDeviceName,
   payloadDevId,
   payloadMatchesIndex,
+  shouldAutoEnrich,
   type IndexDeviceEntry,
   type SpecPayload,
 } from '@/components/spec/spec-data';
@@ -360,6 +361,22 @@ describe('isSpecPayload', () => {
     expect(
       isSpecPayload({ matched_device: 'X', specifications: { Network: {} } }),
     ).toBe(true);
+  });
+});
+
+describe('shouldAutoEnrich', () => {
+  it('skips rows the server already reports as enriched', () => {
+    expect(shouldAutoEnrich(entry({ enriched: true }))).toBe(false);
+  });
+
+  it('enqueues sheet-less rows', () => {
+    expect(shouldAutoEnrich(entry({ enriched: false }))).toBe(true);
+  });
+
+  it('enqueues rows with no enriched flag (legacy shapes)', () => {
+    const legacy = entry({ enriched: false });
+    delete (legacy as Partial<IndexDeviceEntry>).enriched;
+    expect(shouldAutoEnrich(legacy)).toBe(true);
   });
 });
 

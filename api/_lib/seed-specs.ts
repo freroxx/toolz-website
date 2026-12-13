@@ -81,7 +81,7 @@ function parseStoredPayload(raw: unknown): Record<string, unknown> | null {
 
 // One-time index build from previously cached payloads. Idempotent: ZADD and
 // HSET overwrite the same member/field with the same values on a re-run.
-async function backfillIndex(redis: Redis): Promise<number> {
+export async function backfillIndex(redis: Redis): Promise<number> {
   const sliceStartedAt = Date.now();
   const allKeys = (await scanKeys(redis, 'specs:url:*')).filter(Boolean).sort();
 
