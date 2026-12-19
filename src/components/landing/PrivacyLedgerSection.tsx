@@ -79,9 +79,9 @@ const ON_TAP_FACTS: LedgerFact[] = [
   },
   {
     icon: "palette",
-    title: "Community skins",
+    title: "Community skins & fonts",
     detail:
-      "Opening the Skins catalog fetches the skin list with your app version and platform, stale-gated at 6 hours. Submitting a skin sends its name, author, and definition only when you tap submit.",
+      "Opening the Skins catalog fetches the skin list with your app version and platform, stale-gated at 6 hours. Submitting a skin sends its name, author, and definition (including built-in fontId) only when you tap submit. Tapping a non-bundled font downloads its TTF once from a commit-pinned google/fonts URL with SHA-256 verification; imported custom fonts stay on-device and never upload.",
   },
   {
     icon: "chat",

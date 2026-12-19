@@ -33,6 +33,8 @@ const BUILT_IN_FONTS = new Set([
   'sora', 'manrope', 'space-grotesk', 'inter', 'nunito', 'quicksand',
   'comfortaa', 'rubik', 'fredoka', 'lexend', 'work-sans', 'noto-sans',
   'newsreader', 'lora', 'jetbrains-mono', 'ibm-plex-mono',
+  'syne', 'instrument-serif', 'silkscreen', 'unbounded', 'playfair-display',
+  'caveat', 'chakra-petch', 'albert-sans', 'righteous',
 ]);
 
 function normalizeFontId(raw: unknown): string {

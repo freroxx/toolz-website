@@ -87,6 +87,15 @@ export const FONT_STACKS: Record<string, string> = {
   lora: "'Lora', Georgia, serif",
   "jetbrains-mono": "'JetBrains Mono', ui-monospace, monospace",
   "ibm-plex-mono": "'IBM Plex Mono', ui-monospace, monospace",
+  syne: "'Syne', system-ui, sans-serif",
+  "instrument-serif": "'Instrument Serif', Georgia, serif",
+  silkscreen: "'Silkscreen', ui-monospace, monospace",
+  unbounded: "'Unbounded', system-ui, sans-serif",
+  "playfair-display": "'Playfair Display', Georgia, serif",
+  caveat: "'Caveat', cursive, sans-serif",
+  "chakra-petch": "'Chakra Petch', system-ui, sans-serif",
+  "albert-sans": "'Albert Sans', system-ui, sans-serif",
+  righteous: "'Righteous', system-ui, sans-serif",
 };
 
 export const FONT_NAMES: Record<string, string> = {
@@ -116,6 +125,15 @@ export const FONT_NAMES: Record<string, string> = {
   lora: "Lora",
   "jetbrains-mono": "JetBrains Mono",
   "ibm-plex-mono": "IBM Plex Mono",
+  syne: "Syne",
+  "instrument-serif": "Instrument Serif",
+  silkscreen: "Silkscreen",
+  unbounded: "Unbounded",
+  "playfair-display": "Playfair Display",
+  caveat: "Caveat",
+  "chakra-petch": "Chakra Petch",
+  "albert-sans": "Albert Sans",
+  righteous: "Righteous",
 };
 
 export function normalizeFontId(value: unknown): string {
