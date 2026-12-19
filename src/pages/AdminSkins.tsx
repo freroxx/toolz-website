@@ -48,6 +48,7 @@ function skinFingerprint(s: SkinItem): string {
     String(s.iconBg ?? -1),
     String(s.iconFg ?? -1),
     String(s.iconStroke ?? -1),
+    String(s.fontId || 'system').trim().toLowerCase() || 'system',
   ].join('|');
 }
 
@@ -280,6 +281,9 @@ export default function AdminSkins() {
                 {s.iconBg != null && <Swatch color={argbToCss(s.iconBg)} label={`bg ${argbToHex(s.iconBg)}`} />}
                 {s.iconFg != null && <Swatch color={argbToCss(s.iconFg)} label={`fg ${argbToHex(s.iconFg)}`} />}
                 {s.iconStroke != null && <Swatch color={argbToCss(s.iconStroke)} label={`rim ${argbToHex(s.iconStroke)}`} />}
+              </ConfigRow>
+              <ConfigRow label="Font">
+                <Chip>{s.fontId || 'system'}</Chip>
               </ConfigRow>
             </div>
 

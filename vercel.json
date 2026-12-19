@@ -33,7 +33,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-Vy7NFcSyGo6SuX8JuWLQY7q8BjbZ+tsyxXioo9gKfy4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://fdn2.gsmarena.com https://i.ibb.co; font-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; object-src 'none'; worker-src 'self'; frame-src 'none'; manifest-src 'self'; media-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-LFiihQslW7JFMIdWRk4U6bYIjG5014rOizaQ79dbgSU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://fdn2.gsmarena.com https://i.ibb.co; font-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; object-src 'none'; worker-src 'self'; frame-src 'none'; manifest-src 'self'; media-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         },
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" },

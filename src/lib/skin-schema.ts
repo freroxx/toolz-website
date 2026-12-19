@@ -15,6 +15,14 @@ export const BUILT_IN_ICON_IDS = [
   'system-auto', 'dynamic-glow',
 ] as const;
 
+export const BUILT_IN_FONT_IDS = [
+  'system', 'bricolage-grotesque', 'plus-jakarta-sans', 'dm-sans', 'outfit',
+  'atkinson-hyperlegible', 'fraunces', 'roboto-flex', 'figtree', 'urbanist',
+  'sora', 'manrope', 'space-grotesk', 'inter', 'nunito', 'quicksand',
+  'comfortaa', 'rubik', 'fredoka', 'lexend', 'work-sans', 'noto-sans',
+  'newsreader', 'lora', 'jetbrains-mono', 'ibm-plex-mono',
+] as const;
+
 const argbLong = z.number().int().min(0).max(4294967295);
 
 export const skinItemSchema = z.object({
@@ -35,6 +43,7 @@ export const skinItemSchema = z.object({
   iconBg: argbLong.nullable().optional(),
   iconFg: argbLong.nullable().optional(),
   iconStroke: argbLong.nullable().optional(),
+  fontId: z.string().max(64).nullable().optional(),
   featured: z.boolean().default(false),
   status: z.enum(skinStatuses).default('draft'),
 });

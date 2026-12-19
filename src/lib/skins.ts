@@ -42,6 +42,7 @@ export interface SiteSkin {
   presetTag?: string | null;
   gradient: boolean;
   iconPresetId: string;
+  fontId?: string;
   iconGradient: boolean;
   shape: IconShape;
   icon: SkinIconPalette;
@@ -54,6 +55,87 @@ export const STORAGE_KEY = "toolz-site-skin";
 export const MODE_STORAGE_KEY = "toolz-site-skin-mode";
 export const THEME_MODE_PREF_KEY = "toolz-theme-mode-pref";
 export const THEME_COLOR_STORAGE_KEY = "toolz-site-skin-theme-color";
+export const FONT_STORAGE_KEY = "toolz-site-skin-font";
+export const FONT_STACK_STORAGE_KEY = "toolz-site-skin-font-stack";
+
+const DEFAULT_FONT_STACK = "'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif";
+
+export const FONT_STACKS: Record<string, string> = {
+  system: DEFAULT_FONT_STACK,
+  "roboto-flex": DEFAULT_FONT_STACK,
+  "bricolage-grotesque": "'Bricolage Grotesque', system-ui, sans-serif",
+  "plus-jakarta-sans": "'Plus Jakarta Sans', system-ui, sans-serif",
+  "dm-sans": "'DM Sans', system-ui, sans-serif",
+  outfit: "'Outfit', system-ui, sans-serif",
+  "atkinson-hyperlegible": "'Atkinson Hyperlegible Next', system-ui, sans-serif",
+  fraunces: "'Fraunces', Georgia, serif",
+  figtree: "'Figtree', system-ui, sans-serif",
+  urbanist: "'Urbanist', system-ui, sans-serif",
+  sora: "'Sora', system-ui, sans-serif",
+  manrope: "'Manrope', system-ui, sans-serif",
+  "space-grotesk": "'Space Grotesk', system-ui, sans-serif",
+  inter: "'Inter', system-ui, sans-serif",
+  nunito: "'Nunito', system-ui, sans-serif",
+  quicksand: "'Quicksand', system-ui, sans-serif",
+  comfortaa: "'Comfortaa', system-ui, sans-serif",
+  rubik: "'Rubik', system-ui, sans-serif",
+  fredoka: "'Fredoka', system-ui, sans-serif",
+  lexend: "'Lexend', system-ui, sans-serif",
+  "work-sans": "'Work Sans', system-ui, sans-serif",
+  "noto-sans": "'Noto Sans', system-ui, sans-serif",
+  newsreader: "'Newsreader', Georgia, serif",
+  lora: "'Lora', Georgia, serif",
+  "jetbrains-mono": "'JetBrains Mono', ui-monospace, monospace",
+  "ibm-plex-mono": "'IBM Plex Mono', ui-monospace, monospace",
+};
+
+export const FONT_NAMES: Record<string, string> = {
+  system: "System Default",
+  "roboto-flex": "Roboto Flex",
+  "bricolage-grotesque": "Bricolage Grotesque",
+  "plus-jakarta-sans": "Plus Jakarta Sans",
+  "dm-sans": "DM Sans",
+  outfit: "Outfit",
+  "atkinson-hyperlegible": "Atkinson Hyperlegible",
+  fraunces: "Fraunces",
+  figtree: "Figtree",
+  urbanist: "Urbanist",
+  sora: "Sora",
+  manrope: "Manrope",
+  "space-grotesk": "Space Grotesk",
+  inter: "Inter",
+  nunito: "Nunito",
+  quicksand: "Quicksand",
+  comfortaa: "Comfortaa",
+  rubik: "Rubik",
+  fredoka: "Fredoka",
+  lexend: "Lexend",
+  "work-sans": "Work Sans",
+  "noto-sans": "Noto Sans",
+  newsreader: "Newsreader",
+  lora: "Lora",
+  "jetbrains-mono": "JetBrains Mono",
+  "ibm-plex-mono": "IBM Plex Mono",
+};
+
+export function normalizeFontId(value: unknown): string {
+  const s = String(value ?? "").trim().toLowerCase();
+  if (!s || s === "system") return "system";
+  return Object.prototype.hasOwnProperty.call(FONT_STACKS, s) ? s : "system";
+}
+
+let fontsCssLoaded = false;
+/** Lazily attaches the self-hosted `/fonts/fonts.css` stylesheet (stays within `font-src 'self'`). */
+function ensureSelfHostedFonts(): void {
+  if (fontsCssLoaded || typeof document === "undefined") return;
+  fontsCssLoaded = true;
+  if (document.querySelector('link[data-toolz-fonts="true"]')) return;
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = "/fonts/fonts.css";
+  link.setAttribute("data-toolz-fonts", "true");
+  document.head.appendChild(link);
+}
 
 const DEFAULT_PRIMARY = "#8B55C9";
 const DEFAULT_SECONDARY = "#C9A5EE";
@@ -361,6 +443,7 @@ interface RawSkin {
   iconBg?: unknown;
   iconFg?: unknown;
   iconStroke?: unknown;
+  fontId?: unknown;
   featured?: unknown;
 }
 
@@ -448,6 +531,7 @@ export function normaliseSkin(raw: RawSkin | SkinItem | null | undefined, source
     presetTag: preset?.tag ?? null,
     gradient: raw.gradient !== false,
     iconPresetId: String(raw.iconPresetId ?? "grape-haze"),
+    fontId: normalizeFontId(raw.fontId),
     iconGradient: raw.iconGradient !== false,
     shape: asShape(raw.iconShape),
     icon: iconFor(raw),
@@ -522,6 +606,7 @@ export interface ManifestSkinLike {
   secondary?: string | null;
   gradient?: boolean;
   iconPresetId?: string;
+  fontId?: string | null;
   featured?: boolean;
 }
 
@@ -616,6 +701,7 @@ export function manifestSkinToSiteSkin(
     presetTag: preset?.tag ? String(preset.tag).trim().slice(0, 32) || null : null,
     gradient: skin.gradient !== false,
     iconPresetId: String(skin.iconPresetId ?? "grape-haze"),
+    fontId: normalizeFontId(skin.fontId),
     iconGradient: true,
     shape: "OCTAGON",
     icon: palette ?? deriveIcon(primary, secondary),
@@ -959,6 +1045,24 @@ export function applySkinTheme(skin: SiteSkin, mode: ResolvedMode): void {
 
   // Match the boot script in index.html so the browser chrome colour does
   // not flicker between first paint and hydration.
+  const activeFontId = normalizeFontId(skin.fontId);
+  if (activeFontId === "system" || activeFontId === "roboto-flex" || skin.id === SITE_DEFAULT_SKIN_ID) {
+    root.style.removeProperty("--md-font-family");
+  } else {
+    ensureSelfHostedFonts();
+    root.style.setProperty("--md-font-family", FONT_STACKS[activeFontId] ?? DEFAULT_FONT_STACK);
+  }
+  try {
+    window.localStorage.setItem(FONT_STORAGE_KEY, activeFontId);
+    if (activeFontId === "system" || activeFontId === "roboto-flex" || skin.id === SITE_DEFAULT_SKIN_ID) {
+      window.localStorage.removeItem(FONT_STACK_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(FONT_STACK_STORAGE_KEY, FONT_STACKS[activeFontId] ?? DEFAULT_FONT_STACK);
+    }
+  } catch {
+    /* private mode */
+  }
+
   const themeColor = vars
     ? `hsl(${vars["--md-surface"]})`
     : mode === "DARK" ? "#0B0714" : "#FCF9F6";

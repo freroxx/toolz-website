@@ -42,9 +42,9 @@ Processing in this section happens on this device. If a feature needs a network 
   (`ai_settings`; on devices where the encrypted-preferences stack is unavailable
   the app falls back to private plaintext storage `ai_settings_plain` and flags
   this in the UI). `allowBackup=false`. Note: an unprotected backup archive
-  is a plain zip, and when database items are included it contains readable
-  exports plus the plaintext SQLCipher passphrase
-  (`security/sqlcipher_passphrase.txt`) — treat that file as a secret (the
+  is a plain zip containing readable exports (the SQLCipher passphrase is
+  never exported; restore re-encrypts under the destination device's own
+  key) — treat that file as a secret (the
   app warns you before export). PIN/password protection wraps the whole
   archive; a 6-digit PIN is only 1,000,000 offline guesses, so use a real
   password for sensitive backups.
@@ -64,7 +64,25 @@ Processing in this section happens on this device. If a feature needs a network 
 - **LAN scan / traceroute probes** — subnet scan, ARP/mDNS, and `ping -c 1 -W 2 -t TTL`
   traceroute run locally (traceroute requires Shizuku). Traceroute sends ICMP/TCP
   packets to the target you typed; no per-hop ASN web lookup is performed by the
-  traceroute path.
+  traceroute path. On Android 17 and newer, the system gates traffic to your
+  local network behind the Local network permission (same Nearby devices group
+  as Nearby Wi-Fi). Toolz asks for it only when you first open a LAN feature in
+  the Network Power Suite, and only the scan, mDNS, and wake-on-LAN operations
+  need it. Internet features, DNS checks, and Shizuku traceroute never do.
+- **Live Update notifications (Android 16 and newer)** — user-started timers,
+  focus sessions, recordings, and downloads may be promoted by the system to a
+  status-bar chip with a live countdown or progress. This changes only how the
+  notification is displayed. No content changes, nothing leaves the device,
+  and you can turn Live Updates off per app in system notification settings.
+- **Health Connect steps sync (optional, off by default)** — only if you turn
+  on “Sync to Health Connect” in Step Counter settings and grant the Health
+  Connect step permissions. Sync is one-way, from Toolz to Health Connect:
+  each finished day is written once as a step total (Toolz never writes a day
+  that is still in progress), so other health apps can read your Toolz step
+  history on the same device. Toolz reads back only the daily total for a day
+  it is about to write, to avoid double-counting after an interrupted sync.
+  Nothing is uploaded to a network service by this feature. Turning the
+  setting off stops all future syncs immediately.
 
 ## Network — only when you tap (plus the scheduled/startup checks above)
 

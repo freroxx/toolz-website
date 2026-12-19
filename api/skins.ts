@@ -27,6 +27,20 @@ const BUILT_IN_ICONS = new Set([
   'system-auto', 'dynamic-glow', 'custom',
 ]);
 
+const BUILT_IN_FONTS = new Set([
+  'system', 'bricolage-grotesque', 'plus-jakarta-sans', 'dm-sans', 'outfit',
+  'atkinson-hyperlegible', 'fraunces', 'roboto-flex', 'figtree', 'urbanist',
+  'sora', 'manrope', 'space-grotesk', 'inter', 'nunito', 'quicksand',
+  'comfortaa', 'rubik', 'fredoka', 'lexend', 'work-sans', 'noto-sans',
+  'newsreader', 'lora', 'jetbrains-mono', 'ibm-plex-mono',
+]);
+
+function normalizeFontId(raw: unknown): string {
+  const s = String(raw ?? '').trim().toLowerCase();
+  if (!s || s === 'system') return 'system';
+  return BUILT_IN_FONTS.has(s) ? s : 'system';
+}
+
 function newId(): string {
   return crypto.randomBytes(9).toString('base64url').replace(/[^A-Za-z0-9]/g, 'x').slice(0, 12) || crypto.randomBytes(6).toString('hex');
 }
@@ -44,6 +58,9 @@ function validSkin(s: any): string | null {
   if (!BUILT_IN_ICONS.has(String(s.iconPresetId || ''))) return `Unknown icon "${cleanStr(s.iconPresetId, 32)}"`;
   const shape = String(s.iconShape || 'HEXAGON').toUpperCase();
   if (!['HEXAGON', 'OCTAGON', 'CIRCLE', 'PILL'].includes(shape)) return 'Bad iconShape';
+  if (s.fontId != null && String(s.fontId).trim() !== '' && !BUILT_IN_FONTS.has(String(s.fontId).trim().toLowerCase())) {
+    return `Unknown font "${cleanStr(s.fontId, 32)}"`;
+  }
   return null;
 }
 
@@ -65,6 +82,7 @@ export function skinFingerprint(s: any): string {
     String(s.iconBg ?? -1),
     String(s.iconFg ?? -1),
     String(s.iconStroke ?? -1),
+    normalizeFontId(s.fontId),
   ].join('|');
 }
 
@@ -164,6 +182,11 @@ function validateSkinAdmin(d: any): { errors: string[]; clean: any } {
   const shape = String(d.iconShape || 'HEXAGON').toUpperCase();
   if (!['HEXAGON', 'OCTAGON', 'CIRCLE', 'PILL'].includes(shape)) errors.push('Bad iconShape');
   else clean.iconShape = shape;
+  if (d.fontId !== undefined) {
+    const fid = String(d.fontId ?? '').trim().toLowerCase();
+    if (fid && !BUILT_IN_FONTS.has(fid)) errors.push('Unknown font');
+    else clean.fontId = fid || 'system';
+  }
   if (d.status !== undefined) {
     if (!['draft', 'published', 'archived'].includes(String(d.status))) errors.push('bad status');
     else clean.status = String(d.status);
@@ -476,6 +499,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         iconBg: numOrNull(candidate.iconBg),
         iconFg: numOrNull(candidate.iconFg),
         iconStroke: numOrNull(candidate.iconStroke),
+        fontId: normalizeFontId(candidate.fontId),
         featured: false,
         status: 'draft',
         createdAt: now,

@@ -38,4 +38,11 @@ describe('skinFingerprint', () => {
     expect(skinFingerprint({ ...base, iconShape: 'HEXAGON' })).toBe(skinFingerprint({ ...base, iconShape: 'OCTAGON' }));
     expect(skinFingerprint({ ...base, iconShape: 'PILL' })).toBe(skinFingerprint({ ...base, iconShape: 'CIRCLE' }));
   });
+
+  it('normalizes missing, empty, and system fontId identically', () => {
+    expect(skinFingerprint({ ...base, fontId: null })).toBe(skinFingerprint({ ...base, fontId: 'system' }));
+    expect(skinFingerprint({ ...base, fontId: undefined })).toBe(skinFingerprint({ ...base, fontId: 'system' }));
+    expect(skinFingerprint({ ...base, fontId: '' })).toBe(skinFingerprint({ ...base, fontId: 'system' }));
+    expect(skinFingerprint({ ...base, fontId: 'fraunces' })).not.toBe(skinFingerprint({ ...base, fontId: 'system' }));
+  });
 });

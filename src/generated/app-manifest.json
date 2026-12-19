@@ -459,7 +459,7 @@
           "name": "Device Info",
           "description": "Hardware",
           "route": "device_info",
-          "icon": "info",
+          "icon": "phone_android",
           "accent": "#757575",
           "beta": false,
           "requiresNetwork": false
@@ -569,6 +569,7 @@
       "secondary": null,
       "gradient": true,
       "iconPresetId": "grape-haze",
+      "fontId": "system",
       "featured": true
     },
     {
@@ -582,6 +583,7 @@
       "secondary": null,
       "gradient": false,
       "iconPresetId": "midnight",
+      "fontId": "system",
       "featured": true
     },
     {
@@ -595,6 +597,7 @@
       "secondary": "#B07FE8",
       "gradient": true,
       "iconPresetId": "grape-haze",
+      "fontId": "system",
       "featured": false
     },
     {
@@ -608,6 +611,7 @@
       "secondary": "#5FBFB4",
       "gradient": true,
       "iconPresetId": "lagoon",
+      "fontId": "system",
       "featured": false
     },
     {
@@ -621,6 +625,7 @@
       "secondary": "#0C7E78",
       "gradient": true,
       "iconPresetId": "paper-light",
+      "fontId": "system",
       "featured": false
     },
     {
@@ -634,6 +639,7 @@
       "secondary": "#9AA3B2",
       "gradient": false,
       "iconPresetId": "carbon",
+      "fontId": "system",
       "featured": false
     }
   ],
@@ -1222,6 +1228,216 @@
       "themeSecondaryLight": "#0F766E",
       "themePrimaryDark": "#D8E2FF",
       "themeSecondaryDark": "#A7F3D0"
+    }
+  ],
+  "fonts": [
+    {
+      "id": "system",
+      "name": "System Default",
+      "category": "System",
+      "cssStack": "'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif",
+      "variable": false,
+      "license": "System"
+    },
+    {
+      "id": "bricolage-grotesque",
+      "name": "Bricolage Grotesque",
+      "category": "Expressive",
+      "cssStack": "'Bricolage Grotesque', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "plus-jakarta-sans",
+      "name": "Plus Jakarta Sans",
+      "category": "Expressive",
+      "cssStack": "'Plus Jakarta Sans', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "dm-sans",
+      "name": "DM Sans",
+      "category": "Expressive",
+      "cssStack": "'DM Sans', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "outfit",
+      "name": "Outfit",
+      "category": "Expressive",
+      "cssStack": "'Outfit', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "atkinson-hyperlegible",
+      "name": "Atkinson Hyperlegible",
+      "category": "Readable",
+      "cssStack": "'Atkinson Hyperlegible Next', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "fraunces",
+      "name": "Fraunces",
+      "category": "Serif",
+      "cssStack": "'Fraunces', Georgia, serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "roboto-flex",
+      "name": "Roboto Flex",
+      "category": "Expressive",
+      "cssStack": "'Roboto Flex Variable', 'Roboto Flex', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "figtree",
+      "name": "Figtree",
+      "category": "Modern",
+      "cssStack": "'Figtree', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "urbanist",
+      "name": "Urbanist",
+      "category": "Modern",
+      "cssStack": "'Urbanist', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "sora",
+      "name": "Sora",
+      "category": "Modern",
+      "cssStack": "'Sora', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "manrope",
+      "name": "Manrope",
+      "category": "Modern",
+      "cssStack": "'Manrope', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "space-grotesk",
+      "name": "Space Grotesk",
+      "category": "Modern",
+      "cssStack": "'Space Grotesk', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "inter",
+      "name": "Inter",
+      "category": "Modern",
+      "cssStack": "'Inter', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "nunito",
+      "name": "Nunito",
+      "category": "Rounded",
+      "cssStack": "'Nunito', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "quicksand",
+      "name": "Quicksand",
+      "category": "Rounded",
+      "cssStack": "'Quicksand', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "comfortaa",
+      "name": "Comfortaa",
+      "category": "Rounded",
+      "cssStack": "'Comfortaa', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "rubik",
+      "name": "Rubik",
+      "category": "Rounded",
+      "cssStack": "'Rubik', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "fredoka",
+      "name": "Fredoka",
+      "category": "Rounded",
+      "cssStack": "'Fredoka', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "lexend",
+      "name": "Lexend",
+      "category": "Readable",
+      "cssStack": "'Lexend', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "work-sans",
+      "name": "Work Sans",
+      "category": "Readable",
+      "cssStack": "'Work Sans', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "noto-sans",
+      "name": "Noto Sans",
+      "category": "Readable",
+      "cssStack": "'Noto Sans', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "newsreader",
+      "name": "Newsreader",
+      "category": "Serif",
+      "cssStack": "'Newsreader', Georgia, serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "lora",
+      "name": "Lora",
+      "category": "Serif",
+      "cssStack": "'Lora', Georgia, serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "jetbrains-mono",
+      "name": "JetBrains Mono",
+      "category": "Mono",
+      "cssStack": "'JetBrains Mono', ui-monospace, monospace",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "ibm-plex-mono",
+      "name": "IBM Plex Mono",
+      "category": "Mono",
+      "cssStack": "'IBM Plex Mono', ui-monospace, monospace",
+      "variable": false,
+      "license": "OFL-1.1"
     }
   ],
   "integrations": [

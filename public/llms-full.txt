@@ -379,7 +379,7 @@ Toolz combines timers, converters, a password vault, media tools, and sensor too
 
 ## 📦 Tool Catalog
 
-Toolz includes **52 tools**, grouped below into 9 sections. In the app, 51 of them are dashboard entries across 6 dashboard categories (see `DefaultToolCatalog.kt`, the single source of truth for the dashboard registry); the 52nd, the Network Power Suite, is an additional in-app network screen rather than a dashboard entry. The dashboard's Smart Search bar is a search feature, not a separate tool, so it is not counted twice:
+Toolz includes **50+ tools**, grouped below into 9 sections. In the app, 51 of them are dashboard entries across 6 dashboard categories (see `DefaultToolCatalog.kt`, the single source of truth for the dashboard registry); the 52nd, the Network Power Suite, is an additional in-app network screen rather than a dashboard entry. The dashboard's Smart Search bar is a search feature, not a separate tool, so it is not counted twice:
 
 <details>
 <summary><strong>⏱️ Time &amp; Productivity</strong> (8 tools)</summary>
@@ -584,7 +584,7 @@ Optional configuration: copy `local.properties.example` to `local.properties` to
 | **Vision / Docs** | ZXing core 3.5.4 (QR/barcode), Tesseract4Android 4.8.0 (OCR), PdfBox-Android 2.0.27.0, AndroidSVG 1.4 |
 | **Background Remover** | ONNX Runtime Mobile 1.32.0, with SHA-256 pinned models downloaded on demand |
 | **Whisper Backend** | Supabase BOM 3.9.0 (auth/postgrest/realtime/storage), Tink Android 1.24.0 (X25519), UnifiedPush connector 3.3.6 + embedded-fcm-distributor 3.1.0 |
-| **System** | Shizuku 13.1.5 (optional), Biometric 1.4.0, AI providers over OpenAI-compatible HTTP endpoints (Gemini, ChatGPT, Groq, Claude, DeepSeek, OpenRouter); no Google GenerativeAI SDK |
+| **System** | Shizuku 13.1.5 (optional), Biometric 1.4.0, Health Connect client 1.1.0 (opt-in steps sync), AI providers over OpenAI-compatible HTTP endpoints (Gemini, ChatGPT, Groq, Claude, DeepSeek, OpenRouter); no Google GenerativeAI SDK |
 
 ---
 
@@ -597,7 +597,7 @@ All permissions are requested with in-app explanations and degrade gracefully if
 
 | Feature Area | Permissions | Purpose |
 |---|---|---|
-| **Core / Network** | `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`, `NEARBY_WIFI_DEVICES`, `WAKE_LOCK` | Web Search, AI providers, updates, Wi-Fi diagnostics |
+| **Core / Network** | `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE`, `NEARBY_WIFI_DEVICES`, `ACCESS_LOCAL_NETWORK` (Android 17+, LAN scans only), `WAKE_LOCK` | Web Search, AI providers, updates, Wi-Fi diagnostics |
 | **Camera / Light** | `CAMERA`, `FLASHLIGHT` | Scanner, magnifier, color picker, flashlight + QS tile |
 | **Audio / Music** | `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` | Voice recorder, sound meter, Media3 player |
 | **Location / Motion** | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `ACTIVITY_RECOGNITION`, `HIGH_SAMPLING_RATE_SENSORS` | Speedometer, altimeter, compass, step counter |
@@ -674,6 +674,7 @@ Toolz is an independent project, made substantially better by early adopters and
 | **Demo** (`demouser1991`)      | Suggested the liquid glass option to Toolz UI/UX                                                        | [Discord Profile](https://discord.com/users/1230816910468452454) |
 | **PrncDENZ'_254KE** (`prncdenz_254ke`)  | Helped diagnose & fix an app crash (AI Assistant missing Ktor HttpTimeout dependency)                     | [Discord Profile](https://discord.com/users/971114628883046471) |
 | **MinosPrime** (`tkodrift`)             | Major bug reports and suggestions (OG member)                                                            | [Discord Profile](https://discord.com/users/747397160558919692) |
+| **Gigi_15** (`gigijpr0palestine_90200`) | Suggested adding the Italian language to Toolz (now available as Italiano)                               | [Discord Profile](https://discord.com/users/1387362642989154337) |
 
 *Report bugs with Developer Mode Fast Reports, open pull requests, or share ideas in the [Discord server](https://discord.gg/aAswRUerwh).*
 
@@ -751,9 +752,9 @@ Processing in this section happens on this device. If a feature needs a network 
   (`ai_settings`; on devices where the encrypted-preferences stack is unavailable
   the app falls back to private plaintext storage `ai_settings_plain` and flags
   this in the UI). `allowBackup=false`. Note: an unprotected backup archive
-  is a plain zip, and when database items are included it contains readable
-  exports plus the plaintext SQLCipher passphrase
-  (`security/sqlcipher_passphrase.txt`) — treat that file as a secret (the
+  is a plain zip containing readable exports (the SQLCipher passphrase is
+  never exported; restore re-encrypts under the destination device's own
+  key) — treat that file as a secret (the
   app warns you before export). PIN/password protection wraps the whole
   archive; a 6-digit PIN is only 1,000,000 offline guesses, so use a real
   password for sensitive backups.
@@ -773,7 +774,25 @@ Processing in this section happens on this device. If a feature needs a network 
 - **LAN scan / traceroute probes** — subnet scan, ARP/mDNS, and `ping -c 1 -W 2 -t TTL`
   traceroute run locally (traceroute requires Shizuku). Traceroute sends ICMP/TCP
   packets to the target you typed; no per-hop ASN web lookup is performed by the
-  traceroute path.
+  traceroute path. On Android 17 and newer, the system gates traffic to your
+  local network behind the Local network permission (same Nearby devices group
+  as Nearby Wi-Fi). Toolz asks for it only when you first open a LAN feature in
+  the Network Power Suite, and only the scan, mDNS, and wake-on-LAN operations
+  need it. Internet features, DNS checks, and Shizuku traceroute never do.
+- **Live Update notifications (Android 16 and newer)** — user-started timers,
+  focus sessions, recordings, and downloads may be promoted by the system to a
+  status-bar chip with a live countdown or progress. This changes only how the
+  notification is displayed. No content changes, nothing leaves the device,
+  and you can turn Live Updates off per app in system notification settings.
+- **Health Connect steps sync (optional, off by default)** — only if you turn
+  on “Sync to Health Connect” in Step Counter settings and grant the Health
+  Connect step permissions. Sync is one-way, from Toolz to Health Connect:
+  each finished day is written once as a step total (Toolz never writes a day
+  that is still in progress), so other health apps can read your Toolz step
+  history on the same device. Toolz reads back only the daily total for a day
+  it is about to write, to avoid double-counting after an interrupted sync.
+  Nothing is uploaded to a network service by this feature. Turning the
+  setting off stops all future syncs immediately.
 
 ## Network — only when you tap (plus the scheduled/startup checks above)
 
@@ -2588,7 +2607,12 @@ reclaimable orphan folders.
   bitmaps, not repeated display children, so a 60 fps request over a 12 fps
   source is not charged five times for the same picture. The plan returns null
   when the loop is too long, would need more than 240 children, or would have
-  to fall below the sharpness floor; then the widget streams. One exception:
+  to fall below the sharpness floor; then a deep-decimation static plan
+  (down to 8 fps, loop duration preserved) is tried before streaming,
+  because some launchers animate every newly loaded streaming child in
+  from its loading view, which reads as the widget repeatedly squishing
+  to a bottom sliver and growing back on every loop. Only when no static
+  plan fits at all does the widget stream. One exception:
   if streaming also fails (some launchers reject collection widgets entirely),
   a relaxed static loop at the 40% floor (`RELAXED_STATIC_SCALE`) is the last
   resort before the placeholder (`LivingFramesWidgetHelper.kt:553-559`).
@@ -2759,6 +2783,31 @@ For a full build check:
 ```
 
 ## Release notes
+
+### Living Widgets streaming grow-in fix
+
+- Some launchers animate every newly loaded streaming (`AdapterViewFlipper`)
+  child in from its loading view. On a long loop that stores too many
+  frames for the host view cache, every flip during playback therefore
+  squished the visible frame to a sliver at the bottom edge and grew it
+  back, repeating on every loop while short loops on the same home
+  screen played fine statically. The render push now tries a
+  deep-decimation static plan (down to 8 fps at the normal sharpness
+  floor, loop duration preserved) before streaming, so affected loops
+  play from one static push with no per-flip loads. Streaming remains
+  the fallback when no static plan fits.
+- The streaming loading view is now a neutral tile at the session's
+  exact output size instead of a 1x1 bitmap, so hosts that measure the
+  visible child by intrinsic size keep the full widget height while a
+  frame loads. It is still never a real frame, so loop restarts do not
+  flash frame zero.
+- Same-size resize callbacks no longer re-render: the provider records
+  the last options size per widget and skips the render when placement
+  settles at an unchanged size after a successful push (every push
+  otherwise resets the flipper to frame 0). The watchdog likewise no
+  longer enqueues over a render that is already queued or running,
+  which previously REPLACE-cancelled slow first decodes behind the
+  placeholder.
 
 ### Living Widgets scroll and edge-case hardening pass
 
@@ -3054,6 +3103,62 @@ For a full build check:
   intervals now run from 1 minute to daily and use scrollable choice chips
   instead of a squashed connected button group.
 
+### Living Widgets playback smoothness pass
+
+- Widget flips are capped at 30 fps (`MAX_WIDGET_FLIP_FPS`). A 17 ms
+  flipInterval is at/below one vsync period and the launcher flipper
+  (post-delayed handler plus a full bitmap swap per flip) cannot hold
+  that cadence — flips coalesce irregularly, reading as stutter that
+  grows with requested fps. At 33 ms every host keeps up; resampling
+  preserves loop duration, so 60 fps sources simply show every other
+  frame evenly. The in-app preview (canvas, not a flipper) still plays
+  the full rate.
+- Smooth-cadence playback: when the flipper rate is within ~3% of the
+  content rate and no synced audio loop has to be honoured, frames play
+  1:1 (uniform ≤2% rate error) instead of exact-duration resampling,
+  which spent the integer-ms rate error as a periodic dropped/doubled
+  frame — a hitch every 0.85 s at 60 fps. Audio sets keep exact
+  resampling so picture stays married to sound.
+- Codec capture is sample-and-hold: stale-skipped and conversion-failed
+  slots now repeat the previous picture instead of dropping, and the
+  tolerance is half the LOCAL (adaptive EMA) source period clamped to
+  half a slot. Dropping slots made VFR stretches play fast and
+  everything else slow to compensate. Target clamping now stays in one
+  time domain (offset containers no longer collapse tail targets into
+  duplicates).
+- Stored exact rate is computed over the COVERED SPAN (first/last
+  landed slot) on both decode paths and after encode-failure
+  compaction, so partial head/tail coverage can no longer stretch the
+  surviving motion slow at 1.0×. `fps` now stores the display ceiling
+  (MAX at import) instead of the captured rate, so speed >1 can
+  actually raise the flipper; legacy GIF sets (capturedFps=0) no longer
+  fall back to a 15 fps assumption that played them at half speed;
+  sub-1fps milli rates survive consistently.
+- Seam transitions walk the reserved tail frames as blend sources
+  instead of dropping them; the closing-tick dedup keys on loop
+  position, not source index (boomerang endpoints legitimately match).
+- Streaming factory: host loader thread never waits on a miss when a
+  frame is available to show, failed steps are negative-cached per
+  session, work the playhead already passed is abandoned instead of
+  decoded, unchanged sessions are reused across data-set changes
+  (no more cold restart from frame 0 on every re-push), and the static
+  planner prices RemoteViews parcels per child (what the host actually
+  receives) instead of per unique picture.
+- `settingsHash` is process-stable (enum names + milli/createdAt fields
+  + CRC32; enum identity hashes changed per process and made the
+  watchdog re-render everything hourly), render enqueues REPLACE
+  instead of chaining identical full renders that each reset the
+  flipper, slideshow catch-up preserves phase and advances all missed
+  photos, and tap-position reconstruction falls back to the wall clock
+  when the stored uptime anchor is from a previous boot.
+- UI: consistent Squircle/Large radii (no more 22/24/26/30dp literals),
+  Play demoted to tonal so Pin is the only filled primary, LoopMode
+  segmented like Framing (≤3 options segmented, ≥4 chips — clip
+  capture-fps became chips), preview-shape control moved under the
+  canvas, divider diet in Customize, clip-audio reuses SwitchRow,
+  sound toggle/stable slider/disclosure accessibility semantics,
+  neutral SourceGrid containers with hue kept in icon tints.
+
 ### Living Widgets persistent imports + decode reliability pass
 
 - Imports now run in an expedited WorkManager worker
@@ -3287,7 +3392,7 @@ Contents:
 
 Local-first credential vault. Passwords and notification history live in the SQLCipher app database; clipboard attachments are AES-GCM blob files keyed from the same passphrase (`ClipboardBlobStore`). The only network call the vault makes is the HaveIBeenPwned k-anonymity check, which sends only the 5-char SHA-1 prefix. It runs on a manual Scan (paced 350ms), on a per-card check, when you save a new or changed password, and after CSV import for the distinct imported passwords. The vault itself requests no storage permission (CSV import/export use the system picker/`CreateDocument`). CSV import is deduplicated against existing rows and within the file (host-normalized); the import result reports what actually landed. Password history is stripped from `.tzbk` exports. Internal security review (December 2026) — not an independent audit or certification.
 
-- Encryption: SQLCipher (`net.zetetic:sqlcipher-android`, `SupportOpenHelperFactory(KeyManager.getOrCreateMasterKey())`), passphrase (64-hex) in the `EncryptedSharedPreferences` store `toolz_vault_prefs` under key `vault_passphrase` (`KeyManager.kt:29-30,75-83`). It is bundled as plaintext `security/sqlcipher_passphrase.txt` inside the inner zip only when a `.tzbk` backup actually includes database items: an unprotected `.tzbk` exposes it directly, while PIN/password protection wraps the whole archive (a 6-digit PIN is only 1,000,000 offline guesses — use a real password for sensitive backups). Treat such an archive as a secret (`LocalBackupManager.kt:147-167`). Backups containing Password Vault or AI keys now **require** PIN/password protection (enforced in `LocalBackupManager` and the protection dialog), scheduled backups exclude PASSWORDS/AI_KEYS/Whisper access+history/clipboard entirely, `passwordHistory` is stripped from `passwords.json` in exports, and a cross-device restore rekeys both SQLCipher databases to the backup passphrase before overwriting the stored key (previously the passphrase was swapped under live databases, destroying the vault on next launch). App/Whisper databases run with `PRAGMA secure_delete=ON`; backup rules exclude `toolz_vault_prefs.xml`. The gate is a UI lock (the database opens eagerly under the stored key regardless of authentication) — documented, not cryptographic. Tracked future work (needs a schema/crypto project, not yet shipped): user-passphrase-bound key, vault notes/categories/favourites/TOTP columns (Room v76+), history table with expiry.
+- Encryption: SQLCipher (`net.zetetic:sqlcipher-android`, `SupportOpenHelperFactory(KeyManager.getOrCreateMasterKey())`), passphrase (64-hex) in the `EncryptedSharedPreferences` store `toolz_vault_prefs` under key `vault_passphrase` (`KeyManager.kt:29-30,75-83`). It is never exported: a `.tzbk` backup holds portable JSON exports, not database files, and restore re-encrypts under the destination device's own key (legacy archives carrying `security/sqlcipher_passphrase.txt` still restore; that entry is ignored). PIN/password protection wraps the whole archive (a 6-digit PIN is only 1,000,000 offline guesses — use a real password for sensitive backups). Treat such an archive as a secret (`LocalBackupManager.kt:147-167`). Backups containing Password Vault or AI keys now **require** PIN/password protection (enforced in `LocalBackupManager` and the protection dialog), scheduled backups exclude PASSWORDS/AI_KEYS/Whisper access+history/clipboard entirely, `passwordHistory` is stripped from `passwords.json` in exports, and cross-device restore writes rows into the live databases under the destination device's own key, leaving the stored passphrase untouched (an earlier build swapped/rekeyed to the backup passphrase, which broke cross-device restore). App/Whisper databases run with `PRAGMA secure_delete=ON`; backup rules exclude `toolz_vault_prefs.xml`. The gate is a UI lock (the database opens eagerly under the stored key regardless of authentication) — documented, not cryptographic. Tracked future work (needs a schema/crypto project, not yet shipped): user-passphrase-bound key, vault notes/categories/favourites/TOTP columns (Room v76+), history table with expiry.
 - Table `passwords`: `id,name,url,username,password,strength 0-4,pwnedCount,isToken,createdAt,lastUsedAt,passwordHistory (max 5)`.
 - Auto-lock on `Lifecycle.ON_STOP`. The lock state and the per-card reveal state are deliberately not saved-state-restorable, so a process-death restore always starts locked with passwords hidden; a revealed password also auto-hides after 30 seconds. The vault screen sets `FLAG_SECURE`, so screenshots and the recents thumbnail cannot capture its contents while it is composed. Every autofill dataset is authentication-gated: tapping one opens `AutofillActivity`, which prompts with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (the `BiometricPromptUtils` default), so a device credential can stand in for a fingerprint. No secret is filled before that prompt succeeds.
 
@@ -3322,7 +3427,7 @@ Local-first credential vault. Passwords and notification history live in the SQL
 - `data/password/PasswordEntity.kt`, `PasswordDao.kt`, `di/DatabaseModule.kt`
 - `util/security/BiometricPromptUtils.kt`, `util/security/KeyManager.kt`
 - `util/password/VaultPasswordEngine.kt`, `PasswordGenerator.kt`, `PwnedCheck.kt`, `VaultClipboard.kt`, `PasswordUtils.kt`, `CsvEngine.kt`, `GeneratorSpecStore.kt`
-- `worker/VaultClipboardClearWorker.kt` (hash-only clipboard clearing), `util/SensitiveClipboard.kt`, `data/backup/LocalBackupManager.kt` (protected-backup enforcement + restore rekey)
+- `worker/VaultClipboardClearWorker.kt` (hash-only clipboard clearing), `util/SensitiveClipboard.kt`, `data/backup/LocalBackupManager.kt` (protected-backup enforcement; restore keeps the destination key)
 
 Permissions: `USE_BIOMETRIC`; the autofill service is protected by `BIND_AUTOFILL_SERVICE` (a service permission, not a `uses-permission`); `INTERNET` is used by the vault only for HIBP prefix checks (Scan / per-card / save). Supabase is not involved. There are no vault tables or edge functions in `supabase/` (that tree is Whisper-only).
 
@@ -3353,7 +3458,7 @@ Public demo notes: these beats are filming steps for the demo recording, in orde
 
 - Do not say "unhackable / military-grade": it is SQLCipher + an EncryptedSharedPreferences/Keystore-backed passphrase + a biometric-or-device-credential gate; say "encrypted on-device".
 - Do not say "auto breach monitoring": there is no background full-vault monitoring. HIBP runs only on manual Scan (350ms pacing), per-card check, or when you save a new/changed password, and only the 5-char hash prefix leaves the device.
-- Do not say "cloud sync": there is none. Backup is via local `.tzbk` export, which contains the plaintext SQLCipher passphrase inside the inner zip whenever database items are included (an unprotected archive exposes it directly; PIN/password protection wraps the whole archive, and a PIN is weak). Do not say scheduled backups include the vault: they exclude Password Vault, AI keys, Whisper access/history, and clipboard entirely.
+- Do not say "cloud sync": there is none. Backup is via local `.tzbk` export, which never contains the SQLCipher passphrase (an unprotected archive exposes the exported rows directly; PIN/password protection wraps the whole archive, and a PIN is weak). Do not say scheduled backups include the vault: they exclude Password Vault, AI keys, Whisper access/history, and clipboard entirely.
 - Do not say the biometric gate cryptographically locks the database: it is a UI lock over an eagerly-opened SQLCipher database keyed from EncryptedSharedPreferences.
 - Do not say autofill saves passwords from apps: `onSaveRequest()` is a no-op; creation happens in the vault.
 
@@ -6033,11 +6138,25 @@ first blocker in Busy → NoPhoto → NoAudience → NoQuota order.
 Back (system or top bar) on a picked draft opens Discard / Keep editing instead
 of silently dropping it; a successful publish clears the guard and hands off
 through `onPublished`, which closes the overlay, refreshes the hub and shows an
-in-app confirmation (no raw Toast). Upload chain: preprocess → seal → host →
-one sealed leg per friend → publish RPC (carrying the audience label) →
-self-sealed own row → opportunistic sweep kick. Any failure up-chain maps to a
-fixed vocabulary of errors; a failure *before* the publish RPC leaves zero
-server truth (nothing partial ever exists). Retries keep the draft.
+in-app confirmation (no raw Toast). Upload chain: partition audience →
+preprocess → seal → host → one sealed leg per reachable friend → publish RPC
+(carrying the audience label) → self-sealed own row → opportunistic sweep
+kick. Any failure up-chain maps to a fixed vocabulary of errors; a failure
+*before* the publish RPC leaves zero server truth (nothing partial ever
+exists). Retries keep the draft.
+
+**Audience partition (post-lockup fix).** Sealing is fail-closed *per leg*,
+not per publish: a friend whose ECDH key rotated without a chainable ROTv2
+cert is skipped for that publish (never sealed to the untrusted fresh key
+alone) and counted in the post-publish notice ("N skipped — their secure
+session needs re-verifying"), while reachable friends still receive the up.
+Any skip downgrades the stored audience label to `custom`, so the label
+always describes the published snapshot. Only when *no* selected friend is
+reachable does the publish fail closed before upload (no host blob, no quota
+spend). This replaced the all-or-nothing M11 preflight, which locked every
+poster out whenever any one friend had rotated without a cert — with 30-day
+rotations and most of the fleet holding no cert yet, that was effectively
+everyone.
 
 ### 12.6 Cleanup and honest notes
 

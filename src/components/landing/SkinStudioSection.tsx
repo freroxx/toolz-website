@@ -4,7 +4,7 @@ import { useSkin } from "@/components/theme/skin-context";
 import SkinIcon from "@/components/theme/SkinIcon";
 import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
-import { SITE_DEFAULT_SKIN_ID, type SiteSkin } from "@/lib/skins";
+import { FONT_NAMES, SITE_DEFAULT_SKIN_ID, normalizeFontId, type SiteSkin } from "@/lib/skins";
 import { DASH_MOTION } from "@/lib/motion";
 
 const focusRing =
@@ -62,19 +62,22 @@ export function SkinStudioSection() {
     window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
   const subtitleFor = (skin: SiteSkin): string => {
+    const fid = normalizeFontId(skin.fontId);
+    const fontSuffix = fid !== "system" && FONT_NAMES[fid] ? ` · ${FONT_NAMES[fid]}` : "";
     if (skin.source === "community") {
       if (skin.description) {
-        return skin.author ? `${skin.description} · By ${skin.author}` : skin.description;
+        return `${skin.description}${fontSuffix}${skin.author ? ` · By ${skin.author}` : ""}`;
       }
-      return `By ${skin.author || "Toolz"}`;
+      return `By ${skin.author || "Toolz"}${fontSuffix}`;
     }
     if (skin.source === "preset") {
       const parts: string[] = [];
       if (skin.featured) parts.push("Featured");
       if (skin.presetTag) parts.push(skin.presetTag);
+      if (fid !== "system" && FONT_NAMES[fid]) parts.push(FONT_NAMES[fid]);
       return parts.length > 0 ? parts.join(" · ") : "Official preset";
     }
-    return skin.description ?? `By ${skin.author || "Toolz"}`;
+    return `${skin.description ?? `By ${skin.author || "Toolz"}`}${fontSuffix}`;
   };
 
   const renderTile = (skin: SiteSkin) => {

@@ -37,6 +37,7 @@ export const manifestSkinSchema = z.object({
   secondary: z.string().regex(/^#[0-9A-Fa-f]{6}$/).nullable(),
   gradient: z.boolean(),
   iconPresetId: z.string().min(1),
+  fontId: z.string().min(1).optional(),
   featured: z.boolean(),
 });
 
@@ -52,6 +53,15 @@ export const manifestIconPresetSchema = z.object({
   themeSecondaryLight: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   themePrimaryDark: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   themeSecondaryDark: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
+});
+
+export const manifestFontSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  category: z.string().min(1),
+  cssStack: z.string().min(1),
+  variable: z.boolean(),
+  license: z.string().min(1),
 });
 
 export const manifestIntegrationSchema = z.object({
@@ -78,6 +88,7 @@ export const appManifestSchema = z.object({
   categories: z.array(manifestCategorySchema).min(1),
   skins: z.array(manifestSkinSchema).min(1),
   iconPresets: z.array(manifestIconPresetSchema).min(1),
+  fonts: z.array(manifestFontSchema).optional(),
   integrations: z.array(manifestIntegrationSchema),
   screenshots: z.array(manifestScreenshotSchema),
   assets: z.object({
@@ -90,5 +101,6 @@ export type ManifestTool = z.infer<typeof manifestToolSchema>;
 export type ManifestCategory = z.infer<typeof manifestCategorySchema>;
 export type ManifestSkin = z.infer<typeof manifestSkinSchema>;
 export type ManifestIconPreset = z.infer<typeof manifestIconPresetSchema>;
+export type ManifestFont = z.infer<typeof manifestFontSchema>;
 export type ManifestIntegration = z.infer<typeof manifestIntegrationSchema>;
 export type ManifestScreenshot = z.infer<typeof manifestScreenshotSchema>;

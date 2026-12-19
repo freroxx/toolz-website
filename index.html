@@ -95,6 +95,15 @@
           var root = document.documentElement;
           root.setAttribute("data-theme", resolved);
           root.style.colorScheme = resolved;
+          var savedFontStack = localStorage.getItem("toolz-site-skin-font-stack");
+          if (savedFontStack && skin !== "site-default") {
+            var fontLink = document.createElement("link");
+            fontLink.rel = "stylesheet";
+            fontLink.href = "/fonts/fonts.css";
+            fontLink.setAttribute("data-toolz-fonts", "true");
+            document.head.appendChild(fontLink);
+            root.style.setProperty("--md-font-family", savedFontStack);
+          }
           var meta = document.querySelector('meta[name="theme-color"]');
           if (!meta) return;
           if (skin === "site-default") {
