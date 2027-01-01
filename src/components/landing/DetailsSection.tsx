@@ -1,5 +1,5 @@
-import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
+import { ExpressiveCard, ExpressiveSettingsRow } from "@/components/toolz";
 
 /**
  * The details that separate Toolz from a folder of single-purpose apps.
@@ -66,41 +66,18 @@ export function DetailsSection() {
           </div>
         </ExpressiveReveal>
 
-        <div>
+        <ExpressiveCard shape="extraLarge" className="divide-y divide-outline-variant/35">
           {DETAILS.map((item, idx) => (
             <ExpressiveReveal key={item.title} delay={Math.min(idx * 0.04, 0.2)}>
-              <div
-                className={`flex gap-4 sm:gap-5 ${
-                  idx === 0
-                    ? "pb-5 pt-1 sm:pb-6"
-                    : idx === DETAILS.length - 1
-                      ? "pb-1 pt-5 sm:pt-6"
-                      : "py-5 sm:py-6"
-                }`}
-                style={{
-                  borderBottom:
-                    idx < DETAILS.length - 1
-                      ? "1px solid hsl(var(--md-outline-variant) / 0.35)"
-                      : undefined,
-                }}
-              >
-                <span
-                  className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-[14px] bg-surface-container-high text-primary-ink sm:h-11 sm:w-11"
-                >
-                  <Symbol name={item.icon} size={20} filled />
-                </span>
-                <div className="min-w-0">
-                  <h3 className="font-display text-balance text-base font-bold leading-snug tracking-[-0.01em] text-on-surface">
-                    {item.title}
-                  </h3>
-                  <p className="mt-1.5 max-w-xl text-pretty text-sm leading-6 text-on-surface-variant">
-                    {item.detail}
-                  </p>
-                </div>
-              </div>
+              <ExpressiveSettingsRow
+                icon={item.icon}
+                title={item.title}
+                subtitle={item.detail}
+                className="items-start px-5 py-4 sm:px-6 sm:py-5"
+              />
             </ExpressiveReveal>
           ))}
-        </div>
+        </ExpressiveCard>
       </div>
     </section>
   );

@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { allTools, categories, totalTools, type Category } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
-import { ToolzExpressiveButton } from "@/components/toolz";
+import { MorphingStatusPill, ToolzExpressiveButton } from "@/components/toolz";
 
 // Derived once from the synced manifest so the fact line can never go stale.
 const NETWORK_COUNT = allTools.filter((t) => t.requiresNetwork).length;
@@ -100,9 +100,10 @@ export function ToolDrawerCatalog() {
                       {examplesText}
                     </span>
                   </span>
-                  <span className="m3-label-large m3-label-large-emphasized shrink-0 tabular-nums text-on-surface-variant">
-                    {cat.tools.length} {cat.tools.length === 1 ? "tool" : "tools"}
-                  </span>
+                  <MorphingStatusPill
+                    text={`${cat.tools.length} ${cat.tools.length === 1 ? "tool" : "tools"}`}
+                    tone="neutral"
+                  />
                 </Link>
               </li>
             );

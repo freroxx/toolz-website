@@ -1,7 +1,14 @@
 import { Link } from "react-router-dom";
 import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
-import { ExpressiveMetricTile, ToolzTonalExpressiveButton } from "@/components/toolz";
+import {
+  ExpressiveCard,
+  ExpressiveMetricTile,
+  ExpressiveSectionHeader,
+  ExpressiveSettingsRow,
+  MorphingStatusPill,
+  ToolzTonalExpressiveButton,
+} from "@/components/toolz";
 import { allTools } from "@/lib/tools-catalog";
 
 /**
@@ -125,8 +132,6 @@ const GROUPS: Array<{ icon: string; title: string; facts: LedgerFact[] }> = [
   { icon: "schedule", title: "Scheduled, and why", facts: SCHEDULED_FACTS },
 ];
 
-const hairline = "1px solid hsl(var(--md-outline-variant) / 0.35)";
-
 export function PrivacyLedgerSection() {
   return (
     <section
@@ -178,46 +183,31 @@ export function PrivacyLedgerSection() {
           </div>
         </ExpressiveReveal>
 
-        <div className="space-y-12">
+        <div className="space-y-8">
           {GROUPS.map((group, groupIdx) => (
             <ExpressiveReveal key={group.title} delay={Math.min(groupIdx * 0.05, 0.15)}>
               <div>
-                <h3
-                  className="flex items-center gap-2.5 border-b pb-3"
-                  style={{ borderBottom: hairline }}
-                >
-                  <Symbol name={group.icon} size={20} className="text-primary-ink" filled />
-                  <span className="font-display text-balance text-lg font-bold leading-snug tracking-[-0.01em] text-on-surface">
-                    {group.title}
-                  </span>
-                  <span className="ml-auto text-xs font-semibold tabular-nums text-on-surface-variant">
-                    {group.facts.length} entries
-                  </span>
-                </h3>
-                <ul>
-                  {group.facts.map((item, idx) => (
-                    <li
+                <ExpressiveSectionHeader
+                  as="h3"
+                  title={group.title}
+                  leadingIcon={group.icon}
+                  accent
+                  trailing={
+                    <MorphingStatusPill text={`${group.facts.length} entries`} tone="neutral" />
+                  }
+                  className="mb-2.5"
+                />
+                <ExpressiveCard shape="extraLarge" className="divide-y divide-outline-variant/35">
+                  {group.facts.map((item) => (
+                    <ExpressiveSettingsRow
                       key={item.title}
-                      className="flex gap-4 py-4 sm:gap-5 sm:py-5"
-                      style={{
-                        borderBottom:
-                          idx < group.facts.length - 1 ? hairline : undefined,
-                      }}
-                    >
-                      <span className="mt-0.5 shrink-0 text-on-surface-variant">
-                        <Symbol name={item.icon} size={20} />
-                      </span>
-                      <div className="min-w-0">
-                        <h4 className="text-balance text-base font-bold leading-snug tracking-[-0.01em] text-on-surface">
-                          {item.title}
-                        </h4>
-                        <p className="mt-1.5 max-w-xl text-pretty text-sm leading-6 text-on-surface-variant">
-                          {item.detail}
-                        </p>
-                      </div>
-                    </li>
+                      icon={item.icon}
+                      title={item.title}
+                      subtitle={item.detail}
+                      className="items-start px-5 py-4 sm:px-6 sm:py-5"
+                    />
                   ))}
-                </ul>
+                </ExpressiveCard>
               </div>
             </ExpressiveReveal>
           ))}
