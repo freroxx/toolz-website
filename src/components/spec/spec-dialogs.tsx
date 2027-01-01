@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { m as motion, useReducedMotion } from "framer-motion";
-import { Check, ExternalLink, Plus, RefreshCw, Search, Trash2, X } from "lucide-react";
+import { Symbol } from "@/components/ui/Symbol";
 import { DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { DASH_MOTION } from "@/lib/motion";
@@ -249,7 +249,7 @@ export const SpecDetailsDialog = ({
             }
             className={cn(compareSelected ? BTN_TONAL : BTN_FILLED, "h-12 min-w-0 flex-1 px-3 sm:flex-none sm:px-5")}
           >
-            {compareSelected ? <Check size={16} strokeWidth={2.5} /> : <Plus size={16} />}
+            {compareSelected ? <Symbol name="check" size={16} /> : <Symbol name="add" size={16} />}
             <span className="truncate">{compareSelected ? "Added to compare" : "Add to compare"}</span>
           </button>
           {sourceUrl && isGsmarenaHttpsHref(sourceUrl) && (
@@ -260,7 +260,7 @@ export const SpecDetailsDialog = ({
               className={cn(BTN_OUTLINED, "h-12 min-w-0 flex-1 px-3 sm:flex-none sm:px-5")}
             >
               <span className="truncate">View on GSMArena</span>
-              <ExternalLink size={14} className="shrink-0" />
+              <Symbol name="open_in_new" size={14} className="shrink-0" />
             </a>
           )}
         </div>
@@ -396,7 +396,7 @@ export const DeviceEnrichmentDialog = ({
                   </p>
                   <div className="mt-5 flex flex-wrap gap-2">
                     <button onClick={onRetry} className={cn(BTN_FILLED, "h-12 px-6")}>
-                      <RefreshCw size={15} />
+                      <Symbol name="refresh" size={16} />
                       Try again
                     </button>
                     {safeSourceUrl && (
@@ -407,7 +407,7 @@ export const DeviceEnrichmentDialog = ({
                         className={cn(BTN_OUTLINED, "h-12 px-6")}
                       >
                         View on GSMArena
-                        <ExternalLink size={14} />
+                        <Symbol name="open_in_new" size={14} />
                       </a>
                     )}
                   </div>
@@ -652,7 +652,7 @@ export const CompareDialog = ({
               </button>
             </div>
             <button onClick={onClear} className={cn(BTN_TEXT, "h-11 shrink-0 px-4 [@media(hover:hover)]:hover:bg-error/10 [@media(hover:hover)]:hover:text-error")}>
-              <Trash2 size={14} />
+              <Symbol name="delete" size={15} />
               Clear
             </button>
           </div>
@@ -699,7 +699,7 @@ export const CompareDialog = ({
                       FOCUS
                     )}
                   >
-                    <X size={14} />
+                    <Symbol name="close" size={16} />
                   </button>
                   <DeviceImage decorative device={d} className="mx-auto h-28 w-full max-w-[140px] !p-2.5" />
                   <p title={d.matched_device} className="mt-1.5 line-clamp-2 min-h-[36px] text-[13px] font-medium leading-snug">
@@ -767,7 +767,8 @@ export const CompareDialog = ({
                 <div className="h-[200px] rounded-[16px] bg-surface-container p-3">
                   <p className="m3-title-small m3-title-small-emphasized">Add device</p>
                   <div className="relative mt-3">
-                    <Search
+                    <Symbol
+                      name="search"
                       size={16}
                       className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant"
                     />
@@ -804,7 +805,7 @@ export const CompareDialog = ({
                       onClick={() => void runSearch(query.trim())}
                       className={cn(BTN_TEXT, "h-11 px-4")}
                     >
-                      <RefreshCw size={14} />
+                      <Symbol name="refresh" size={15} />
                       Try again
                     </button>
                   </>

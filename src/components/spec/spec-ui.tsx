@@ -1,18 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { m as motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import {
-  ArrowLeftRight,
-  Battery,
-  Camera,
-  Check,
-  CircleDot,
-  Cpu,
-  Globe,
-  Layers,
-  Monitor,
-  Search,
-  X,
-} from "lucide-react";
+import { Symbol } from "@/components/ui/Symbol";
 import { cn } from "@/lib/utils";
 import { DASH_MOTION } from "@/lib/motion";
 import {
@@ -32,13 +20,13 @@ import { FOCUS } from "./spec-tokens";
 
 export const SectionIcon = ({ section, size = 18 }: { section: string; size?: number }) => {
   const s = section.toLowerCase();
-  if (s.includes("display")) return <Monitor size={size} />;
-  if (s.includes("platform") || s.includes("chip")) return <Cpu size={size} />;
-  if (s.includes("battery")) return <Battery size={size} />;
-  if (s.includes("camera")) return <Camera size={size} />;
-  if (s.includes("memory")) return <Layers size={size} />;
-  if (s.includes("network")) return <Globe size={size} />;
-  return <CircleDot size={size} />;
+  if (s.includes("display")) return <Symbol name="monitor" size={size} />;
+  if (s.includes("platform") || s.includes("chip")) return <Symbol name="memory" size={size} />;
+  if (s.includes("battery")) return <Symbol name="battery_std" size={size} />;
+  if (s.includes("camera")) return <Symbol name="photo_camera" size={size} />;
+  if (s.includes("memory")) return <Symbol name="layers" size={size} />;
+  if (s.includes("network")) return <Symbol name="public" size={size} />;
+  return <Symbol name="radio_button_checked" size={size} />;
 };
 
 /* Device image (fixed box supplied by callers, no layout shift).
@@ -88,7 +76,8 @@ export const SearchBar = ({
   const reduceMotion = useReducedMotion();
   return (
     <div className="relative">
-      <Search
+      <Symbol
+        name="search"
         size={19}
         className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant"
       />
@@ -103,7 +92,7 @@ export const SearchBar = ({
         spellCheck={false}
         aria-label="Search phone models"
         aria-keyshortcuts="/ Control+K"
-        className="h-14 w-full rounded-full bg-surface-container-high pl-12 pr-14 text-[16px] text-on-surface outline-none transition-shadow duration-200 ease-out placeholder:text-on-surface-variant/70 focus:ring-2 focus:ring-primary motion-reduce:transition-none [&::-webkit-search-cancel-button]:hidden"
+        className="h-14 w-full rounded-full bg-surface-container-high pl-12 pr-20 text-[16px] text-on-surface outline-none transition-shadow duration-200 ease-out placeholder:text-on-surface-variant/70 focus:ring-2 focus:ring-primary motion-reduce:transition-none [&::-webkit-search-cancel-button]:hidden"
       />
       <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
         {isFetching && (
@@ -128,11 +117,11 @@ export const SearchBar = ({
                 FOCUS
               )}
             >
-              <X size={18} />
+              <Symbol name="close" size={18} />
             </motion.button>
           )}
         </AnimatePresence>
-        {!value && (
+        {!value && !isFetching && (
           <kbd className="mr-2 hidden rounded-md border border-outline-variant px-2 py-0.5 text-[12px] font-medium text-on-surface-variant lg:block">
             /
           </kbd>
@@ -172,7 +161,7 @@ export const FilterChip = ({
         active ? "w-4 opacity-100" : "w-0 opacity-0"
       )}
     >
-      <Check size={14} strokeWidth={2.5} />
+      <Symbol name="check" size={14} />
     </span>
     {label}
   </button>
@@ -207,7 +196,7 @@ export const BrandListItem = ({
         active ? "w-4 opacity-100" : "w-0 opacity-0"
       )}
     >
-      <Check size={14} strokeWidth={2.5} />
+      <Symbol name="check" size={14} />
     </span>
     <span className="min-w-0 flex-1 truncate">{label}</span>
   </button>
@@ -528,7 +517,7 @@ export const DeviceRow = ({
               : "bg-surface-container-highest text-on-surface [@media(hover:hover)]:hover:bg-secondary-container [@media(hover:hover)]:hover:text-on-secondary-container"
           )}
         >
-          {compareSelected ? <Check size={17} strokeWidth={2.5} /> : <ArrowLeftRight size={16} />}
+          {compareSelected ? <Symbol name="check" size={17} /> : <Symbol name="compare_arrows" size={16} />}
         </button>
       )}
     </article>
