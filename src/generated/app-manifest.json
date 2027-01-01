@@ -1438,6 +1438,78 @@
       "cssStack": "'IBM Plex Mono', ui-monospace, monospace",
       "variable": false,
       "license": "OFL-1.1"
+    },
+    {
+      "id": "syne",
+      "name": "Syne",
+      "category": "Expressive",
+      "cssStack": "'Syne', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "instrument-serif",
+      "name": "Instrument Serif",
+      "category": "Serif",
+      "cssStack": "'Instrument Serif', Georgia, serif",
+      "variable": false,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "silkscreen",
+      "name": "Silkscreen",
+      "category": "Mono",
+      "cssStack": "'Silkscreen', ui-monospace, monospace",
+      "variable": false,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "unbounded",
+      "name": "Unbounded",
+      "category": "Expressive",
+      "cssStack": "'Unbounded', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "playfair-display",
+      "name": "Playfair Display",
+      "category": "Serif",
+      "cssStack": "'Playfair Display', Georgia, serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "caveat",
+      "name": "Caveat",
+      "category": "Expressive",
+      "cssStack": "'Caveat', cursive, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "chakra-petch",
+      "name": "Chakra Petch",
+      "category": "Modern",
+      "cssStack": "'Chakra Petch', system-ui, sans-serif",
+      "variable": false,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "albert-sans",
+      "name": "Albert Sans",
+      "category": "Modern",
+      "cssStack": "'Albert Sans', system-ui, sans-serif",
+      "variable": true,
+      "license": "OFL-1.1"
+    },
+    {
+      "id": "righteous",
+      "name": "Righteous",
+      "category": "Rounded",
+      "cssStack": "'Righteous', system-ui, sans-serif",
+      "variable": false,
+      "license": "OFL-1.1"
     }
   ],
   "integrations": [

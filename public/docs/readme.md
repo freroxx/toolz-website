@@ -38,7 +38,7 @@ Source: README.md
 
 ## ✨ Why Toolz?
 
-Toolz combines timers, converters, a password vault, media tools, and sensor tools in one Android app. Tools that do not need a network run offline. Features such as search, the built-in browser, Whisper, media downloads, and optional AI providers need a network connection.
+Toolz combines timers, converters, a password vault, media tools, and sensor tools in one Android app. Tools that do not need a network run offline. Features such as web search, the built-in browser, Whisper, media downloads, and optional AI providers need a network connection.
 
 | | |
 |---|---|
@@ -339,7 +339,7 @@ Toolz is an independent project, made substantially better by early adopters and
 
 | Contributor                            | Contribution                                                                                             | Profile |
 |----------------------------------------|----------------------------------------------------------------------------------------------------------|---|
-| **Briz** (`clickfun`)                  | Designed all of the official Toolz icon logos                                                            | [Discord Profile](https://discord.com/users/1525210658529083432) |
+| **@** (`clickfun`)                  | Designed all of the official Toolz icon logos                                                            | [Discord Profile](https://discord.com/users/1525210658529083432) |
 | **ARedstonePerson** (`aredstoneperson`) | Deep testing & feature proposals since the earliest beta/alpha releases (OG member)                      | [Discord Profile](https://discord.com/users/1368349335070179329) |
 | **Luciano** (`luciano2996`)            | Conceived and suggested the Living Widgets tool                                                          | [Discord Profile](https://discord.com/users/327494558294343680) |
 | **Idk** (`steventhatguy`)              | Conceived & provided detailed feature requirements for the Web to App tool                               | [Discord Profile](https://discord.com/users/1060399964838174770) |
@@ -348,6 +348,7 @@ Toolz is an independent project, made substantially better by early adopters and
 | **PrncDENZ'_254KE** (`prncdenz_254ke`)  | Helped diagnose & fix an app crash (AI Assistant missing Ktor HttpTimeout dependency)                     | [Discord Profile](https://discord.com/users/971114628883046471) |
 | **MinosPrime** (`tkodrift`)             | Major bug reports and suggestions (OG member)                                                            | [Discord Profile](https://discord.com/users/747397160558919692) |
 | **Gigi_15** (`gigijpr0palestine_90200`) | Suggested adding the Italian language to Toolz (now available as Italiano)                               | [Discord Profile](https://discord.com/users/1387362642989154337) |
+| **Wallstreet** (`wallstreet1660`) | Helped fix a crash related to the Shizuku binder's shell commands                         | [Discord Profile](https://discord.com/users/958901481409507328) |
 
 *Report bugs with Developer Mode Fast Reports, open pull requests, or share ideas in the [Discord server](https://discord.gg/aAswRUerwh).*
 
