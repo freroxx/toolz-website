@@ -99,7 +99,7 @@ export function ExpressiveSettingsRow({
           aria-hidden="true"
           className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px]"
           style={{
-            backgroundColor: iconBg ?? "hsl(var(--md-surface-container-high))",
+            backgroundColor: iconBg ?? "hsl(var(--md-primary) / 0.14)",
             color: iconColor ?? "hsl(var(--md-primary-ink))",
           }}
         >
@@ -263,7 +263,9 @@ export function ExpressiveInfoBanner({
         className,
       )}
     >
-      {icon && <Symbol name={icon} size={22} className="shrink-0" />}
+      {icon && (
+        <Symbol name={icon} size={22} filled className="shrink-0" />
+      )}
       <div className="min-w-0 flex-1">
         {title && <p className="text-sm font-semibold leading-snug">{title}</p>}
         <div className={cn("text-sm leading-relaxed", title && "mt-0.5 opacity-90")}>

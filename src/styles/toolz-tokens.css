@@ -27,40 +27,49 @@
   --toolz-shape-diamond: 48px 24px 48px 24px;
   --toolz-shape-oval: 80px 80px 20px 20px;
 
-  /* Subtle MaterialGlass Fresnel rim / bevel (dark theme defaults) */
-  --toolz-glass-bg: hsl(var(--md-surface-container-high) / 0.78);
-  --toolz-glass-bg-compact: hsl(var(--md-surface-container-low) / 0.88);
-  --toolz-glass-bg-elevated: hsl(var(--md-surface-container-high) / 0.94);
-  --toolz-glass-rim-top: rgb(255 255 255 / 0.14);
-  --toolz-glass-rim-side: hsl(var(--md-outline-variant) / 0.42);
-  --toolz-glass-rim-bottom: rgb(0 0 0 / 0.28);
-  --toolz-glass-bevel: inset 0 1px 0 var(--toolz-glass-rim-top), inset 0 -1px 0 rgb(0 0 0 / 0.16);
-  --toolz-glass-shadow: 0 8px 24px -16px hsl(var(--md-shadow) / 0.55);
-  --toolz-glass-shadow-elevated: 0 18px 42px -20px hsl(var(--md-shadow) / 0.68);
+  /* Authentic Toolz MaterialGlass Fresnel rim / 135deg bevel (dark theme) */
+  --toolz-glass-bg: hsl(var(--md-surface-container-high) / 0.68);
+  --toolz-glass-bg-compact: hsl(var(--md-surface-container) / 0.72);
+  --toolz-glass-bg-elevated: hsl(var(--md-surface-container-high) / 0.88);
+  --toolz-glass-rim-top: rgb(255 255 255 / 0.16);
+  --toolz-glass-rim-side: hsl(var(--md-outline-variant) / 0.36);
+  --toolz-glass-rim-bottom: rgb(255 255 255 / 0.06);
+  --toolz-glass-bevel:
+    inset 1px 1px 0 var(--toolz-glass-rim-top),
+    inset -1px -1px 0 var(--toolz-glass-rim-bottom),
+    inset 0 12px 24px -18px rgb(255 255 255 / 0.18);
+  --toolz-glass-shadow: 0 10px 28px -18px hsl(var(--md-shadow) / 0.65);
+  --toolz-glass-shadow-elevated: 0 20px 48px -22px hsl(var(--md-shadow) / 0.75);
   --toolz-glass-sheen: linear-gradient(
-    180deg,
-    rgb(255 255 255 / 0.055) 0%,
-    rgb(255 255 255 / 0.012) 28%,
-    transparent 62%
+    135deg,
+    rgb(255 255 255 / 0.085) 0%,
+    rgb(255 255 255 / 0.025) 26%,
+    transparent 52%,
+    rgb(255 255 255 / 0.015) 78%,
+    rgb(255 255 255 / 0.05) 100%
   );
   --toolz-focus-ring: 0 0 0 2px hsl(var(--md-surface)), 0 0 0 4px hsl(var(--md-primary));
 }
 
 html[data-theme="light"] {
-  --toolz-glass-bg: hsl(var(--md-surface-container-low) / 0.92);
-  --toolz-glass-bg-compact: hsl(var(--md-surface-container-low) / 0.94);
-  --toolz-glass-bg-elevated: hsl(var(--md-surface-container-lowest) / 0.96);
-  --toolz-glass-rim-top: rgb(255 255 255 / 0.85);
-  --toolz-glass-rim-side: hsl(var(--md-outline-variant) / 0.62);
+  --toolz-glass-bg: hsl(var(--md-surface-container-lowest) / 0.78);
+  --toolz-glass-bg-compact: hsl(var(--md-surface-container-low) / 0.84);
+  --toolz-glass-bg-elevated: hsl(var(--md-surface-container-lowest) / 0.92);
+  --toolz-glass-rim-top: rgb(255 255 255 / 0.92);
+  --toolz-glass-rim-side: hsl(var(--md-outline-variant) / 0.54);
   --toolz-glass-rim-bottom: hsl(var(--md-shadow) / 0.08);
-  --toolz-glass-bevel: inset 0 1px 0 var(--toolz-glass-rim-top), inset 0 -1px 0 hsl(var(--md-shadow) / 0.05);
-  --toolz-glass-shadow: 0 6px 20px -14px hsl(var(--md-shadow) / 0.22);
-  --toolz-glass-shadow-elevated: 0 16px 36px -18px hsl(var(--md-shadow) / 0.28);
+  --toolz-glass-bevel:
+    inset 1px 1px 0 var(--toolz-glass-rim-top),
+    inset -1px -1px 0 var(--toolz-glass-rim-bottom),
+    inset 0 10px 22px -16px rgb(255 255 255 / 0.85);
+  --toolz-glass-shadow: 0 8px 24px -16px hsl(var(--md-shadow) / 0.22);
+  --toolz-glass-shadow-elevated: 0 18px 40px -20px hsl(var(--md-shadow) / 0.28);
   --toolz-glass-sheen: linear-gradient(
-    180deg,
-    rgb(255 255 255 / 0.55) 0%,
-    rgb(255 255 255 / 0.14) 26%,
-    transparent 58%
+    135deg,
+    rgb(255 255 255 / 0.65) 0%,
+    rgb(255 255 255 / 0.18) 28%,
+    transparent 56%,
+    rgb(255 255 255 / 0.16) 100%
   );
 }
 
@@ -102,12 +111,28 @@ html[data-theme="light"] {
 
   .toolz-glass-compact {
     background-color: var(--toolz-glass-bg-compact);
-    border: 1px solid hsl(var(--md-outline-variant) / 0.42);
-    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.08);
+    background-image: linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.055) 0%,
+      transparent 46%,
+      rgb(255 255 255 / 0.025) 100%
+    );
+    border: 1px solid hsl(var(--md-outline-variant) / 0.36);
+    box-shadow:
+      inset 1px 1px 0 rgb(255 255 255 / 0.12),
+      inset -1px -1px 0 rgb(255 255 255 / 0.03);
   }
 
   html[data-theme="light"] .toolz-glass-compact {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.72);
+    background-image: linear-gradient(
+      135deg,
+      rgb(255 255 255 / 0.52) 0%,
+      transparent 48%,
+      rgb(255 255 255 / 0.14) 100%
+    );
+    box-shadow:
+      inset 1px 1px 0 rgb(255 255 255 / 0.85),
+      inset -1px -1px 0 hsl(var(--md-shadow) / 0.04);
   }
 
   .toolz-glass-elevated {
