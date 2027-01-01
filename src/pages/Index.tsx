@@ -30,10 +30,7 @@ const Index = () => {
   }, [hash]);
 
   return (
-    <div
-      className="min-h-screen w-full"
-      style={{ background: "hsl(var(--md-surface))" }}
-    >
+    <div className="toolz-bg-ambient min-h-screen w-full">
       <ControlRailNav />
 
       <main id="main-content" tabIndex={-1} className="focus:outline-none">

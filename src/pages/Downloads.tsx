@@ -16,6 +16,13 @@ import {
 } from "@/lib/release";
 import { appManifest } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
+import {
+  ExpressiveCard,
+  ExpressiveStateSurface,
+  MorphingStatusPill,
+  ToolzExpressiveButton,
+  ToolzTonalExpressiveButton,
+} from "@/components/toolz";
 import ChangelogView from "@/components/landing/ChangelogView";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
 import { DASH_MOTION, PRESS_SPRING } from "@/lib/motion";
@@ -106,7 +113,7 @@ const Downloads = () => {
   const showStickyBar = Boolean(selectedApk && !isLoading && !isError);
 
   return (
-    <div className="min-h-screen w-full bg-surface font-sans text-on-surface">
+    <div className="toolz-bg-ambient min-h-screen w-full font-sans text-on-surface">
       <ControlRailNav />
 
       <main
@@ -160,75 +167,38 @@ const Downloads = () => {
             </div>
           </>
         ) : isError ? (
-          <div className="mt-6 flex flex-col gap-6 rounded-[40px] bg-surface-container-low px-6 py-8 sm:mt-8 sm:p-10 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex min-w-0 items-start gap-4">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-error-container text-on-error-container">
-                <Symbol name="error" size={22} />
-              </span>
-              <div className="min-w-0">
-                <h2 className="m3-headline-small text-on-surface">
-                  Could not load GitHub releases
-                </h2>
-                <p className="mt-1.5 max-w-md text-sm leading-relaxed text-on-surface-variant sm:text-base">
-                  GitHub did not return the release list, so APK builds and
-                  the download total are unavailable here. Retry the request,
-                  or open GitHub Releases. Published APKs are posted there.
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:shrink-0">
-              <m.button
-                type="button"
-                onClick={() => refetch()}
-                disabled={isFetching}
-                whileTap={reduceMotion || isFetching ? undefined : { scale: 0.96 }}
-                transition={PRESS_SPRING}
-                className={`inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto ${FOCUS_RING}`}
-              >
-                <Symbol
-                  name="refresh"
-                  size={18}
-                  className={isFetching ? "animate-spin motion-reduce:animate-none" : undefined}
-                />
-                <span>{isFetching ? "Retrying…" : "Retry"}</span>
-              </m.button>
-              <m.a
-                href={RELEASES_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                whileTap={reduceMotion ? undefined : { scale: 0.96 }}
-                transition={PRESS_SPRING}
-                className={`inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-surface-container px-5 py-2 text-sm font-medium text-on-surface no-underline sm:w-auto [@media(hover:hover)]:hover:bg-surface-container-high ${FOCUS_RING}`}
-              >
-                <Symbol name="open_in_new" size={18} />
-                <span>GitHub Releases</span>
-              </m.a>
-            </div>
-          </div>
+          <ExpressiveStateSurface
+            className="mt-6 sm:mt-8"
+            isError
+            icon="error"
+            title="Could not load GitHub releases"
+            description="GitHub did not return the release list, so APK builds and the download total are unavailable here. Retry the request, or open GitHub Releases."
+            actionLabel={isFetching ? "Retrying" : "Retry"}
+            onAction={() => refetch()}
+            secondaryAction={
+              <ToolzTonalExpressiveButton asChild size="sm">
+                <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
+                  <Symbol name="open_in_new" size={16} />
+                  <span>GitHub Releases</span>
+                </a>
+              </ToolzTonalExpressiveButton>
+            }
+          />
         ) : safeReleases.length === 0 || !latestRelease ? (
-          <div className="mt-6 rounded-[40px] bg-surface-container-low px-6 py-12 text-center sm:mt-8 sm:py-16">
-            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary-container text-on-secondary-container">
-              <Symbol name="download" size={22} />
-            </span>
-            <h2 className="m3-headline-small mt-5 text-on-surface">
-              No releases published yet
-            </h2>
-            <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-on-surface-variant sm:text-base">
-              Check back soon. Builds for {androidVersionLabel(minSdk)} will
-              appear here once published.
-            </p>
-            <m.a
-              href={RELEASES_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              whileTap={reduceMotion ? undefined : { scale: 0.96 }}
-              transition={PRESS_SPRING}
-              className={`mt-6 inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-surface-container px-5 py-2.5 text-sm font-medium text-on-surface no-underline [@media(hover:hover)]:hover:bg-surface-container-high ${FOCUS_RING}`}
-            >
-              <span>All releases on GitHub</span>
-              <Symbol name="open_in_new" size={16} />
-            </m.a>
-          </div>
+          <ExpressiveStateSurface
+            className="mt-6 sm:mt-8"
+            icon="download"
+            title="No releases published yet"
+            description={`Check back soon. Builds for ${androidVersionLabel(minSdk)} will appear here once published.`}
+            secondaryAction={
+              <ToolzTonalExpressiveButton asChild size="sm">
+                <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
+                  <span>All releases on GitHub</span>
+                  <Symbol name="open_in_new" size={16} />
+                </a>
+              </ToolzTonalExpressiveButton>
+            }
+          />
         ) : (
           <>
             {/* The hero is the download decision in one surface: the version
@@ -237,10 +207,11 @@ const Downloads = () => {
                 to live inside this surface now sits below it as its own
                 tonal block, so the hero ends at the action. */}
             <ExpressiveReveal delay={0.04} className="mt-6 min-w-0 sm:mt-8">
-              <section
-                aria-labelledby="latest-release-heading"
-                className="rounded-[40px] bg-surface-container-low p-6 sm:p-8 lg:p-12"
+              <ExpressiveCard
+                shape="extraLargeIncreased"
+                className="p-6 sm:p-8 lg:p-12"
               >
+                <section aria-labelledby="latest-release-heading">
                 {/* The counter leads: one huge animated total, landed
                     exactly, with the sr-only final value for AT. */}
                 <div className="min-w-0">
@@ -284,13 +255,9 @@ const Downloads = () => {
                     {versionLabel}
                   </h2>
                   <span className="flex flex-wrap gap-2 pt-1.5 sm:pt-3 lg:pt-5">
-                    <span className="inline-flex h-6 items-center rounded-full bg-primary-container px-2.5 text-xs font-semibold text-on-primary-container">
-                      Latest
-                    </span>
+                    <MorphingStatusPill text="Latest" tone="primary" />
                     {latestRelease.prerelease && (
-                      <span className="inline-flex h-6 items-center rounded-full bg-tertiary-container px-2.5 text-xs font-semibold text-on-tertiary-container">
-                        Pre-release
-                      </span>
+                      <MorphingStatusPill text="Pre-release" tone="tertiary" />
                     )}
                   </span>
                 </div>
@@ -317,37 +284,22 @@ const Downloads = () => {
                         GitHub release link is a quiet tonal button that
                         never competes with it. */}
                     <div className="mt-8 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center">
-                      <m.a
-                        href={selectedApk.downloadUrl}
-                        whileTap={reduceMotion ? undefined : { scale: 0.96 }}
-                        transition={PRESS_SPRING}
-                        className={`shape-morph-fast inline-flex min-h-16 w-full items-center justify-center gap-2.5 rounded-full bg-primary px-8 py-3.5 text-center text-base font-bold text-on-primary no-underline active:rounded-[8px] active:brightness-95 sm:w-auto ${FOCUS_RING}`}
-                      >
-                        <Symbol name="download" size={20} filled className="shrink-0" />
-                        {reduceMotion ? (
+                      <ToolzExpressiveButton asChild size="lg" glass className="w-full sm:w-auto">
+                        <a href={selectedApk.downloadUrl}>
+                          <Symbol name="download" size={20} filled className="shrink-0" />
                           <span>{primaryLabel}</span>
-                        ) : (
-                          <m.span
-                            key={selectedApk.abi}
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            transition={DASH_MOTION.effects}
-                          >
-                            {primaryLabel}
-                          </m.span>
-                        )}
-                      </m.a>
-                      <m.a
-                        href={latestRelease.html_url || RELEASES_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        whileTap={reduceMotion ? undefined : { scale: 0.96 }}
-                        transition={PRESS_SPRING}
-                        className={`shape-morph-fast inline-flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-surface-container px-6 py-3 text-sm font-semibold text-on-surface no-underline active:rounded-[8px] sm:text-base [@media(hover:hover)]:hover:bg-surface-container-high ${FOCUS_RING}`}
-                      >
-                        <span>GitHub release {versionLabel}</span>
-                        <Symbol name="open_in_new" size={18} />
-                      </m.a>
+                        </a>
+                      </ToolzExpressiveButton>
+                      <ToolzTonalExpressiveButton asChild size="lg" glass className="w-full sm:w-auto">
+                        <a
+                          href={latestRelease.html_url || RELEASES_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <span>GitHub release {versionLabel}</span>
+                          <Symbol name="open_in_new" size={18} />
+                        </a>
+                      </ToolzTonalExpressiveButton>
                     </div>
                   </>
                 ) : (
@@ -369,7 +321,8 @@ const Downloads = () => {
                     </m.a>
                   </div>
                 )}
-              </section>
+                </section>
+              </ExpressiveCard>
             </ExpressiveReveal>
 
             {/* Latest changelog as its own expandable tonal block under the
@@ -378,10 +331,8 @@ const Downloads = () => {
                 the download decision instead of the sections below. */}
             {latestRelease.body && (
               <ExpressiveReveal delay={0.06} className="mt-6 min-w-0 sm:mt-8">
-                <section
-                  aria-labelledby={latestChangelogButtonId}
-                  className="rounded-[32px] bg-surface-container-low px-6 py-6 sm:px-8 sm:py-7 lg:px-12"
-                >
+                <ExpressiveCard shape="largeIncreased" className="px-6 py-6 sm:px-8 sm:py-7 lg:px-12">
+                  <section aria-labelledby={latestChangelogButtonId}>
                   <button
                     type="button"
                     id={latestChangelogButtonId}
@@ -412,7 +363,8 @@ const Downloads = () => {
                       <ChangelogView raw={latestRelease.body} />
                     </div>
                   </ChangelogExpander>
-                </section>
+                  </section>
+                </ExpressiveCard>
               </ExpressiveReveal>
             )}
 

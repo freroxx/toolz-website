@@ -2,11 +2,10 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
+import { ExpressiveCard, FadingEdgeScroll, MorphingStatusPill, ToolzTonalExpressiveButton } from "@/components/toolz";
 
 const LINK_CLASS =
   "break-words rounded-sm font-medium text-primary-ink underline decoration-primary/40 underline-offset-[3px] transition-[color,text-decoration-color] duration-150 [@media(hover:hover)]:hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none";
-const PILL_LINK_CLASS =
-  "inline-flex min-h-[44px] items-center rounded-full px-4 text-sm font-medium text-primary-ink no-underline transition-colors duration-150 active:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [@media(hover:hover)]:hover:bg-surface-container motion-reduce:transition-none";
 const H2_CLASS =
   "scroll-mt-24 font-display text-balance text-[21px] font-bold leading-snug tracking-tight text-on-surface sm:text-2xl";
 const P_CLASS =
@@ -20,18 +19,20 @@ export function CookiePolicy() {
   }, []);
 
   return (
-    <div className="min-h-screen w-full bg-surface font-sans text-on-surface">
+    <div className="toolz-bg-ambient min-h-screen w-full font-sans text-on-surface">
       <ControlRailNav />
 
       <main id="main-content" className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:py-16">
-        <article className="rounded-[24px] border border-outline-variant/50 bg-surface-container-low px-5 py-8 sm:rounded-[28px] sm:p-10">
+        <ExpressiveCard shape="extraLarge" className="px-5 py-8 sm:p-10">
+          <article>
           <h1 className="text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl">
             Cookie Policy
           </h1>
 
-          <div className="mt-4 inline-flex max-w-full flex-wrap items-baseline gap-x-1.5 rounded-full border border-outline-variant/50 bg-surface-container px-4 py-2 text-xs leading-relaxed text-on-surface-variant">
-            <span>Last updated 2026-12-10 · This page covers this website only</span>
-          </div>
+          <MorphingStatusPill
+            className="mt-4"
+            text="Last updated 2026-12-10 · This page covers this website only"
+          />
 
           <div className="mt-6 grid min-w-0 gap-4 text-[15px] leading-[1.7] sm:mt-8 sm:text-base">
             <section aria-labelledby="cookies-quick-summary" className="grid gap-4">
@@ -62,7 +63,7 @@ export function CookiePolicy() {
                 ).
               </p>
 
-              <div className="min-w-0 overflow-x-auto rounded-[16px] border border-outline-variant/50 [scrollbar-width:thin]">
+              <FadingEdgeScroll axis="x" edgeSize={16} className="min-w-0 rounded-[16px] border border-outline-variant/50">
                 <table className="w-full border-collapse text-left text-[13px] leading-relaxed text-on-surface-variant [font-variant-numeric:tabular-nums] sm:text-sm">
                   <thead>
                     <tr className="border-b border-outline-variant/50 bg-surface-container-highest">
@@ -154,7 +155,7 @@ export function CookiePolicy() {
                     </tr>
                   </tbody>
                 </table>
-              </div>
+              </FadingEdgeScroll>
 
               <p className={P_CLASS}>
                 Our code stores nothing else in local storage or session storage, and it does not
@@ -333,20 +334,21 @@ export function CookiePolicy() {
                 </a>
                 .
               </p>
-              <div className="flex flex-wrap gap-1">
-                <Link to="/privacy" className={PILL_LINK_CLASS}>
-                  Privacy Policy (Android app)
-                </Link>
-                <Link to="/security" className={PILL_LINK_CLASS}>
-                  Security Policy (Android app)
-                </Link>
-                <a href="mailto:frerox.toolz@gmail.com" className={PILL_LINK_CLASS}>
-                  Email us
-                </a>
+              <div className="flex flex-wrap gap-2">
+                <ToolzTonalExpressiveButton asChild size="sm" glass>
+                  <Link to="/privacy">Privacy Policy (Android app)</Link>
+                </ToolzTonalExpressiveButton>
+                <ToolzTonalExpressiveButton asChild size="sm" glass>
+                  <Link to="/security">Security Policy (Android app)</Link>
+                </ToolzTonalExpressiveButton>
+                <ToolzTonalExpressiveButton asChild size="sm" glass>
+                  <a href="mailto:frerox.toolz@gmail.com">Email us</a>
+                </ToolzTonalExpressiveButton>
               </div>
             </section>
           </div>
-        </article>
+          </article>
+        </ExpressiveCard>
       </main>
 
       <ColophonFooter />

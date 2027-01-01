@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { m as motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ArrowLeftRight, RefreshCw, Search, Trash2, WifiOff, X } from "lucide-react";
+import { Symbol } from "@/components/ui/Symbol";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { cn } from "@/lib/utils";
@@ -1178,7 +1178,7 @@ const SpecPage = () => {
   };
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-surface font-sans text-on-surface">
+    <div className="toolz-bg-ambient min-h-screen overflow-x-clip font-sans text-on-surface">
       <ControlRailNav />
       <main id="main-content" className="mx-auto w-full max-w-[1360px] px-4 sm:px-6 lg:px-8">
         {/* Condensed hero: headline scale, one support line carrying the
@@ -1297,12 +1297,12 @@ const SpecPage = () => {
               <div className="min-h-[320px] pb-8">
                 {isError && !catalog ? (
                   <StateCard
-                    icon={<WifiOff size={24} />}
+                    icon={<Symbol name="wifi_off" size={24} />}
                     title="Couldn't load the catalog"
                     text="Check your connection and try again."
                   >
                     <button onClick={() => refetch()} className={cn(BTN_FILLED, "h-12 px-6")}>
-                      <RefreshCw size={15} />
+                      <Symbol name="refresh" size={16} />
                       Try again
                     </button>
                   </StateCard>
@@ -1380,7 +1380,7 @@ const SpecPage = () => {
                             onClick={() => void fetchNextPage()}
                             className={cn(BTN_OUTLINED, "h-12 px-6")}
                           >
-                            <RefreshCw size={15} />
+                            <Symbol name="refresh" size={16} />
                             Try again
                           </button>
                         </div>
@@ -1405,7 +1405,7 @@ const SpecPage = () => {
                   </>
                 ) : (
                   <StateCard
-                    icon={<Search size={24} />}
+                    icon={<Symbol name="search" size={24} />}
                     title={invalidQuery ? "That search can't run" : "No devices found"}
                     text={
                       invalidQuery
@@ -1459,7 +1459,7 @@ const SpecPage = () => {
             transition={DASH_MOTION.spatial}
             className="pointer-events-none fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[60] flex justify-center"
           >
-            <div className="pointer-events-auto flex w-full max-w-[560px] flex-col gap-2 rounded-[28px] bg-surface-container-high p-2 shadow-lg lg:w-auto lg:max-w-none lg:flex-row lg:items-center">
+            <div className="toolz-glass-floating pointer-events-auto flex w-full max-w-[560px] flex-col gap-2 rounded-[28px] p-2 lg:w-auto lg:max-w-none lg:flex-row lg:items-center">
               <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto px-0.5 py-0.5 [scrollbar-width:none] lg:overflow-visible [&::-webkit-scrollbar]:hidden">
                 {compareDevices.map((d, i) => (
                   <div
@@ -1510,7 +1510,7 @@ const SpecPage = () => {
                         "focus-visible:ring-offset-surface-container-highest"
                       )}
                     >
-                      <X size={16} />
+                      <Symbol name="close" size={16} />
                     </button>
                   </div>
                 ))}
@@ -1536,7 +1536,7 @@ const SpecPage = () => {
                     "ml-auto h-11 px-3 lg:ml-0 [@media(hover:hover)]:hover:bg-surface-container-highest [@media(hover:hover)]:hover:text-error focus-visible:ring-offset-surface-container-high"
                   )}
                 >
-                  <Trash2 size={15} />
+                  <Symbol name="delete" size={16} />
                   Clear
                 </button>
                 <button
@@ -1548,7 +1548,7 @@ const SpecPage = () => {
                     "h-11 flex-1 px-4 lg:flex-none lg:px-5 focus-visible:ring-offset-surface-container-high"
                   )}
                 >
-                  <ArrowLeftRight size={15} />
+                  <Symbol name="compare_arrows" size={16} />
                   Compare {compareList.length}
                 </button>
               </div>

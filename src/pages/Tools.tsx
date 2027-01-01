@@ -10,6 +10,7 @@ import {
 import { listDocs, stripMarkdownInline, type DocEntry } from "@/lib/docs";
 import { DASH_MOTION } from "@/lib/motion";
 import { Symbol } from "@/components/ui/Symbol";
+import { ExpressiveSearchField, ExpressiveStateSurface } from "@/components/toolz";
 import {
   Dialog,
   DialogContent,
@@ -443,7 +444,7 @@ export default function Tools() {
   }, []);
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-surface font-sans text-on-surface">
+    <div className="toolz-bg-ambient min-h-screen overflow-x-clip font-sans text-on-surface">
       <ControlRailNav />
 
       <main
@@ -493,51 +494,17 @@ export default function Tools() {
             searchStuck ? "shadow-[0_10px_28px_hsl(var(--md-shadow)/0.25)]" : "shadow-none"
           }`}
         >
-          <label htmlFor="tools-search" className="sr-only">
-            Search {totalTools} tools
-          </label>
-          <div className="group flex h-14 min-h-[56px] items-center gap-3 rounded-full bg-surface-container-high px-5 transition-[background-color,box-shadow] duration-200 focus-within:bg-surface-container-highest focus-within:shadow-[0_0_0_2px_hsl(var(--md-primary)/0.45)] motion-reduce:transition-none">
-            <Symbol
-              name="search"
-              size={20}
-              className="shrink-0 text-on-surface-variant transition-colors group-focus-within:text-on-surface"
-            />
-            <input
-              ref={searchRef}
-              id="tools-search"
-              type="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              spellCheck={false}
-              aria-describedby="tools-result-count"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={`Search ${totalTools} tools…`}
-              className="min-w-0 w-full bg-transparent text-base text-on-surface placeholder:text-on-surface-variant focus:outline-none sm:text-sm [&::-webkit-search-cancel-button]:hidden"
-            />
-            {query ? (
-              <button
-                type="button"
-                onClick={(event) => {
-                  setQuery("");
-                  // The button unmounts once the query is empty; a keyboard
-                  // user would lose focus to the body without this.
-                  if (event.detail === 0) searchRef.current?.focus();
-                }}
-                aria-label="Clear search"
-                className="-mr-3 grid h-11 w-11 shrink-0 place-items-center rounded-full text-on-surface-variant transition-[background-color,color,transform] duration-150 hover:bg-surface-container-highest hover:text-on-surface active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100"
-              >
-                <Symbol name="close" size={16} />
-              </button>
-            ) : (
-              <kbd
-                aria-hidden="true"
-                className="mr-1 hidden shrink-0 rounded-md bg-surface-container-highest px-1.5 py-0.5 font-sans text-[11px] font-medium leading-4 text-on-surface-variant sm:block"
-              >
-                /
-              </kbd>
-            )}
-          </div>
+          <ExpressiveSearchField
+            ref={searchRef}
+            id="tools-search"
+            label={`Search ${totalTools} tools`}
+            aria-describedby="tools-result-count"
+            value={query}
+            onChange={setQuery}
+            onClear={() => searchRef.current?.focus()}
+            placeholder={`Search ${totalTools} tools`}
+            shortcutHint="/"
+          />
 
           <p
             id="tools-result-count"
@@ -609,39 +576,26 @@ export default function Tools() {
 
           <div className="min-w-0">
             {filtered.length === 0 ? (
-              <div className="rounded-[32px] bg-surface-container-low px-6 py-12 text-center sm:py-14">
-                <span className="mx-auto grid h-14 w-14 place-items-center rounded-[20px] bg-surface-container-high text-on-surface-variant">
-                  <Symbol name="search_off" size={28} />
-                </span>
-                <p className="mt-5 text-balance text-base font-semibold text-on-surface">
-                  {trimmedQuery
+              <ExpressiveStateSurface
+                icon="search_off"
+                title={
+                  trimmedQuery
                     ? `No matching tools for “${trimmedQuery}”`
-                    : `No tools in ${activeCategoryName ?? "this category"}`}
-                </p>
-                <p className="mx-auto mt-1.5 max-w-sm text-pretty text-sm leading-5 text-on-surface-variant">
-                  {trimmedQuery
+                    : `No tools in ${activeCategoryName ?? "this category"}`
+                }
+                description={
+                  trimmedQuery
                     ? activeCategoryName
                       ? `Try a different search, or browse ${activeCategoryName} without it.`
                       : "Try a different search or category."
-                    : "Try a different category."}
-                </p>
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    resetFilters();
-                    // Same focus loss as Clear search: this button unmounts
-                    // when results return.
-                    if (event.detail === 0) searchRef.current?.focus();
-                  }}
-                  className="mt-6 min-h-[48px] rounded-full px-5 py-2.5 text-sm font-semibold leading-5 transition-[transform,border-radius] duration-150 active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px]"
-                  style={{
-                    background: "hsl(var(--md-primary-container))",
-                    color: "hsl(var(--md-on-primary-container))",
-                  }}
-                >
-                  Reset filters
-                </button>
-              </div>
+                    : "Try a different category."
+                }
+                actionLabel="Reset filters"
+                onAction={() => {
+                  resetFilters();
+                  searchRef.current?.focus();
+                }}
+              />
             ) : (
               sections.map((section, sectionIndex) => (
                 <section

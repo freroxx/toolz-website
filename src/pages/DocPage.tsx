@@ -5,6 +5,12 @@ import ColophonFooter from "@/components/landing/ColophonFooter";
 import { MarkdownArticle } from "@/components/docs/MarkdownArticle";
 import { Symbol } from "@/components/ui/Symbol";
 import {
+  ExpressiveStateSurface,
+  ExpressiveSupportingPaneScaffold,
+  ToolzExpressiveButton,
+  ToolzTonalExpressiveButton,
+} from "@/components/toolz";
+import {
   GROUP_LABELS,
   docTocHeadings,
   getDoc,
@@ -126,37 +132,30 @@ export function DocPage() {
 
   if (!doc) {
     return (
-      <div className="min-h-screen w-full bg-surface font-sans text-on-surface">
+      <div className="toolz-bg-ambient min-h-screen w-full font-sans text-on-surface">
         <ControlRailNav />
         <main id="main-content" className="mx-auto max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
-          <div className="rounded-[28px] border border-outline-variant/55 bg-surface-container-low p-6 text-center sm:rounded-[32px] sm:p-10">
-            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary-container text-on-secondary-container">
-              <Symbol name="menu_book" size={22} />
-            </span>
-            <h1 className="mt-4 font-display text-3xl font-extrabold leading-tight tracking-tight text-balance text-on-surface sm:text-4xl">
-              Document not found
-            </h1>
-            <p className="mx-auto mt-2.5 max-w-md text-pretty text-sm leading-relaxed text-on-surface-variant sm:text-base">
-              No document matches &ldquo;{slug}&rdquo;. It may have been renamed, or the docs have
-              not synced yet.
-            </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link
-                to="/docs"
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-on-primary no-underline transition-[background-color,transform] duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-primary/90 ${FOCUS}`}
-              >
-                <Symbol name="menu_book" size={18} />
-                <span>Browse all docs</span>
-              </Link>
-              <Link
-                to="/"
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-full bg-surface-container-high px-5 py-2.5 text-sm font-semibold text-on-surface no-underline transition-[background-color,transform] duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-surface-container-highest ${FOCUS}`}
-              >
-                <Symbol name="home" size={18} />
-                <span>Return home</span>
-              </Link>
-            </div>
-          </div>
+          <ExpressiveStateSurface
+            icon="menu_book"
+            title="Document not found"
+            description={`No document matches “${slug}”. It may have been renamed, or the docs have not synced yet.`}
+            secondaryAction={
+              <div className="flex flex-wrap justify-center gap-3">
+                <ToolzExpressiveButton asChild size="sm" glass>
+                  <Link to="/docs">
+                    <Symbol name="menu_book" size={18} />
+                    <span>Browse all docs</span>
+                  </Link>
+                </ToolzExpressiveButton>
+                <ToolzTonalExpressiveButton asChild size="sm" glass>
+                  <Link to="/">
+                    <Symbol name="home" size={18} />
+                    <span>Return home</span>
+                  </Link>
+                </ToolzTonalExpressiveButton>
+              </div>
+            }
+          />
         </main>
         <ColophonFooter />
       </div>
@@ -166,7 +165,7 @@ export function DocPage() {
   const title = stripMarkdownInline(doc.title) || doc.title;
 
   return (
-    <div className="min-h-screen w-full bg-surface font-sans text-on-surface">
+    <div className="toolz-bg-ambient min-h-screen w-full font-sans text-on-surface">
       <ControlRailNav />
 
       <main id="main-content" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
@@ -221,40 +220,40 @@ export function DocPage() {
           </details>
         )}
 
-        <div
-          className={`mt-6 grid gap-10 sm:mt-8 ${
-            tocHeadings.length > 0 ? "lg:grid-cols-[minmax(0,1fr)_250px]" : ""
-          }`}
-        >
-          <article className="min-w-0">
-            <MarkdownArticle markdown={doc.markdown} title={title} headings={doc.headings} />
-            {!doc.markdown.trim() && (
-              <p className="text-sm leading-relaxed text-on-surface-variant sm:text-[15px]">
-                This document has no content yet.
-              </p>
-            )}
-            <div className="mt-10 border-t border-outline-variant/50 pt-6">
-              <Link
-                to="/docs"
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-sm font-medium text-on-surface-variant no-underline transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface ${FOCUS}`}
-              >
-                <Symbol name="arrow_back" size={18} />
-                <span>Back to all docs</span>
-              </Link>
-            </div>
-          </article>
-
-          {tocHeadings.length > 0 && (
-            <aside className="hidden min-w-0 lg:block" aria-label="On this page">
-              <nav className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto border-l border-outline-variant/40 pb-4 pl-3 pr-1">
-                <h2 className="px-2.5 text-sm font-semibold text-on-surface">On this page</h2>
-                <div className="mt-2">
-                  <TocList headings={tocHeadings} idPrefix="desktop" activeId={activeId} />
-                </div>
-              </nav>
-            </aside>
-          )}
-        </div>
+        <ExpressiveSupportingPaneScaffold
+          className="mt-6 sm:mt-8"
+          mainPane={
+            <article className="min-w-0">
+              <MarkdownArticle markdown={doc.markdown} title={title} headings={doc.headings} />
+              {!doc.markdown.trim() && (
+                <p className="text-sm leading-relaxed text-on-surface-variant sm:text-[15px]">
+                  This document has no content yet.
+                </p>
+              )}
+              <div className="mt-10 border-t border-outline-variant/50 pt-6">
+                <Link
+                  to="/docs"
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-sm font-medium text-on-surface-variant no-underline transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface ${FOCUS}`}
+                >
+                  <Symbol name="arrow_back" size={18} />
+                  <span>Back to all docs</span>
+                </Link>
+              </div>
+            </article>
+          }
+          supportingPane={
+            tocHeadings.length > 0 ? (
+              <aside className="hidden min-w-0 lg:block" aria-label="On this page">
+                <nav className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto border-l border-outline-variant/40 pb-4 pl-3 pr-1">
+                  <h2 className="px-2.5 text-sm font-semibold text-on-surface">On this page</h2>
+                  <div className="mt-2">
+                    <TocList headings={tocHeadings} idPrefix="desktop" activeId={activeId} />
+                  </div>
+                </nav>
+              </aside>
+            ) : undefined
+          }
+        />
       </main>
 
       <ColophonFooter />

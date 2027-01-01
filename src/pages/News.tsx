@@ -3,14 +3,18 @@ import { useLocation } from "react-router-dom";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { usePublicNews, formatNewsDate } from "@/hooks/usePublicNews";
-import { isSafeWebHref, newsPriorityChipStyle } from "@/lib/newsStyle";
+import { isSafeWebHref } from "@/lib/newsStyle";
 import { Symbol } from "@/components/ui/Symbol";
 import { NewsBody } from "@/components/news/NewsBody";
-
-const FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
-const PRESS =
-  "transition-[background-color,color,transform] duration-200 ease-out active:scale-[0.97] motion-reduce:active:scale-100";
+import {
+  ExpressiveCard,
+  ExpressiveShapeMorphChip,
+  ExpressiveStateSurface,
+  FadingEdgeScroll,
+  MorphingStatusPill,
+  ToolzExpressiveButton,
+  ToolzOutlinedExpressiveButton,
+} from "@/components/toolz";
 
 /** Cover image with reserved space; hides itself if the host is unreachable. */
 const NewsImage = ({ src, alt }: { src: string; alt: string }) => {
@@ -100,7 +104,7 @@ const News = () => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-surface font-sans text-on-surface">
+    <div className="toolz-bg-ambient min-h-screen w-full font-sans text-on-surface">
       <ControlRailNav />
 
       <main id="main-content" className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:py-16">
@@ -114,52 +118,32 @@ const News = () => {
             </p>
           </div>
 
-          <a
-            href="/api/news-rss"
-            className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-outline-variant/60 bg-surface-container px-5 py-2 text-sm font-medium text-on-surface no-underline [@media(hover:hover)]:hover:bg-surface-container-high ${FOCUS} ${PRESS}`}
-          >
-            <Symbol name="rss_feed" size={18} />
-            <span>RSS feed</span>
-          </a>
+          <ToolzOutlinedExpressiveButton asChild size="sm" glass>
+            <a href="/api/news-rss">
+              <Symbol name="rss_feed" size={18} />
+              <span>RSS feed</span>
+            </a>
+          </ToolzOutlinedExpressiveButton>
         </div>
 
-        {/* Filter rail */}
-        <div
-          role="group"
-          aria-label="Filter news by type"
-          className="fade-edge-x -mx-4 mt-6 flex gap-1.5 overflow-x-auto px-4 pb-2 pt-1.5 [scrollbar-width:none] sm:-mx-6 sm:px-6 [&::-webkit-scrollbar]:hidden"
-        >
-          {PRIORITIES.map((p) => {
-            const active = filter === p;
-            const count = p === "all" ? rawItems.length : (counts.get(p) ?? 0);
-            return (
-              <button
-                key={p}
-                type="button"
-                aria-pressed={active}
-                onClick={() => handleFilter(p)}
-                className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium capitalize ${FOCUS} ${PRESS} ${
-                  active
-                    ? "bg-primary-container text-on-primary-container"
-                    : "bg-surface-container text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface"
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`grid shrink-0 overflow-hidden transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none ${
-                    active ? "w-4 opacity-100" : "w-0 opacity-0"
-                  }`}
-                >
-                  <Symbol name="check" size={16} />
-                </span>
-                {p}
-                {count > 0 && (
-                  <span className="text-xs tabular-nums">{count}</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        {/* Filter rail with scroll-aware horizontal fading edges */}
+        <FadingEdgeScroll axis="x" edgeSize={18} className="-mx-4 mt-6 px-4 pb-2 pt-1.5 sm:-mx-6 sm:px-6">
+          <div role="group" aria-label="Filter news by type" className="flex items-center gap-2">
+            {PRIORITIES.map((p) => {
+              const active = filter === p;
+              const count = p === "all" ? rawItems.length : (counts.get(p) ?? 0);
+              return (
+                <ExpressiveShapeMorphChip
+                  key={p}
+                  selected={active}
+                  label={<span className="capitalize">{p}</span>}
+                  count={count}
+                  onClick={() => handleFilter(p)}
+                />
+              );
+            })}
+          </div>
+        </FadingEdgeScroll>
 
         <div className="mt-5 sm:mt-6">
           {isLoading ? (
@@ -186,59 +170,28 @@ const News = () => {
               </div>
             </>
           ) : isError ? (
-            <div className="flex flex-col gap-5 rounded-[28px] bg-surface-container-low px-6 py-8 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-              <div className="flex items-start gap-4">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-error-container text-on-error-container">
-                  <Symbol name="error" size={22} />
-                </span>
-                <div>
-                  <h2 className="font-display text-lg font-bold text-on-surface">
-                    Could not load news
-                  </h2>
-                  <p className="mt-1 max-w-md text-sm leading-relaxed text-on-surface-variant">
-                    The news endpoint returned an error. Retry in a moment.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => refetch()}
-                disabled={refreshing}
-                className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 self-start rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-60 sm:self-center ${FOCUS} ${PRESS}`}
-              >
-                <Symbol
-                  name="refresh"
-                  size={18}
-                  className={refreshing ? "animate-spin motion-reduce:animate-none" : undefined}
-                />
-                <span>{refreshing ? "Retrying…" : "Retry"}</span>
-              </button>
-            </div>
+            <ExpressiveStateSurface
+              isError
+              icon="error"
+              title="Could not load news"
+              description="The news endpoint returned an error. Retry in a moment."
+              actionLabel={refreshing ? "Retrying" : "Retry"}
+              onAction={() => refetch()}
+            />
           ) : items.length === 0 ? (
-            <div className="rounded-[28px] bg-surface-container-low px-6 py-12 text-center sm:py-16">
-              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary-container text-on-secondary-container">
-                <Symbol name="rss_feed" size={22} />
-              </span>
-              <h2 className="mt-4 font-display text-lg font-bold text-on-surface">
-                {filter === "all" ? "No announcements yet" : `No ${filter} announcements`}
-              </h2>
-              <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-on-surface-variant">
-                {filter === "all"
+            <ExpressiveStateSurface
+              icon="rss_feed"
+              title={filter === "all" ? "No announcements yet" : `No ${filter} announcements`}
+              description={
+                filter === "all"
                   ? "Nothing has been published yet. Check back soon."
-                  : "Nothing matches this filter right now."}
-              </p>
-              {filter !== "all" && (
-                <button
-                  type="button"
-                  onClick={() => handleFilter("all")}
-                  className={`mt-5 inline-flex min-h-[44px] items-center rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary ${FOCUS} ${PRESS}`}
-                >
-                  Show all announcements
-                </button>
-              )}
-            </div>
+                  : "Nothing matches this filter right now."
+              }
+              actionLabel={filter !== "all" ? "Show all announcements" : undefined}
+              onAction={filter !== "all" ? () => handleFilter("all") : undefined}
+            />
           ) : (
-            <div className="divide-y divide-outline-variant/40 overflow-hidden rounded-[24px] border border-outline-variant/55 bg-surface-container-low sm:rounded-[28px]">
+            <ExpressiveCard shape="extraLarge" className="divide-y divide-outline-variant/40">
               {items.map((item) => (
                 <article
                   key={item.id}
@@ -246,12 +199,21 @@ const News = () => {
                   className="scroll-mt-24 p-5 sm:p-8"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span
-                      style={newsPriorityChipStyle(item.priority)}
-                      className="inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-semibold capitalize"
-                    >
-                      {item.priority}
-                    </span>
+                    <MorphingStatusPill
+                      text={item.priority}
+                      tone={
+                        item.priority === "critical"
+                          ? "error"
+                          : item.priority === "feature"
+                            ? "primary"
+                            : item.priority === "fix"
+                              ? "secondary"
+                              : item.priority === "promo"
+                                ? "tertiary"
+                                : "neutral"
+                      }
+                      className="capitalize"
+                    />
                     {formatNewsDate(item.createdAt) ? (
                       <time
                         dateTime={item.createdAt}
@@ -279,19 +241,20 @@ const News = () => {
                   {item.actionUrl &&
                     !item.actionUrl.startsWith("toolz://") &&
                     isSafeWebHref(item.actionUrl.trim()) && (
-                    <a
-                      href={item.actionUrl.trim()}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`mt-5 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-primary px-5 py-2 text-sm font-semibold text-on-primary no-underline [@media(hover:hover)]:hover:bg-primary/90 ${FOCUS} ${PRESS}`}
-                    >
-                      <span>{item.actionLabel || "Open link"}</span>
-                      <Symbol name="open_in_new" size={16} />
-                    </a>
+                    <ToolzExpressiveButton asChild size="sm" glass className="mt-5">
+                      <a
+                        href={item.actionUrl.trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span>{item.actionLabel || "Open link"}</span>
+                        <Symbol name="open_in_new" size={16} />
+                      </a>
+                    </ToolzExpressiveButton>
                   )}
                 </article>
               ))}
-            </div>
+            </ExpressiveCard>
           )}
         </div>
       </main>

@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { MarkdownArticle } from "@/components/docs/MarkdownArticle";
+import { ExpressiveCard, MorphingStatusPill } from "@/components/toolz";
 import { getDoc, stripMarkdownInline } from "@/lib/docs";
 import { appManifest } from "@/lib/tools-catalog";
 
@@ -39,25 +40,24 @@ export function LegalDocPage({ kind }: LegalDocPageProps) {
   }, [kind, hash, doc]);
 
   return (
-    <div className="min-h-screen w-full bg-surface font-sans text-on-surface">
+    <div className="toolz-bg-ambient min-h-screen w-full font-sans text-on-surface">
       <ControlRailNav />
 
       <main id="main-content" className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14 lg:py-16">
-        <article className="rounded-[24px] border border-outline-variant/50 bg-surface-container-low px-5 py-8 sm:rounded-[28px] sm:p-10">
+        <ExpressiveCard shape="extraLarge" className="px-5 py-8 sm:p-10">
+          <article>
           <h1 className="text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl">
             {title}
           </h1>
 
-          <div className="mt-4 inline-flex max-w-full flex-wrap items-baseline gap-x-1.5 rounded-full border border-outline-variant/50 bg-surface-container px-4 py-2 text-xs leading-relaxed text-on-surface-variant">
-            <span>Synced from</span>
-            <code
-              title={source}
-              className="min-w-0 font-mono text-[12px] font-medium text-on-surface [overflow-wrap:anywhere]"
-            >
-              {source}
-            </code>
-            <span>(v{appManifest.app.versionName})</span>
-          </div>
+          <MorphingStatusPill
+            className="mt-4 max-w-full flex-wrap"
+            text={
+              <>
+                Synced from <code title={source} className="font-mono text-[11px] font-medium text-on-surface [overflow-wrap:anywhere]">{source}</code> (v{appManifest.app.versionName})
+              </>
+            }
+          />
 
           {!doc ? (
             <p className="mt-6 text-sm leading-relaxed text-on-surface-variant sm:text-[15px]">
@@ -73,7 +73,8 @@ export function LegalDocPage({ kind }: LegalDocPageProps) {
               )}
             </div>
           )}
-        </article>
+          </article>
+        </ExpressiveCard>
       </main>
 
       <ColophonFooter />
