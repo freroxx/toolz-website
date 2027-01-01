@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { m as motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { m as motion, useReducedMotion } from "framer-motion";
 import { Symbol } from "@/components/ui/Symbol";
+import {
+  ExpressiveCard,
+  ExpressiveLoadingWheel,
+  ExpressiveSearchField,
+  ExpressiveShapeMorphChip,
+} from "@/components/toolz";
 import { cn } from "@/lib/utils";
 import { DASH_MOTION } from "@/lib/motion";
 import {
@@ -72,68 +78,25 @@ export const SearchBar = ({
   onClear: () => void;
   isFetching: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
-}) => {
-  const reduceMotion = useReducedMotion();
-  return (
-    <div className="relative">
-      <Symbol
-        name="search"
-        size={19}
-        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant"
-      />
-      <input
-        ref={inputRef}
-        type="search"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Search phone models"
-        enterKeyHint="search"
-        autoComplete="off"
-        spellCheck={false}
-        aria-label="Search phone models"
-        aria-keyshortcuts="/ Control+K"
-        className="h-14 w-full rounded-full bg-surface-container-high pl-12 pr-20 text-[16px] text-on-surface outline-none transition-shadow duration-200 ease-out placeholder:text-on-surface-variant/70 focus:ring-2 focus:ring-primary motion-reduce:transition-none [&::-webkit-search-cancel-button]:hidden"
-      />
-      <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
-        {isFetching && (
-          <span
-            aria-hidden="true"
-            className="h-4 w-4 animate-spin rounded-full border-2 border-primary/25 border-t-primary motion-reduce:animate-none"
-          />
-        )}
-        <AnimatePresence initial={false}>
-          {value && (
-            <motion.button
-              key="clear"
-              type="button"
-              onClick={onClear}
-              aria-label="Clear search"
-              initial={reduceMotion ? false : { opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
-              transition={DASH_MOTION.effects}
-              className={cn(
-                "flex h-11 w-11 items-center justify-center rounded-full text-on-surface-variant transition-colors [@media(hover:hover)]:hover:bg-surface-container-highest [@media(hover:hover)]:hover:text-on-surface",
-                FOCUS
-              )}
-            >
-              <Symbol name="close" size={18} />
-            </motion.button>
-          )}
-        </AnimatePresence>
-        {!value && !isFetching && (
-          <kbd className="mr-2 hidden rounded-md border border-outline-variant px-2 py-0.5 text-[12px] font-medium text-on-surface-variant lg:block">
-            /
-          </kbd>
-        )}
-      </div>
-    </div>
-  );
-};
+}) => (
+  <ExpressiveSearchField
+    ref={inputRef}
+    value={value}
+    onChange={onChange}
+    onClear={onClear}
+    label="Search phone models"
+    placeholder="Search phone models"
+    aria-keyshortcuts="/ Control+K"
+    shortcutHint={!isFetching ? "/" : undefined}
+    trailing={
+      isFetching ? (
+        <ExpressiveLoadingWheel size={20} label="" className="mr-1" />
+      ) : undefined
+    }
+  />
+);
 
-/* Brand filter chips (mobile/tablet rail). Tonal pills, no count: the API
-   reports a total only for the active filter, so per-brand numbers would be
-   invented. Height stays 44px for touch; padding and type are condensed. */
+/* Brand filter chips (mobile/tablet rail). Uses Toolz ExpressiveShapeMorphChip. */
 export const FilterChip = ({
   label,
   active,
@@ -143,32 +106,14 @@ export const FilterChip = ({
   active: boolean;
   onClick: () => void;
 }) => (
-  <button
+  <ExpressiveShapeMorphChip
+    selected={active}
+    label={label}
     onClick={onClick}
-    aria-pressed={active}
-    className={cn(
-      "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium transition-colors duration-200 ease-out",
-      FOCUS,
-      active
-        ? "bg-secondary-container text-on-secondary-container"
-        : "bg-surface-container-high text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-highest [@media(hover:hover)]:hover:text-on-surface"
-    )}
-  >
-    <span
-      aria-hidden="true"
-      className={cn(
-        "grid shrink-0 overflow-hidden transition-[width,opacity] duration-200 ease-out motion-reduce:transition-none",
-        active ? "w-4 opacity-100" : "w-0 opacity-0"
-      )}
-    >
-      <Symbol name="check" size={14} />
-    </span>
-    {label}
-  </button>
+  />
 );
 
-/* Brand filter list item (desktop rail, 44px rows; the selected check
-   morphs in with the same width transition as the mobile chips). */
+/* Brand filter list item (desktop rail, 44px rows). */
 export const BrandListItem = ({
   label,
   active,
@@ -179,14 +124,15 @@ export const BrandListItem = ({
   onClick: () => void;
 }) => (
   <button
+    type="button"
     onClick={onClick}
     aria-pressed={active}
     className={cn(
-      "flex h-11 w-full items-center gap-2 rounded-full px-3 text-left text-[14px] font-medium transition-colors duration-200 ease-out motion-reduce:transition-none",
+      "flex h-11 w-full items-center gap-2 px-3.5 text-left text-[14px] font-medium transition-[background-color,color,border-radius] duration-200 ease-out motion-reduce:transition-none",
       FOCUS,
       active
-        ? "bg-secondary-container text-on-secondary-container"
-        : "text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface"
+        ? "rounded-[12px] bg-secondary-container font-semibold text-on-secondary-container"
+        : "rounded-full text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-high [@media(hover:hover)]:hover:text-on-surface"
     )}
   >
     <span
@@ -230,8 +176,8 @@ export const StateCard = ({
   text: string;
   children?: ReactNode;
 }) => (
-  <div className="rounded-[28px] bg-surface-container px-5 py-10 text-center sm:py-14">
-    <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container">
+  <ExpressiveCard shape="extraLarge" className="px-5 py-10 text-center sm:py-14">
+    <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container">
       {icon}
     </span>
     <h2 className="m3-headline-small m3-headline-small-emphasized mt-4">{title}</h2>
@@ -239,7 +185,7 @@ export const StateCard = ({
       {text}
     </p>
     {children && <div className="mt-5 flex flex-wrap justify-center gap-2">{children}</div>}
-  </div>
+  </ExpressiveCard>
 );
 
 /* Unified device row. One component renders both the index state and the
@@ -335,12 +281,12 @@ export const DeviceRow = ({
       ref={rowRef}
       data-auto-enrich={isSpec ? undefined : entryKey || undefined}
       className={cn(
-        "relative flex min-h-[88px] min-w-0 flex-col overflow-hidden rounded-[28px] p-3 transition-colors duration-200 ease-out motion-reduce:transition-none sm:min-h-[250px] sm:p-4 lg:min-h-[128px] lg:p-3",
+        "relative flex min-h-[88px] min-w-0 flex-col overflow-hidden rounded-[28px] p-3 transition-[background-color,border-color] duration-200 ease-out motion-reduce:transition-none sm:min-h-[250px] sm:p-4 lg:min-h-[128px] lg:p-3",
         isSpec
           ? compareSelected
-            ? "bg-primary-container text-on-primary-container"
-            : "bg-surface-container text-on-surface [@media(hover:hover)]:hover:bg-surface-container-high"
-          : "bg-surface-container-low text-on-surface [@media(hover:hover)]:hover:bg-surface-container"
+            ? "border border-primary bg-primary-container text-on-primary-container"
+            : "toolz-glass-compact text-on-surface [@media(hover:hover)]:hover:bg-surface-container-high"
+          : "toolz-glass-compact bg-surface-container-low/90 text-on-surface [@media(hover:hover)]:hover:bg-surface-container"
       )}
     >
       <button
@@ -579,7 +525,7 @@ export const DeviceEntrySkeleton = () => (
     {Array.from({ length: 6 }).map((_, i) => (
       <div
         key={i}
-        className="flex min-h-[88px] min-w-0 flex-col rounded-[28px] bg-surface-container p-3 sm:min-h-[250px] sm:p-4 lg:min-h-[128px] lg:p-3"
+        className="flex min-h-[88px] min-w-0 flex-col rounded-[28px] toolz-glass-compact p-3 sm:min-h-[250px] sm:p-4 lg:min-h-[128px] lg:p-3"
       >
         <div className="flex min-w-0 items-center gap-3 sm:block lg:flex lg:items-center lg:gap-4">
           <div className={cn("rounded-[16px] bg-surface-container-high", ROW_WELL)} />

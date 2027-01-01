@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { m } from "framer-motion";
 import {
   allTools,
   androidVersionLabel,
@@ -8,9 +7,19 @@ import {
   totalTools,
 } from "@/lib/tools-catalog";
 import { listDocs, stripMarkdownInline, type DocEntry } from "@/lib/docs";
-import { DASH_MOTION } from "@/lib/motion";
 import { Symbol } from "@/components/ui/Symbol";
-import { ExpressiveSearchField, ExpressiveStateSurface } from "@/components/toolz";
+import {
+  ExpressiveCard,
+  ExpressiveListDetailPaneScaffold,
+  ExpressiveMetricTile,
+  ExpressiveSearchField,
+  ExpressiveSectionHeader,
+  ExpressiveShapeMorphChip,
+  ExpressiveStateSurface,
+  FadingEdgeScroll,
+  MorphingStatusPill,
+  ToolzWideNavigationRail,
+} from "@/components/toolz";
 import {
   Dialog,
   DialogContent,
@@ -27,18 +36,11 @@ import {
 
 type CatalogTool = ToolRowTool;
 
-// Derived once from the synced manifest so the fact strip can never go stale.
+// Derived once from the synced manifest so the metric tiles can never go stale.
 const NETWORK_COUNT = allTools.filter((t) => t.requiresNetwork).length;
 const OFFLINE_COUNT = allTools.length - NETWORK_COUNT;
 const BETA_COUNT = allTools.filter((t) => t.beta).length;
 
-// The manifest description is a short tag ("Countdown", "Laps"). The synced
-// README catalog in docs.json carries a fuller sentence per tool name, so it
-// is parsed once here and matched back to tools by normalized name: exact
-// match first, then a unique row whose name contains the tool name (covers
-// "Tip Calc" -> "Tip Calculator", "Encrypter" -> "Smart Encrypter"). Tools
-// with no unique row keep their manifest tag. Nothing is invented: a miss
-// falls back to the manifest description verbatim.
 function normalizeKey(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
@@ -82,14 +84,6 @@ function descFor(tool: Pick<CatalogTool, "slug" | "desc">) {
   return ENRICHED_DESC_BY_SLUG.get(tool.slug) ?? tool.desc;
 }
 
-// Doc-link rule, derived from the synced docs payload (never hardcoded
-// slugs, so a doc that disappears can never be linked to): only
-// feature-group docs count as per-tool notes. A tool links to a doc when
-// the doc slug equals the tool slug, or when the doc title head (the part
-// before an em/en dash, split on " + ") equals the tool name — the latter
-// covers Living Widgets (slug living-widgets, tool slug living-frames) and
-// Focus Flow (focus-flow-karaoke). Exact slug wins when both match, so
-// Background Remover links to background-remover, not br-models.
 const FEATURE_DOCS = DOCS.filter((d) => d.group === "features");
 const DOC_BY_TOOL_SLUG = new Map<string, ToolDocLink>();
 for (const tool of allTools) {
@@ -110,11 +104,7 @@ function docLinkFor(tool: Pick<CatalogTool, "slug">): ToolDocLink | null {
   return DOC_BY_TOOL_SLUG.get(tool.slug) ?? null;
 }
 
-// Same-category siblings in manifest order, enriched with category fields so
-// they satisfy the ToolRowTool contract the pane rows are built from.
 function siblingsFor(tool: CatalogTool): CatalogTool[] {
-  // Pane sibling rows render `desc`, so carry the enriched sentence there
-  // (descFor falls back to the manifest tag when no README row matches).
   return allTools
     .filter((t) => t.categoryId === tool.categoryId && t.slug !== tool.slug)
     .map((t) => ({ ...t, desc: descFor(t) }));
@@ -135,20 +125,14 @@ function toolWord(n: number) {
 
 const RAIL_ITEMS = [
   { id: "all", label: "All tools", icon: "apps", count: totalTools },
-  ...categories.map((cat) => ({ id: cat.id, label: cat.name, icon: cat.icon, count: cat.tools.length })),
+  ...categories.map((cat) => ({
+    id: cat.id,
+    label: cat.name,
+    icon: cat.icon,
+    count: cat.tools.length,
+  })),
 ];
 
-const FACTS = [
-  { value: totalTools, label: "tools" },
-  { value: categories.length, label: "categories" },
-  { value: OFFLINE_COUNT, label: "no network required to run" },
-  { value: NETWORK_COUNT, label: "connect on tap" },
-  ...(BETA_COUNT > 0 ? [{ value: BETA_COUNT, label: "in beta" }] : []),
-];
-
-// Deep link state. Unknown values are ignored safely: an unknown category
-// falls back to "all" and an unknown tool slug is treated as no pick, so a
-// hand-edited or stale link still lands on a sensible catalog.
 function readParam(name: string) {
   return new URLSearchParams(window.location.search).get(name);
 }
@@ -164,58 +148,13 @@ function initialToolSlug(): string | null {
 }
 
 const DESKTOP_QUERY = "(min-width: 1024px)";
-// ControlRailNav is a sticky header about 65px tall (44px row plus py-2.5
-// and its border), so a stuck mobile search bar parks flush under it.
-const NAV_HEIGHT = 65;
 
 /**
- * The full tool catalog at /tools: a searchable directory grouped by the
- * app's own categories, composed after the Material 3 Expressive site.
- * This page owns all data wiring (README-enriched descriptions, query
- * matching, doc-link derivation, siblings, and the URL sync below) and
- * passes plain strings/objects to the contracted ToolRow/ToolDetailPane
- * components in src/components/tools/ToolRows.tsx, which own row and pane
- * rendering (including the pane's swap motion).
- *
- * Composition: a giant display headline over one quiet ledger line of
- * manifest facts, then a full-width search bar with the result count
- * under it. Below lg (mobile and tablet) the search block sticks under
- * the site header with elevation only while stuck, categories are a
- * horizontal row of 56px chips with fade edges, and picking a row opens
- * the detail as a full-screen sheet Dialog. At lg+ the same category nav
- * becomes a sticky 240px (260px at xl) left rail of large pill buttons,
- * the list is the center column, and the detail is a sticky reading pane
- * (340px, 380px at xl) at the right. Tablet keeps a two-column row grid
- * above the sheet. There is no inner scroll trap for the list at any
- * width; only the sticky desktop rail/pane scroll internally when a
- * short landscape viewport cannot fit them.
- *
- * Sheet mechanics: row picks below lg record the originating row wrapper
- * keyed by slug, open the Dialog, and land focus on its close button.
- * Radix traps Tab inside and Escape closes. Picking a sibling inside the
- * sheet swaps the pane in place; because the pane remounts per tool, the
- * page then returns focus to the sheet close button. On close, focus
- * goes back to the originating row (or the displayed tool's row, or the
- * search input) without scrolling. A deep-linked ?tool= pick never opens
- * the sheet on load: it only selects, like a desktop pick.
- *
- * URL contract, synced with replaceState (never push):
- *   ?q=<trimmed search>   omitted when empty
- *   ?cat=<categoryId>     omitted for "all"
- *   ?tool=<slug>          only an explicit pick that is currently visible
- * Filters define the visible set. A tool pick outside that set is not
- * written (but stays in state) and the preview falls back to the first
- * visible tool, so a shared link always describes what is on screen.
- * replaceState keeps the back button sane: it leaves the page instead of
- * stepping through every keystroke and row tap. Bare /tools stays bare.
- *
- * Motion note: rows deliberately carry no `layout` animation. With grouped
- * sections and up to 51 rows re-filtering on every keystroke, layout
- * springs would trail the typed query and make search feel laggy; only
- * the press scale (inside ToolRow), the detail swap (inside
- * ToolDetailPane), the category indicator morph (the fast spatial preset
- * below), and the Dialog's own mount animation move. The mobile field
- * stays still while typing.
+ * Full tool catalog at /tools composed with Toolz M3 Expressive primitives:
+ * ExpressiveMetricTile summary, ExpressiveSearchField, ToolzWideNavigationRail
+ * (desktop) / FadingEdgeScroll + ExpressiveShapeMorphChip (mobile),
+ * ExpressiveListDetailPaneScaffold, ExpressiveSectionHeader, MorphingStatusPill,
+ * and a full-screen expressive Dialog sheet with focus return below lg.
  */
 export default function Tools() {
   const [activeCategory, setActiveCategory] = useState<string>(initialCategoryId);
@@ -226,6 +165,7 @@ export default function Tools() {
   );
   const [detailOpen, setDetailOpen] = useState(false);
   const [searchStuck, setSearchStuck] = useState(false);
+  const [navHeight, setNavHeight] = useState(73);
   const searchRef = useRef<HTMLInputElement>(null);
   const searchBarRef = useRef<HTMLDivElement>(null);
   const sheetContentRef = useRef<HTMLDivElement>(null);
@@ -244,9 +184,6 @@ export default function Tools() {
     });
   }, [activeCategory, query]);
 
-  // Visible tools grouped under their manifest category, in manifest order.
-  // Offline/network counts in a section header always describe the whole
-  // category from the manifest, not the current filter result.
   const sections = useMemo(
     () =>
       categories
@@ -275,24 +212,17 @@ export default function Tools() {
     );
   };
 
-  // Pick the first tool visible under the new category and the current
-  // search, so an explicit filter click never stores a hidden selection.
   const pickCategory = (catId: string) => {
     setActiveCategory(catId);
     setSelectedSlug(findFirstVisible(catId, query)?.slug ?? null);
   };
 
-  // Reset returns to the bare catalog: no query, no category, and no
-  // explicit pick, so the URL clears too and the preview is the first tool.
   const resetFilters = () => {
     setQuery("");
     setActiveCategory("all");
     setSelectedSlug(null);
   };
 
-  // The detail preview follows the first visible result when a search or
-  // filter hides the picked tool, so the preview never contradicts the
-  // list. An empty result set previews nothing rather than a stale pick.
   const inspectorTool =
     filtered.find((t) => t.slug === selectedSlug) ?? filtered[0] ?? null;
   const inspectorDocLink = inspectorTool ? docLinkFor(inspectorTool) : null;
@@ -303,11 +233,6 @@ export default function Tools() {
       ? null
       : (categories.find((c) => c.id === activeCategory)?.name ?? activeCategory);
 
-  // Selection never scrolls the page, for pointer or keyboard alike. On
-  // desktop the sticky pane moves to the pick in place; below lg the pick
-  // opens the sheet and records its row as the focus-return origin, so a
-  // keyboard activation (event.detail 0) keeps its place in the list
-  // instead of travelling to a detached panel.
   const selectTool = (tool: ToolRowTool) => {
     setSelectedSlug(tool.slug);
     if (!isDesktop) {
@@ -316,10 +241,6 @@ export default function Tools() {
     }
   };
 
-  // A sibling pick inside the sheet or desktop pane swaps the preview in
-  // place. Below lg the pane remounts per tool, which drops focus from
-  // the activated sibling button, so the sheet re-finds its close button
-  // after the swap (see the effect below).
   const selectSibling = (tool: ToolRowTool) => {
     setSelectedSlug(tool.slug);
     originSlugRef.current = tool.slug;
@@ -335,9 +256,6 @@ export default function Tools() {
     closeButton?.focus({ preventScroll: true });
   }, []);
 
-  // After a sibling swap inside the open sheet, focus the close button
-  // again instead of leaving it on the unmounted sibling row. On desktop
-  // (sheet closed) the flag is simply cleared.
   useEffect(() => {
     if (!detailOpen) {
       pendingSheetFocusRef.current = false;
@@ -349,9 +267,6 @@ export default function Tools() {
     }
   }, [detailOpen, inspectorTool?.slug, focusSheetClose]);
 
-  // Keep the current filters shareable without remounting the route,
-  // following the Spec page pattern. Params this page does not own are
-  // left untouched.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const trimmed = query.trim();
@@ -373,9 +288,6 @@ export default function Tools() {
     );
   }, [query, activeCategory, selectedSlug, filtered]);
 
-  // "/" or Cmd/Ctrl+K focuses the catalog search. Never steal focus while
-  // the user is typing in a field, and never reach behind the open sheet:
-  // its modal trap owns focus until it closes.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (detailOpen) return;
@@ -386,8 +298,6 @@ export default function Tools() {
         target?.tagName === "SELECT" ||
         target?.isContentEditable === true;
       if (typing || event.isComposing) return;
-      // Plain "/" only: Cmd/Ctrl/Alt combos (e.g. browser quick find) keep
-      // their native meaning instead of being hijacked into search focus.
       const isSearchShortcut =
         (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) ||
         (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey);
@@ -401,8 +311,6 @@ export default function Tools() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [detailOpen]);
 
-  // Viewport zone for the detail: below lg a pick opens the sheet, at lg+
-  // it moves the sticky pane. Growing past lg closes an open sheet.
   useEffect(() => {
     const mq = window.matchMedia(DESKTOP_QUERY);
     const onChange = (event: MediaQueryListEvent) => {
@@ -413,9 +321,26 @@ export default function Tools() {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  // Elevation for the sticky mobile search block, only while it is stuck
-  // under the site header. Desktop keeps the block static, so the flag
-  // clears at lg and above.
+  // Measure ControlRailNav dynamically so the sticky mobile search bar
+  // always parks flush beneath it without clipping or leaving a gap.
+  useEffect(() => {
+    const measure = () => {
+      const header = document.querySelector("header");
+      if (!header) return;
+      const h = Math.round(header.getBoundingClientRect().height);
+      if (h > 0) setNavHeight(h);
+    };
+    measure();
+    const header = document.querySelector("header");
+    const ro = typeof ResizeObserver === "function" && header ? new ResizeObserver(measure) : null;
+    if (header) ro?.observe(header);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
   useEffect(() => {
     const el = searchBarRef.current;
     if (!el) return;
@@ -423,7 +348,7 @@ export default function Tools() {
     const update = () => {
       const stuck =
         !window.matchMedia(DESKTOP_QUERY).matches &&
-        el.getBoundingClientRect().top <= NAV_HEIGHT;
+        el.getBoundingClientRect().top <= navHeight + 1;
       setSearchStuck((prev) => (prev === stuck ? prev : stuck));
     };
     const onScroll = () => {
@@ -441,7 +366,7 @@ export default function Tools() {
       window.removeEventListener("resize", onScroll);
       if (raf) window.cancelAnimationFrame(raf);
     };
-  }, []);
+  }, [navHeight]);
 
   return (
     <div className="toolz-bg-ambient min-h-screen overflow-x-clip font-sans text-on-surface">
@@ -451,47 +376,51 @@ export default function Tools() {
         id="main-content"
         className="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:pt-12"
       >
-        {/* Hero: one giant display headline, two lines of subcopy, then a
-            single quiet ledger line of derived facts under a hairline.
-            No pill above the headline and no stat cards: the counts are
-            a footnote, not a second headline competing with the title. */}
-        <div>
-          <h1 className="font-display text-balance text-[2rem] font-bold leading-[1.25] tracking-[-0.01em] text-on-surface sm:text-[clamp(2.5rem,5vw,3.5rem)] sm:leading-[1.08] sm:tracking-[-0.02em] lg:text-[clamp(2.75rem,4.5vw,4rem)] lg:leading-[1.05]">
+        {/* Expressive catalog header + derived metric tiles */}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <MorphingStatusPill
+              icon="apps"
+              text={`v${appManifest.app.versionName}`}
+              tone="primary"
+            />
+            <MorphingStatusPill
+              text={androidVersionLabel(appManifest.app.minSdk)}
+              tone="neutral"
+            />
+            {BETA_COUNT > 0 && (
+              <MorphingStatusPill
+                icon="science"
+                text={`${BETA_COUNT} in beta`}
+                tone="tertiary"
+              />
+            )}
+          </div>
+          <h1 className="mt-4 font-display text-balance text-[2rem] font-extrabold leading-[1.16] tracking-[-0.015em] text-on-surface sm:text-[clamp(2.5rem,5vw,3.5rem)] sm:leading-[1.06] sm:tracking-[-0.02em]">
             <span className="tabular-nums">{totalTools}</span> tools, grouped the way the app
             groups them.
           </h1>
-          <p className="m3-body-large mt-5 max-w-2xl text-pretty text-on-surface-variant">
-            Every entry below is synced from the app catalog. Open a tool to read what it does,
+          <p className="m3-body-large mt-3.5 max-w-2xl text-pretty text-on-surface-variant">
+            Every entry below is synced from the app catalog. Select a tool to read what it does
             and whether it works offline or connects only when you tap it.
           </p>
-          <ul className="mt-7 flex flex-wrap items-baseline gap-x-6 gap-y-2 border-t border-outline-variant/35 pt-4">
-            {FACTS.map((fact) => (
-              <li key={fact.label} className="flex items-baseline gap-1.5">
-                <span className="text-base font-semibold leading-5 tabular-nums text-on-surface">
-                  {fact.value}
-                </span>
-                <span className="text-sm leading-5 text-on-surface-variant">{fact.label}</span>
-              </li>
-            ))}
-            <li className="flex items-baseline gap-1.5">
-              <span className="text-base font-semibold leading-5 tabular-nums text-on-surface">
-                v{appManifest.app.versionName}
-              </span>
-              <span className="text-sm leading-5 text-on-surface-variant">
-                {androidVersionLabel(appManifest.app.minSdk)}
-              </span>
-            </li>
-          </ul>
+
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-3.5">
+            <ExpressiveMetricTile icon="apps" label="Total tools" value={totalTools} />
+            <ExpressiveMetricTile icon="category" label="Categories" value={categories.length} />
+            <ExpressiveMetricTile icon="wifi_off" label="Run offline" value={OFFLINE_COUNT} />
+            <ExpressiveMetricTile icon="wifi" label="Connect on tap" value={NETWORK_COUNT} />
+          </div>
         </div>
 
-        {/* Search block: the full-width bar with its result count under
-            it. Below lg the whole block sticks under the site header and
-            gains elevation only while stuck; rows scrolling beneath it
-            stay masked by the surface background across the full bleed. */}
+        {/* Sticky mobile search bar (parks flush below ControlRailNav) */}
         <div
           ref={searchBarRef}
-          className={`sticky top-[65px] z-30 -mx-4 mt-4 bg-surface px-4 pb-3 pt-3 transition-[box-shadow] duration-200 motion-reduce:transition-none sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:mt-10 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-0 lg:shadow-none ${
-            searchStuck ? "shadow-[0_10px_28px_hsl(var(--md-shadow)/0.25)]" : "shadow-none"
+          style={{ top: isDesktop ? undefined : `${navHeight}px` }}
+          className={`sticky z-30 -mx-4 mt-6 bg-surface px-4 pb-3 pt-3 transition-[box-shadow,border-color] duration-200 motion-reduce:transition-none sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:mt-8 lg:border-b-0 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-0 lg:shadow-none ${
+            searchStuck
+              ? "border-b border-outline-variant/35 shadow-[0_10px_28px_hsl(var(--md-shadow)/0.2)]"
+              : "border-b border-transparent shadow-none"
           }`}
         >
           <ExpressiveSearchField
@@ -508,7 +437,7 @@ export default function Tools() {
 
           <p
             id="tools-result-count"
-            className="mt-3 text-sm leading-5 tabular-nums text-on-surface-variant lg:mt-4"
+            className="mt-2.5 text-sm leading-5 tabular-nums text-on-surface-variant lg:mt-3"
             aria-live="polite"
           >
             Showing {filtered.length} of {totalTools} tools
@@ -518,64 +447,58 @@ export default function Tools() {
           </p>
         </div>
 
-        <div className="mt-6 grid items-start gap-6 sm:gap-8 lg:mt-10 lg:grid-cols-[208px_minmax(0,1fr)_320px] lg:gap-6 xl:grid-cols-[232px_minmax(0,1fr)_352px]">
-          {/* Category nav: one control in two shapes. Below lg it is a
-              horizontal row of 56px chips that scrolls under fade edges;
-              at lg+ the same buttons stack into a sticky rail. The
-              active tonal pill is one shared-layout indicator, so the
-              selection morphs between buttons on the fast spatial
-              preset instead of repainting in place. */}
-          <div
+        {/* Mobile/tablet horizontal fading category chips */}
+        <div className="mt-4 lg:hidden">
+          <FadingEdgeScroll
+            axis="x"
+            edgeSize={20}
             role="group"
-            aria-label="Filter tools by category"
-            className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-2 pt-1 [mask-image:linear-gradient(to_right,transparent_0,#000_18px,#000_calc(100%_-_18px),transparent_100%)] [-webkit-mask-image:linear-gradient(to_right,transparent_0,#000_18px,#000_calc(100%_-_18px),transparent_100%)] sm:-mx-6 sm:px-6 lg:sticky lg:top-24 lg:mx-0 lg:max-h-[calc(100dvh-7.5rem)] lg:flex-col lg:gap-1.5 lg:overflow-y-auto lg:overflow-x-hidden lg:px-0 lg:pb-3 lg:pr-2 lg:[mask-image:none] lg:[-webkit-mask-image:none]"
+            ariaLabel="Filter tools by category"
+            className="-mx-4 px-4 pb-1 sm:-mx-6 sm:px-6"
           >
-            {RAIL_ITEMS.map((item) => {
-              const active = activeCategory === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => pickCategory(item.id)}
-                  className={`relative inline-flex min-h-[56px] shrink-0 items-center rounded-full px-5 py-3 text-left text-base leading-6 transition-[background-color,color] duration-200 focus-visible:outline-offset-[-3px] motion-reduce:transition-none lg:w-full lg:px-4 xl:px-5 ${
-                    active
-                      ? "font-semibold text-on-primary-container"
-                      : "bg-surface-container-low font-medium text-on-surface-variant hover:bg-surface-container hover:text-on-surface active:bg-surface-container-high lg:bg-transparent lg:hover:bg-surface-container"
-                  }`}
-                >
-                  {active && (
-                    <m.span
-                      aria-hidden="true"
-                      layoutId="tools-category-active"
-                      transition={DASH_MOTION.fast}
-                      className="absolute inset-0 rounded-full bg-primary-container"
-                    />
-                  )}
-                  <span className="relative z-10 flex w-full min-w-0 items-center gap-2.5">
-                    <Symbol name={item.icon} size={20} filled={active} className="shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                    {active && <Symbol name="check" size={18} className="shrink-0" />}
-                    <span
-                      className={`ml-1 shrink-0 rounded-full px-2 py-0.5 text-[13px] font-semibold leading-5 tabular-nums lg:ml-auto ${
-                        active ? "" : "bg-surface-container-high text-on-surface-variant"
-                      }`}
-                      style={
-                        active
-                          ? { background: "hsl(var(--md-on-primary-container) / 0.16)" }
-                          : undefined
-                      }
-                    >
-                      {item.count}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+            <div className="flex w-max gap-2">
+              {RAIL_ITEMS.map((item) => {
+                const active = activeCategory === item.id;
+                return (
+                  <ExpressiveShapeMorphChip
+                    key={item.id}
+                    selected={active}
+                    label={item.label}
+                    count={item.count}
+                    leadingIcon={
+                      <Symbol name={item.icon} size={17} filled={active} className="shrink-0" />
+                    }
+                    onClick={() => pickCategory(item.id)}
+                  />
+                );
+              })}
+            </div>
+          </FadingEdgeScroll>
+        </div>
 
-          <div className="min-w-0">
-            {filtered.length === 0 ? (
+        {/* 3-pane adaptive M3 Expressive scaffold */}
+        <ExpressiveListDetailPaneScaffold
+          className="mt-6 lg:mt-8"
+          navPane={
+            <aside className="hidden min-w-0 lg:sticky lg:top-24 lg:block">
+              <ExpressiveCard compactGlass shape="extraLarge" className="p-2.5">
+                <FadingEdgeScroll
+                  axis="y"
+                  edgeSize={18}
+                  className="max-h-[calc(100dvh-9rem)] pr-0.5"
+                >
+                  <ToolzWideNavigationRail
+                    items={RAIL_ITEMS}
+                    selectedId={activeCategory}
+                    onSelect={pickCategory}
+                    ariaLabel="Filter tools by category"
+                  />
+                </FadingEdgeScroll>
+              </ExpressiveCard>
+            </aside>
+          }
+          listPane={
+            filtered.length === 0 ? (
               <ExpressiveStateSurface
                 icon="search_off"
                 title={
@@ -597,95 +520,88 @@ export default function Tools() {
                 }}
               />
             ) : (
-              sections.map((section, sectionIndex) => (
-                <section
-                  key={section.cat.id}
-                  aria-labelledby={`tools-cat-${section.cat.id}`}
-                  className={sectionIndex > 0 ? "mt-9 sm:mt-11" : undefined}
-                >
-                  {/* Tonal category header: a big icon tile, the category
-                      name, and one counts line. New categories get more
-                      air (mt-12/14 above) than rows get between each
-                      other, so the section rhythm reads before the rows
-                      do. */}
-                  <div className="flex items-center gap-3.5">
-                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-surface-container-high text-on-surface-variant">
-                      <Symbol name={section.cat.icon} size={22} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <h2
-                        id={`tools-cat-${section.cat.id}`}
-                        className="m3-headline-small m3-headline-small-emphasized truncate text-on-surface"
-                      >
-                        {section.cat.name}
-                      </h2>
-                      <p className="mt-0.5 text-sm leading-5 text-on-surface-variant">
-                        {section.tools.length === section.cat.tools.length
-                          ? `${section.cat.tools.length} ${toolWord(section.cat.tools.length)}`
-                          : `${section.tools.length} of ${section.cat.tools.length} ${toolWord(section.cat.tools.length)}`}
-                        {`, ${section.offlineInCategory} offline`}
-                        {section.networkInCategory > 0 &&
-                          `, ${section.networkInCategory} connect${section.networkInCategory === 1 ? "s" : ""} on tap`}
-                      </p>
+              <div>
+                {sections.map((section, sectionIndex) => (
+                  <section
+                    key={section.cat.id}
+                    aria-labelledby={`tools-cat-${section.cat.id}`}
+                    className={sectionIndex > 0 ? "mt-8 sm:mt-10" : undefined}
+                  >
+                    <ExpressiveSectionHeader
+                      id={`tools-cat-${section.cat.id}`}
+                      title={section.cat.name}
+                      subtitle={
+                        `${
+                          section.tools.length === section.cat.tools.length
+                            ? `${section.cat.tools.length} ${toolWord(section.cat.tools.length)}`
+                            : `${section.tools.length} of ${section.cat.tools.length} ${toolWord(section.cat.tools.length)}`
+                        }` +
+                        `, ${section.offlineInCategory} offline` +
+                        (section.networkInCategory > 0
+                          ? `, ${section.networkInCategory} connect${section.networkInCategory === 1 ? "s" : ""} on tap`
+                          : "")
+                      }
+                      leadingIcon={section.cat.icon}
+                      accent
+                      trailing={
+                        <MorphingStatusPill text={section.tools.length} tone="neutral" />
+                      }
+                      className="mb-3"
+                    />
+
+                    <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 sm:grid-cols-[repeat(2,minmax(0,1fr))] sm:gap-3 lg:grid-cols-[minmax(0,1fr)]">
+                      {section.tools.map((tool) => {
+                        const selected = inspectorTool?.slug === tool.slug;
+                        return (
+                          <div
+                            key={tool.slug}
+                            ref={(el: HTMLDivElement | null) => {
+                              if (el) rowElBySlugRef.current.set(tool.slug, el);
+                              else rowElBySlugRef.current.delete(tool.slug);
+                            }}
+                            className="min-w-0 [&>*]:h-full"
+                          >
+                            <ToolRow
+                              tool={tool}
+                              description={descFor(tool)}
+                              selected={selected}
+                              onSelect={selectTool}
+                            />
+                          </div>
+                        );
+                      })}
                     </div>
-                  </div>
+                  </section>
+                ))}
+              </div>
+            )
+          }
+          detailPane={
+            inspectorTool ? (
+              <aside
+                aria-label={`Details for ${inspectorTool.name}`}
+                className="hidden min-w-0 lg:sticky lg:top-24 lg:block"
+              >
+                <FadingEdgeScroll
+                  axis="y"
+                  edgeSize={20}
+                  className="max-h-[calc(100dvh-7.5rem)] pb-2 pr-0.5"
+                >
+                  <ToolDetailPane
+                    tool={inspectorTool}
+                    description={descFor(inspectorTool)}
+                    docLink={inspectorDocLink}
+                    siblings={inspectorSiblings}
+                    onSelectSibling={selectSibling}
+                    headingTag="h2"
+                  />
+                </FadingEdgeScroll>
+              </aside>
+            ) : undefined
+          }
+        />
 
-                  {/* Tablet (sm to lg) shows two rows per section row; at
-                      lg+ the sticky pane joins, so the list returns to one
-                      column. The wrapper div is the grid cell and the
-                      focus-return anchor: ToolRow's own root stays a
-                      full-width button, stretched to the cell height here
-                      so paired tablet rows align. */}
-                  <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[repeat(2,minmax(0,1fr))] sm:gap-3 lg:grid-cols-[minmax(0,1fr)]">
-                    {section.tools.map((tool) => {
-                      const selected = inspectorTool?.slug === tool.slug;
-                      return (
-                        <div
-                          key={tool.slug}
-                          ref={(el: HTMLDivElement | null) => {
-                            if (el) rowElBySlugRef.current.set(tool.slug, el);
-                            else rowElBySlugRef.current.delete(tool.slug);
-                          }}
-                          className="min-w-0 [&>*]:h-full"
-                        >
-                          <ToolRow
-                            tool={tool}
-                            description={descFor(tool)}
-                            selected={selected}
-                            onSelect={selectTool}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              ))
-            )}
-          </div>
-
-          {inspectorTool && (
-            <aside
-              aria-label={`Details for ${inspectorTool.name}`}
-              className="hidden min-w-0 lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7.5rem)] lg:overflow-y-auto lg:pb-2 lg:pr-1"
-            >
-              <ToolDetailPane
-                tool={inspectorTool}
-                description={descFor(inspectorTool)}
-                docLink={inspectorDocLink}
-                siblings={inspectorSiblings}
-                onSelectSibling={selectSibling}
-                headingTag="h2"
-              />
-            </aside>
-          )}
-        </div>
-
-        {/* Detail sheet for mobile and tablet. Below lg a row pick opens
-            this full-screen Dialog instead of an in-flow panel; the pane
-            inside is the same contracted content the desktop aside
-            shows. Radix owns the trap and Escape; the pinned strip holds
-        the drag handle zone clear of the built-in close button, and
-            only the pane scrolls. */}
+        {/* Expressive full-screen sheet for mobile and tablet */}
         <Dialog
           open={detailOpen && inspectorTool !== null}
           onOpenChange={(open) => {
@@ -700,10 +616,6 @@ export default function Tools() {
                 focusSheetClose();
               }}
               onCloseAutoFocus={(event) => {
-                // The sheet opens from state, not a Radix Trigger, so the
-                // default focus return lands on the body. Send focus back
-                // to the row that opened it, then the displayed tool's
-                // row, then search, always without scrolling.
                 event.preventDefault();
                 const focusRow = (slug: string | null) => {
                   const wrap = slug ? rowElBySlugRef.current.get(slug) : undefined;
@@ -720,20 +632,24 @@ export default function Tools() {
                 }
                 searchRef.current?.focus({ preventScroll: true });
               }}
-              className="flex h-[100dvh] max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 bg-surface-container-low p-0 shadow-2xl sm:rounded-none"
+              className="flex h-[100dvh] max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none border-0 bg-surface p-0 shadow-2xl sm:rounded-none"
             >
               <DialogTitle className="sr-only">
                 Details for {inspectorTool.name}
               </DialogTitle>
 
-              <div className="flex h-16 shrink-0 items-center justify-center">
+              <div className="flex h-16 shrink-0 items-center justify-center border-b border-outline-variant/25 bg-surface-container-low">
                 <span
                   aria-hidden="true"
-                  className="h-1 w-9 rounded-full bg-outline-variant"
+                  className="h-1 w-10 rounded-full bg-outline-variant"
                 />
               </div>
 
-              <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-6 sm:px-6 sm:pb-8">
+              <FadingEdgeScroll
+                axis="y"
+                edgeSize={18}
+                className="min-h-0 flex-1 px-4 pb-6 pt-4 sm:px-6 sm:pb-8"
+              >
                 <ToolDetailPane
                   tool={inspectorTool}
                   description={descFor(inspectorTool)}
@@ -742,7 +658,7 @@ export default function Tools() {
                   onSelectSibling={selectSibling}
                   headingTag="h2"
                 />
-              </div>
+              </FadingEdgeScroll>
             </DialogContent>
           )}
         </Dialog>
