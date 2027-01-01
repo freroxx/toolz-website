@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react';
-import { ChevronDown, Loader2, Search } from 'lucide-react';
+import { Symbol } from '@/components/ui/Symbol';
 import { m as motion } from 'framer-motion';
 import { ENTRANCE_SPRING } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
@@ -165,7 +165,7 @@ export default function AdminSkins() {
     return (
       <div className="mx-auto flex min-h-[70vh] w-full max-w-md items-center justify-center px-4">
         <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-          <Loader2 className="h-6 w-6 animate-spin text-[hsl(var(--md-primary))]" aria-hidden="true" />
+          <Symbol name="progress_activity" size={24} className="animate-spin text-[hsl(var(--md-primary))]" />
           <p role="status" className="text-sm leading-snug text-[hsl(var(--md-on-surface-variant))]">Checking session. If this takes more than a few seconds, reload the page and sign in again.</p>
         </div>
       </div>
@@ -224,7 +224,7 @@ export default function AdminSkins() {
             used to strand the count on its own line underneath. */}
         <div className="flex min-w-0 basis-full items-center gap-2 sm:basis-auto">
           <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[hsl(var(--md-on-surface-variant))]" aria-hidden="true" />
+            <Symbol name="search" size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[hsl(var(--md-on-surface-variant))]" />
             <Input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search skins" placeholder="Search name, author or id…" className="min-h-11 w-full min-w-0 rounded-xl pl-9 sm:min-h-10" />
           </div>
           <span className="shrink-0 text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]">{filtered.length}/{skins.items.length}</span>
@@ -303,7 +303,7 @@ export default function AdminSkins() {
             </div>
             <details className="mt-2 min-w-0">
               <summary className="-ml-2 inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[hsl(var(--md-on-surface-variant))] transition-colors hover:text-[hsl(var(--md-on-surface))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-9 [list-style:none] [&::-webkit-details-marker]:hidden">
-                <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 transition-transform [details[open]_&]:rotate-0" aria-hidden="true" />
+                <Symbol name="expand_more" size={18} className="shrink-0 -rotate-90 transition-transform [details[open]_&]:rotate-0" />
                 Raw JSON
               </summary>
               <pre className="mt-1 max-h-32 min-w-0 overflow-auto overscroll-contain rounded-xl bg-[hsl(var(--md-surface-container-lowest))] p-3 text-[11px] leading-snug text-[hsl(var(--md-on-surface-variant))] [scrollbar-gutter:stable]">{JSON.stringify(s, null, 2)}</pre>
@@ -314,7 +314,7 @@ export default function AdminSkins() {
 
       {(skins.loading || !listReady) && skins.items.length === 0 && (
         <p role="status" className="grid place-items-center gap-3 px-2 py-10 text-center text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">
-          <Loader2 className="h-5 w-5 animate-spin text-[hsl(var(--md-primary))]" aria-hidden="true" />
+          <Symbol name="progress_activity" size={20} className="animate-spin text-[hsl(var(--md-primary))]" />
           Loading skins. If nothing appears, choose Refresh above.
         </p>
       )}

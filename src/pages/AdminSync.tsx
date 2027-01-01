@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, LogOut, Play, RefreshCw } from 'lucide-react';
+import { Symbol } from '@/components/ui/Symbol';
 import { m as motion } from 'framer-motion';
 import { ENTRANCE_SPRING } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
@@ -268,7 +268,7 @@ export default function AdminSync() {
                 onClick={handleLogout}
                 disabled={busy !== null}
               >
-                <LogOut className="mr-1.5 h-4 w-4" aria-hidden />
+                <Symbol name="logout" size={16} className="mr-1.5" />
                 Log out
               </Button>
             </div>
@@ -339,7 +339,7 @@ export default function AdminSync() {
               )}
             </div>
             <Button type="submit" className="mt-4 min-h-11 w-full rounded-full font-bold" disabled={busy !== null}>
-              {busy === 'login' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+              {busy === 'login' ? <Symbol name="progress_activity" size={16} className="mr-2 animate-spin" /> : null}
               Unlock
             </Button>
           </motion.form>
@@ -366,7 +366,7 @@ export default function AdminSync() {
               disabled={!authed || busy !== null}
               className="min-h-11 rounded-full px-5 font-bold"
             >
-              {busy === 'sync' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="mr-2 h-4 w-4" aria-hidden />}
+              {busy === 'sync' ? <Symbol name="progress_activity" size={16} className="mr-2 animate-spin" /> : <Symbol name="refresh" size={16} className="mr-2" />}
               Run device sync
             </Button>
             <Button
@@ -375,7 +375,7 @@ export default function AdminSync() {
               disabled={!authed || busy !== null}
               className="min-h-11 rounded-full px-5 font-semibold"
             >
-              {busy === 'seed' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Play className="mr-2 h-4 w-4" aria-hidden />}
+              {busy === 'seed' ? <Symbol name="progress_activity" size={16} className="mr-2 animate-spin" /> : <Symbol name="play_arrow" size={16} className="mr-2" />}
               Run seed batch
             </Button>
           </div>

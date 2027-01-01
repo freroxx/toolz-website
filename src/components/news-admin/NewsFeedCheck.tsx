@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Symbol } from '@/components/ui/Symbol';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -103,7 +103,7 @@ export function NewsFeedCheck({
         <CardContent className="grid gap-2 px-4 pb-4 text-[13px] sm:px-5 sm:pb-5">
           {checking && !data && (
             <p role="status" className="flex items-center gap-2 text-[hsl(var(--md-on-surface-variant))]">
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+              <Symbol name="progress_activity" size={16} className="shrink-0 animate-spin" />
               Checking the feed rules against every item. Results appear here when the check finishes.
             </p>
           )}

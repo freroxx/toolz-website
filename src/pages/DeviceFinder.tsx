@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, Pause, Play, RefreshCw, RotateCcw, StepForward } from 'lucide-react';
+import { Symbol } from '@/components/ui/Symbol';
 import { m as motion } from 'framer-motion';
 import { ENTRANCE_SPRING } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
@@ -794,7 +794,7 @@ export default function DeviceFinder() {
 
       {authed && state == null ? (
         <p role="status" className="grid place-items-center gap-3 px-2 py-10 text-center text-[13px] leading-snug text-[hsl(var(--md-on-surface-variant))]">
-          <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none text-[hsl(var(--md-primary))]" aria-hidden="true" />
+          <Symbol name="progress_activity" size={20} className="animate-spin motion-reduce:animate-none text-[hsl(var(--md-primary))]" />
           Loading finder state. If nothing appears, lock and unlock again.
         </p>
       ) : state != null ? (
@@ -862,19 +862,19 @@ export default function DeviceFinder() {
 
             <div className="mt-4 flex min-w-0 flex-wrap gap-2">
               <Button type="button" disabled={consoleLocked || busy != null || running || looping} className="min-h-11 rounded-xl px-5 font-bold" onClick={handleStart}>
-                <Play className="h-4 w-4" aria-hidden="true" />
+                <Symbol name="play_arrow" size={18} />
                 {busy === 'start' ? 'Starting…' : 'Start'}
               </Button>
               <Button type="button" variant="outline" disabled={consoleLocked || busy != null || !running} className="min-h-11 rounded-xl px-5 font-semibold" onClick={handlePause}>
-                <Pause className="h-4 w-4" aria-hidden="true" />
+                <Symbol name="pause" size={18} />
                 {busy === 'pause' ? 'Pausing…' : 'Pause'}
               </Button>
               <Button type="button" variant="outline" disabled={consoleLocked || busy != null || running || looping} className="min-h-11 rounded-xl px-5 font-semibold" onClick={handleStepOnce}>
-                <StepForward className="h-4 w-4" aria-hidden="true" />
+                <Symbol name="skip_next" size={18} />
                 {busy === 'step' ? 'Stepping…' : 'Step once'}
               </Button>
               <Button type="button" variant="ghost" disabled={consoleLocked || busy != null || looping} className="min-h-11 rounded-xl px-5 font-semibold" onClick={handleRefresh}>
-                <RefreshCw className={`h-4 w-4 ${busy === 'refresh' ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
+                <Symbol name="refresh" size={18} className={busy === 'refresh' ? 'animate-spin motion-reduce:animate-none' : ''} />
                 {busy === 'refresh' ? 'Refreshing…' : 'Refresh state'}
               </Button>
               <Button
@@ -885,7 +885,7 @@ export default function DeviceFinder() {
                 className="min-h-11 min-w-0 whitespace-normal rounded-xl px-5 text-left font-semibold leading-snug"
                 onClick={handleResetClick}
               >
-                <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <Symbol name="restart_alt" size={18} className="shrink-0" />
                 {busy === 'reset' ? 'Resetting…' : resetArmed ? 'Reset counters? Click again to confirm' : 'Reset counters'}
               </Button>
             </div>

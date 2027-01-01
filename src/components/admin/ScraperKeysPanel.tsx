@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { Symbol } from '@/components/ui/Symbol';
 import { Button } from '@/components/ui/button';
 
 interface ScraperKeyRow {
@@ -278,7 +278,7 @@ export function ScraperKeysPanel({ pw, onAuthFailure, locked = false }: ScraperK
         </h2>
         {summaryText && <span className="min-w-0 break-words text-xs tabular-nums leading-snug text-[hsl(var(--md-on-surface-variant))]">{summaryText}</span>}
         <Button type="button" variant="outline" disabled={uiDisabled} tabIndex={lockedTab} className={`${rowButtonClass} ml-auto`} onClick={loadStatus}>
-          <RefreshCw className={`h-4 w-4 ${busy === 'refresh' ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
+          <Symbol name="refresh" size={18} className={busy === 'refresh' ? 'animate-spin motion-reduce:animate-none' : ''} />
           {busy === 'refresh' ? 'Refreshing…' : 'Refresh'}
         </Button>
       </div>

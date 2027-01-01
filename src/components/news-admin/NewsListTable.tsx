@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MoreVertical } from 'lucide-react';
+import { Symbol } from '@/components/ui/Symbol';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -192,7 +192,7 @@ export function NewsListTable({
                       className="ml-auto h-11 w-11 rounded-full px-0 sm:h-9 sm:w-9"
                       aria-label={`More actions for ${n.title}`}
                     >
-                      <MoreVertical className="h-4 w-4" />
+                      <Symbol name="more_vert" size={18} />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" collisionPadding={8} sideOffset={6} className="rounded-xl">

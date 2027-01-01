@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Symbol } from '@/components/ui/Symbol';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
@@ -109,9 +109,10 @@ export function NewsAuditLog({ audit }: { audit: unknown[] }) {
                     <span className="text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]" title={fullDate(a.ts)}>
                       {relativeTime(a.ts)}
                     </span>
-                    <ChevronDown
-                      className={`h-4 w-4 shrink-0 text-[hsl(var(--md-on-surface-variant))] transition-transform ${open ? '' : '-rotate-90'}`}
-                      aria-hidden="true"
+                    <Symbol
+                      name="expand_more"
+                      size={18}
+                      className={`shrink-0 text-[hsl(var(--md-on-surface-variant))] transition-transform ${open ? '' : '-rotate-90'}`}
                     />
                   </button>
                   {open && (

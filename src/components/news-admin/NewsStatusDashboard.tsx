@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Symbol } from '@/components/ui/Symbol';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -119,7 +119,7 @@ export function NewsStatusDashboard({
           {note && <div role="status" className="break-words rounded-xl border border-transparent bg-[hsl(var(--md-secondary-container))] px-4 py-3 font-semibold leading-snug text-[hsl(var(--md-on-secondary-container))]">{note}</div>}
           {loading && history.length === 0 && (
             <p role="status" className="flex items-center gap-2 text-xs text-[hsl(var(--md-on-surface-variant))]">
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+              <Symbol name="progress_activity" size={16} className="shrink-0 animate-spin" />
               Loading history from the audit trail. Entries appear here when the load finishes.
             </p>
           )}

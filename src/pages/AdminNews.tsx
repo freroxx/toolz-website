@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { ArrowUpRight, ChevronDown, Loader2, Plus, RefreshCw, Search } from 'lucide-react';
+import { Symbol } from '@/components/ui/Symbol';
 import { m as motion, AnimatePresence } from 'framer-motion';
 import { ENTRANCE_SPRING } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
@@ -36,9 +36,10 @@ function AuditSection({ count, children }: { count: number; children: ReactNode 
           aria-controls={panelId}
           className="flex min-h-11 w-full items-center gap-3 rounded-xl py-2 pl-2 pr-3 text-left transition-colors hover:bg-[hsl(var(--md-surface-container-low))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-9"
         >
-          <ChevronDown
-            className={`h-4 w-4 shrink-0 text-[hsl(var(--md-on-surface-variant))] transition-transform ${open ? '' : '-rotate-90'}`}
-            aria-hidden="true"
+          <Symbol
+            name="expand_more"
+            size={18}
+            className={`shrink-0 text-[hsl(var(--md-on-surface-variant))] transition-transform ${open ? '' : '-rotate-90'}`}
           />
           <span className="font-extrabold">Audit log</span>
           <span className="rounded-full bg-[hsl(var(--md-surface-container-high))] px-2 py-0.5 text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]">{count}</span>
@@ -232,7 +233,7 @@ export default function AdminNews() {
     return (
       <div className="mx-auto flex min-h-[70vh] w-full max-w-md items-center justify-center px-4">
         <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-          <Loader2 className="h-6 w-6 animate-spin text-[hsl(var(--md-primary))]" aria-hidden="true" />
+          <Symbol name="progress_activity" size={24} className="animate-spin text-[hsl(var(--md-primary))]" />
           <p role="status" className="text-sm leading-snug text-[hsl(var(--md-on-surface-variant))]">Checking session. If this takes more than a few seconds, reload the page and sign in again.</p>
         </div>
       </div>
@@ -262,7 +263,7 @@ export default function AdminNews() {
                 className="inline-flex min-h-11 items-center gap-1 rounded-md underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-0"
               >
                 <span className="tabular-nums">{counts.live}</span> live on /news
-                <ArrowUpRight className="h-3.5 w-3.5 opacity-60" aria-hidden="true" />
+                <Symbol name="open_in_new" size={14} className="opacity-60" />
               </a>
             </span>
             <span className="tabular-nums">{counts.published} published</span>
@@ -285,7 +286,7 @@ export default function AdminNews() {
               setEditorOpen(true);
             }}
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <Symbol name="add" size={18} />
             New announcement
           </Button>
         </div>
@@ -363,7 +364,7 @@ export default function AdminNews() {
       <div className="sticky top-0 z-30 -mx-3 mb-4 border-b border-[hsl(var(--md-outline-variant)/0.5)] bg-[hsl(var(--md-surface)/0.92)] px-3 py-2.5 backdrop-blur-xl sm:-mx-4 sm:px-4 sm:py-3">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-0 basis-full sm:w-full sm:max-w-sm sm:flex-none sm:basis-auto">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[hsl(var(--md-on-surface-variant))]" aria-hidden="true" />
+            <Symbol name="search" size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[hsl(var(--md-on-surface-variant))]" />
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -383,7 +384,7 @@ export default function AdminNews() {
             <option value="title">Title</option>
           </select>
           <Button variant="outline" size="sm" className="min-h-11 rounded-xl font-semibold sm:min-h-10" disabled={refreshing} onClick={async () => { setRefreshing(true); try { await refresh(); await refreshAudit(); } catch { /* list keeps its last state */ } finally { setRefreshing(false); } }}>
-            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <Symbol name="refresh" size={18} className={refreshing ? 'animate-spin' : ''} />
             {refreshing ? 'Refreshing…' : 'Refresh'}
           </Button>
           <span className="tabular-nums text-xs text-[hsl(var(--md-on-surface-variant))]">
