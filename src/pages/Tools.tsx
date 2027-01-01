@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   allTools,
-  androidVersionLabel,
-  appManifest,
   categories,
   totalTools,
 } from "@/lib/tools-catalog";
@@ -11,13 +9,12 @@ import { Symbol } from "@/components/ui/Symbol";
 import {
   ExpressiveCard,
   ExpressiveListDetailPaneScaffold,
-  ExpressiveMetricTile,
   ExpressiveSearchField,
   ExpressiveSectionHeader,
   ExpressiveShapeMorphChip,
   ExpressiveStateSurface,
   FadingEdgeScroll,
-  MorphingStatusPill,
+  ToolzConnectedButtonGroup,
   ToolzWideNavigationRail,
 } from "@/components/toolz";
 import {
@@ -35,11 +32,10 @@ import {
 } from "@/components/tools/ToolRows";
 
 type CatalogTool = ToolRowTool;
+type AccessFilter = "all" | "offline" | "network";
 
-// Derived once from the synced manifest so the metric tiles can never go stale.
 const NETWORK_COUNT = allTools.filter((t) => t.requiresNetwork).length;
 const OFFLINE_COUNT = allTools.length - NETWORK_COUNT;
-const BETA_COUNT = allTools.filter((t) => t.beta).length;
 
 function normalizeKey(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -119,12 +115,8 @@ function matchesToolQuery(tool: CatalogTool, q: string) {
   );
 }
 
-function toolWord(n: number) {
-  return n === 1 ? "tool" : "tools";
-}
-
 const RAIL_ITEMS = [
-  { id: "all", label: "All tools", icon: "apps", count: totalTools },
+  { id: "all", label: "All", icon: "apps", count: totalTools },
   ...categories.map((cat) => ({
     id: cat.id,
     label: cat.name,
@@ -132,6 +124,12 @@ const RAIL_ITEMS = [
     count: cat.tools.length,
   })),
 ];
+
+const ACCESS_OPTIONS = [
+  { value: "all", label: "All", count: totalTools },
+  { value: "offline", label: "Offline", icon: "wifi_off", count: OFFLINE_COUNT },
+  { value: "network", label: "On tap", icon: "wifi", count: NETWORK_COUNT },
+] as const;
 
 function readParam(name: string) {
   return new URLSearchParams(window.location.search).get(name);
@@ -150,14 +148,13 @@ function initialToolSlug(): string | null {
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
 /**
- * Full tool catalog at /tools composed with Toolz M3 Expressive primitives:
- * ExpressiveMetricTile summary, ExpressiveSearchField, ToolzWideNavigationRail
- * (desktop) / FadingEdgeScroll + ExpressiveShapeMorphChip (mobile),
- * ExpressiveListDetailPaneScaffold, ExpressiveSectionHeader, MorphingStatusPill,
- * and a full-screen expressive Dialog sheet with focus return below lg.
+ * Calm, Toolz-native /tools directory.
+ * Clean title -> search + connected All/Offline/On tap toggle -> adaptive
+ * rail + tool cards + detail reading pane.
  */
 export default function Tools() {
   const [activeCategory, setActiveCategory] = useState<string>(initialCategoryId);
+  const [accessFilter, setAccessFilter] = useState<AccessFilter>("all");
   const [query, setQuery] = useState<string>(() => readParam("q") ?? "");
   const [selectedSlug, setSelectedSlug] = useState<string | null>(initialToolSlug);
   const [isDesktop, setIsDesktop] = useState<boolean>(() =>
@@ -176,50 +173,42 @@ export default function Tools() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return allTools.filter((tool) => {
-      if (activeCategory !== "all" && tool.categoryId !== activeCategory) {
-        return false;
-      }
+      if (activeCategory !== "all" && tool.categoryId !== activeCategory) return false;
+      if (accessFilter === "offline" && tool.requiresNetwork) return false;
+      if (accessFilter === "network" && !tool.requiresNetwork) return false;
       if (!q) return true;
       return matchesToolQuery(tool, q);
     });
-  }, [activeCategory, query]);
+  }, [activeCategory, accessFilter, query]);
 
   const sections = useMemo(
     () =>
       categories
-        .map((cat) => {
-          const visible = filtered.filter((t) => t.categoryId === cat.id);
-          const networkInCategory = cat.tools.filter((t) => t.requiresNetwork).length;
-          return {
-            cat,
-            tools: visible,
-            networkInCategory,
-            offlineInCategory: cat.tools.length - networkInCategory,
-          };
-        })
+        .map((cat) => ({
+          cat,
+          tools: filtered.filter((t) => t.categoryId === cat.id),
+        }))
         .filter((s) => s.tools.length > 0),
     [filtered],
   );
 
-  const findFirstVisible = (catId: string, queryRaw: string) => {
-    const q = queryRaw.trim().toLowerCase();
-    return (
-      allTools.find((tool) => {
-        if (catId !== "all" && tool.categoryId !== catId) return false;
-        if (!q) return true;
-        return matchesToolQuery(tool, q);
-      }) ?? null
-    );
-  };
-
   const pickCategory = (catId: string) => {
     setActiveCategory(catId);
-    setSelectedSlug(findFirstVisible(catId, query)?.slug ?? null);
+    const q = query.trim().toLowerCase();
+    const first = allTools.find((tool) => {
+      if (catId !== "all" && tool.categoryId !== catId) return false;
+      if (accessFilter === "offline" && tool.requiresNetwork) return false;
+      if (accessFilter === "network" && !tool.requiresNetwork) return false;
+      if (!q) return true;
+      return matchesToolQuery(tool, q);
+    });
+    setSelectedSlug(first?.slug ?? null);
   };
 
   const resetFilters = () => {
     setQuery("");
     setActiveCategory("all");
+    setAccessFilter("all");
     setSelectedSlug(null);
   };
 
@@ -228,10 +217,6 @@ export default function Tools() {
   const inspectorDocLink = inspectorTool ? docLinkFor(inspectorTool) : null;
   const inspectorSiblings = inspectorTool ? siblingsFor(inspectorTool) : [];
   const trimmedQuery = query.trim();
-  const activeCategoryName =
-    activeCategory === "all"
-      ? null
-      : (categories.find((c) => c.id === activeCategory)?.name ?? activeCategory);
 
   const selectTool = (tool: ToolRowTool) => {
     setSelectedSlug(tool.slug);
@@ -321,8 +306,6 @@ export default function Tools() {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  // Measure ControlRailNav dynamically so the sticky mobile search bar
-  // always parks flush beneath it without clipping or leaving a gap.
   useEffect(() => {
     const measure = () => {
       const header = document.querySelector("header");
@@ -376,48 +359,31 @@ export default function Tools() {
         id="main-content"
         className="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:pt-12"
       >
-        {/* Expressive catalog header + derived metric tiles */}
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <MorphingStatusPill
-              icon="apps"
-              text={`v${appManifest.app.versionName}`}
-              tone="primary"
-            />
-            <MorphingStatusPill
-              text={androidVersionLabel(appManifest.app.minSdk)}
-              tone="neutral"
-            />
-            {BETA_COUNT > 0 && (
-              <MorphingStatusPill
-                icon="science"
-                text={`${BETA_COUNT} in beta`}
-                tone="tertiary"
-              />
-            )}
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="m3-display-small m3-display-small-emphasized text-on-surface">
+              Tools
+            </h1>
+            <p className="m3-body-medium mt-1 tabular-nums text-on-surface-variant">
+              {filtered.length} of {totalTools} · {OFFLINE_COUNT} offline
+            </p>
           </div>
-          <h1 className="mt-4 font-display text-balance text-[2rem] font-extrabold leading-[1.16] tracking-[-0.015em] text-on-surface sm:text-[clamp(2.5rem,5vw,3.5rem)] sm:leading-[1.06] sm:tracking-[-0.02em]">
-            <span className="tabular-nums">{totalTools}</span> tools, grouped the way the app
-            groups them.
-          </h1>
-          <p className="m3-body-large mt-3.5 max-w-2xl text-pretty text-on-surface-variant">
-            Every entry below is synced from the app catalog. Select a tool to read what it does
-            and whether it works offline or connects only when you tap it.
-          </p>
 
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-3.5">
-            <ExpressiveMetricTile icon="apps" label="Total tools" value={totalTools} />
-            <ExpressiveMetricTile icon="category" label="Categories" value={categories.length} />
-            <ExpressiveMetricTile icon="wifi_off" label="Run offline" value={OFFLINE_COUNT} />
-            <ExpressiveMetricTile icon="wifi" label="Connect on tap" value={NETWORK_COUNT} />
-          </div>
+          <ToolzConnectedButtonGroup
+            options={ACCESS_OPTIONS}
+            value={accessFilter}
+            onChange={(val) => setAccessFilter(val as AccessFilter)}
+            ariaLabel="Filter by network requirement"
+            layoutId="tools-access-pill"
+            size="sm"
+          />
         </div>
 
-        {/* Sticky mobile search bar (parks flush below ControlRailNav) */}
+        {/* Sticky mobile search bar */}
         <div
           ref={searchBarRef}
           style={{ top: isDesktop ? undefined : `${navHeight}px` }}
-          className={`sticky z-30 -mx-4 mt-6 bg-surface px-4 pb-3 pt-3 transition-[box-shadow,border-color] duration-200 motion-reduce:transition-none sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:mt-8 lg:border-b-0 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-0 lg:shadow-none ${
+          className={`sticky z-30 -mx-4 mt-5 bg-surface px-4 pb-3 pt-2.5 transition-[box-shadow,border-color] duration-200 motion-reduce:transition-none sm:-mx-6 sm:px-6 lg:static lg:mx-0 lg:mt-6 lg:border-b-0 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-0 lg:shadow-none ${
             searchStuck
               ? "border-b border-outline-variant/35 shadow-[0_10px_28px_hsl(var(--md-shadow)/0.2)]"
               : "border-b border-transparent shadow-none"
@@ -427,28 +393,16 @@ export default function Tools() {
             ref={searchRef}
             id="tools-search"
             label={`Search ${totalTools} tools`}
-            aria-describedby="tools-result-count"
             value={query}
             onChange={setQuery}
             onClear={() => searchRef.current?.focus()}
             placeholder={`Search ${totalTools} tools`}
             shortcutHint="/"
           />
-
-          <p
-            id="tools-result-count"
-            className="mt-2.5 text-sm leading-5 tabular-nums text-on-surface-variant lg:mt-3"
-            aria-live="polite"
-          >
-            Showing {filtered.length} of {totalTools} tools
-            {activeCategory !== "all" &&
-              ` in ${categories.find((c) => c.id === activeCategory)?.name ?? activeCategory}`}
-            {query.trim() && ` matching “${query.trim()}”`}
-          </p>
         </div>
 
         {/* Mobile/tablet horizontal fading category chips */}
-        <div className="mt-4 lg:hidden">
+        <div className="mt-3 lg:hidden">
           <FadingEdgeScroll
             axis="x"
             edgeSize={20}
@@ -476,12 +430,11 @@ export default function Tools() {
           </FadingEdgeScroll>
         </div>
 
-        {/* 3-pane adaptive M3 Expressive scaffold */}
         <ExpressiveListDetailPaneScaffold
-          className="mt-6 lg:mt-8"
+          className="mt-5 lg:mt-7"
           navPane={
             <aside className="hidden min-w-0 lg:sticky lg:top-24 lg:block">
-              <ExpressiveCard compactGlass shape="extraLarge" className="p-2.5">
+              <ExpressiveCard compactGlass shape="extraLarge" className="p-2">
                 <FadingEdgeScroll
                   axis="y"
                   edgeSize={18}
@@ -501,18 +454,8 @@ export default function Tools() {
             filtered.length === 0 ? (
               <ExpressiveStateSurface
                 icon="search_off"
-                title={
-                  trimmedQuery
-                    ? `No matching tools for “${trimmedQuery}”`
-                    : `No tools in ${activeCategoryName ?? "this category"}`
-                }
-                description={
-                  trimmedQuery
-                    ? activeCategoryName
-                      ? `Try a different search, or browse ${activeCategoryName} without it.`
-                      : "Try a different search or category."
-                    : "Try a different category."
-                }
+                title={trimmedQuery ? `No tools match “${trimmedQuery}”` : "No tools here"}
+                description="Clear filters to see the full catalog."
                 actionLabel="Reset filters"
                 onAction={() => {
                   resetFilters();
@@ -520,36 +463,26 @@ export default function Tools() {
                 }}
               />
             ) : (
-              <div>
-                {sections.map((section, sectionIndex) => (
+              <div className="grid gap-7">
+                {sections.map((section) => (
                   <section
                     key={section.cat.id}
                     aria-labelledby={`tools-cat-${section.cat.id}`}
-                    className={sectionIndex > 0 ? "mt-8 sm:mt-10" : undefined}
                   >
                     <ExpressiveSectionHeader
                       id={`tools-cat-${section.cat.id}`}
                       title={section.cat.name}
-                      subtitle={
-                        `${
-                          section.tools.length === section.cat.tools.length
-                            ? `${section.cat.tools.length} ${toolWord(section.cat.tools.length)}`
-                            : `${section.tools.length} of ${section.cat.tools.length} ${toolWord(section.cat.tools.length)}`
-                        }` +
-                        `, ${section.offlineInCategory} offline` +
-                        (section.networkInCategory > 0
-                          ? `, ${section.networkInCategory} connect${section.networkInCategory === 1 ? "s" : ""} on tap`
-                          : "")
-                      }
                       leadingIcon={section.cat.icon}
                       accent
                       trailing={
-                        <MorphingStatusPill text={section.tools.length} tone="neutral" />
+                        <span className="m3-label-medium tabular-nums text-on-surface-variant">
+                          {section.tools.length}
+                        </span>
                       }
-                      className="mb-3"
+                      className="mb-2"
                     />
 
-                    <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5 sm:grid-cols-[repeat(2,minmax(0,1fr))] sm:gap-3 lg:grid-cols-[minmax(0,1fr)]">
+                    <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[repeat(2,minmax(0,1fr))] sm:gap-2.5 lg:grid-cols-[minmax(0,1fr)]">
                       {section.tools.map((tool) => {
                         const selected = inspectorTool?.slug === tool.slug;
                         return (
@@ -601,7 +534,6 @@ export default function Tools() {
           }
         />
 
-        {/* Expressive full-screen sheet for mobile and tablet */}
         <Dialog
           open={detailOpen && inspectorTool !== null}
           onOpenChange={(open) => {
@@ -638,10 +570,10 @@ export default function Tools() {
                 Details for {inspectorTool.name}
               </DialogTitle>
 
-              <div className="flex h-16 shrink-0 items-center justify-center border-b border-outline-variant/25 bg-surface-container-low">
+              <div className="flex h-14 shrink-0 items-center justify-center border-b border-outline-variant/25 bg-surface-container-low">
                 <span
                   aria-hidden="true"
-                  className="h-1 w-10 rounded-full bg-outline-variant"
+                  className="h-1 w-9 rounded-full bg-outline-variant"
                 />
               </div>
 

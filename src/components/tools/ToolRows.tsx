@@ -6,7 +6,6 @@ import {
   ExpressiveCard,
   ExpressiveCardButton,
   ExpressiveCircleSelect,
-  ExpressiveInfoBanner,
   ExpressiveSectionHeader,
   ExpressiveSettingsRow,
   MorphingStatusPill,
@@ -42,9 +41,8 @@ export interface ToolDetailPaneProps {
 }
 
 /**
- * One catalog row built on ExpressiveCardButton, MorphingStatusPill, and
- * ExpressiveCircleSelect. Root stays a native button stretched to its grid
- * cell (`h-full w-full`) so it works in both single-column and tablet grids.
+ * Calm, tactile Toolz row: icon squircle, title, 1-line description.
+ * Offline is the default, so only non-default flags (network / beta) appear.
  */
 export function ToolRow({ tool, description, selected, onSelect }: ToolRowProps): JSX.Element {
   return (
@@ -54,13 +52,13 @@ export function ToolRow({ tool, description, selected, onSelect }: ToolRowProps)
       compactGlass
       shape="large"
       onClick={() => onSelect(tool)}
-      className="flex h-full min-h-[76px] w-full min-w-0 items-start gap-3.5 px-4 py-3.5"
+      className="flex h-full min-h-[68px] w-full min-w-0 items-center gap-3.5 px-3.5 py-3"
     >
       <span
         aria-hidden="true"
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-[16px] transition-[border-radius,transform] duration-200 group-active:rounded-[12px] motion-reduce:transition-none"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-[15px] transition-[border-radius,transform] duration-200 group-active:rounded-[11px] motion-reduce:transition-none"
         style={{
-          background: selected ? "hsl(var(--md-on-primary-container) / 0.14)" : `${tool.accent}20`,
+          background: selected ? "hsl(var(--md-on-primary-container) / 0.14)" : `${tool.accent}22`,
           color: selected ? "hsl(var(--md-on-primary-container))" : tool.accent,
         }}
       >
@@ -68,55 +66,51 @@ export function ToolRow({ tool, description, selected, onSelect }: ToolRowProps)
       </span>
 
       <span className="min-w-0 flex-1">
-        <span
-          className={`m3-title-medium block truncate ${
-            selected ? "m3-title-medium-emphasized" : ""
-          }`}
-        >
-          {tool.name}
-        </span>
-        <span
-          className={`m3-body-medium mt-1 block line-clamp-2 leading-snug ${
-            selected ? "opacity-90" : "text-on-surface-variant"
-          }`}
-        >
-          {description}
-        </span>
-        <span className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <MorphingStatusPill
-            icon={tool.requiresNetwork ? "wifi" : "wifi_off"}
-            text={tool.requiresNetwork ? "Connects on tap" : "Offline"}
-            tone={selected ? "primary" : "neutral"}
-            filled={false}
-            className={
-              selected
-                ? "border-transparent bg-[hsl(var(--md-on-primary-container)/0.14)] text-on-primary-container"
-                : undefined
-            }
-          />
+        <span className="flex items-center gap-2">
+          <span
+            className={`m3-title-medium truncate ${
+              selected ? "m3-title-medium-emphasized" : ""
+            }`}
+          >
+            {tool.name}
+          </span>
           {tool.beta && (
             <MorphingStatusPill
               text="Beta"
               tone={selected ? "primary" : "tertiary"}
               className={
                 selected
-                  ? "border-transparent bg-[hsl(var(--md-on-primary-container)/0.14)] text-on-primary-container"
-                  : undefined
+                  ? "border-transparent bg-[hsl(var(--md-on-primary-container)/0.14)] px-2 py-0.5 text-[11px] text-on-primary-container"
+                  : "px-2 py-0.5 text-[11px]"
               }
             />
           )}
         </span>
+        <span
+          className={`m3-body-small mt-0.5 block truncate ${
+            selected ? "opacity-85" : "text-on-surface-variant"
+          }`}
+        >
+          {description}
+        </span>
       </span>
 
-      <ExpressiveCircleSelect selected={selected} size={22} className="mt-0.5" />
+      {tool.requiresNetwork && (
+        <Symbol
+          name="wifi"
+          size={16}
+          aria-label="Uses network"
+          className={selected ? "shrink-0 opacity-85" : "shrink-0 text-on-surface-variant"}
+        />
+      )}
+
+      <ExpressiveCircleSelect selected={selected} size={20} />
     </ExpressiveCardButton>
   );
 }
 
 /**
- * Reading pane for the selected tool: composed entirely from Toolz
- * expressive primitives (ExpressiveCard, MorphingStatusPill,
- * ExpressiveInfoBanner, ExpressiveSectionHeader, ExpressiveSettingsRow).
+ * Calm reading pane for the selected tool: mirrors Android Toolz detail sheets.
  */
 export function ToolDetailPane({
   tool,
@@ -128,10 +122,6 @@ export function ToolDetailPane({
 }: ToolDetailPaneProps): JSX.Element {
   const reduceMotion = useReducedMotion();
   const Heading = headingTag;
-  const headingClass =
-    headingTag === "h2"
-      ? "m3-headline-small m3-headline-small-emphasized"
-      : "m3-title-large m3-title-large-emphasized";
 
   return (
     <m.div
@@ -142,80 +132,69 @@ export function ToolDetailPane({
       className="w-full"
     >
       <ExpressiveCard shape="extraLarge" className="p-5 sm:p-6">
-        <div className="flex items-start gap-4">
+        <div className="flex items-center gap-3.5">
           <span
             aria-hidden="true"
-            className="grid h-14 w-14 shrink-0 place-items-center rounded-[20px] sm:h-16 sm:w-16"
-            style={{
-              background: `${tool.accent}22`,
-              color: tool.accent,
-            }}
+            className="grid h-14 w-14 shrink-0 place-items-center rounded-[18px]"
+            style={{ background: `${tool.accent}22`, color: tool.accent }}
           >
-            <Symbol name={tool.icon} size={30} filled />
+            <Symbol name={tool.icon} size={28} filled />
           </span>
           <div className="min-w-0 flex-1">
-            <Heading className={`${headingClass} min-w-0 text-balance [overflow-wrap:anywhere]`}>
+            <Heading className="m3-headline-small m3-headline-small-emphasized truncate">
               {tool.name}
             </Heading>
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <MorphingStatusPill text={tool.categoryName} tone="secondary" />
-              {tool.beta && <MorphingStatusPill text="Beta" tone="tertiary" />}
-            </div>
+            <p className="m3-body-small mt-0.5 text-on-surface-variant">
+              {tool.categoryName}
+              {tool.beta ? " · Beta" : ""}
+            </p>
           </div>
         </div>
 
-        <p className="m3-body-large mt-5 max-w-2xl leading-relaxed text-pretty text-on-surface-variant">
+        <p className="m3-body-medium mt-4 leading-relaxed text-pretty text-on-surface-variant">
           {description}
         </p>
 
-        <ExpressiveInfoBanner
-          className="mt-5"
-          tone={tool.requiresNetwork ? "info" : "secondary"}
-          icon={tool.requiresNetwork ? "wifi" : "wifi_off"}
-          title={tool.requiresNetwork ? "Connects on tap" : "Runs offline"}
-          message={
-            tool.requiresNetwork
-              ? "Connects to the network only when you use it."
-              : "Works entirely on your phone, no connection needed."
-          }
-        />
-
-        {tool.beta && (
-          <ExpressiveInfoBanner
-            className="mt-3"
-            tone="tertiary"
-            icon="science"
-            message="Flagged beta in the synced catalog, so treat this one as still settling."
+        <ExpressiveCard
+          compactGlass
+          shape="medium"
+          className="mt-4 bg-surface-container/60"
+        >
+          <ExpressiveSettingsRow
+            icon={tool.requiresNetwork ? "wifi" : "wifi_off"}
+            title={tool.requiresNetwork ? "Uses network" : "Works offline"}
+            subtitle={
+              tool.requiresNetwork
+                ? "Connects only when you tap it"
+                : "Runs locally on your phone"
+            }
+            className="px-3.5 py-2.5"
           />
-        )}
+        </ExpressiveCard>
 
         {docLink && (
-          <div className="mt-5">
-            <ToolzTonalExpressiveButton asChild size="sm" glass className="w-full justify-between">
-              <Link to={`/docs/${docLink.slug}`}>
-                <span className="flex min-w-0 items-center gap-2">
-                  <Symbol name="menu_book" size={18} className="shrink-0" />
-                  <span className="truncate">Feature notes for {tool.name}</span>
-                </span>
-                <Symbol name="arrow_forward" size={16} className="shrink-0" />
-              </Link>
-            </ToolzTonalExpressiveButton>
-          </div>
+          <ToolzTonalExpressiveButton asChild size="sm" glass className="mt-4 w-full justify-between">
+            <Link to={`/docs/${docLink.slug}`}>
+              <span className="flex min-w-0 items-center gap-2">
+                <Symbol name="menu_book" size={17} className="shrink-0" />
+                <span className="truncate">Read feature notes</span>
+              </span>
+              <Symbol name="arrow_forward" size={16} className="shrink-0" />
+            </Link>
+          </ToolzTonalExpressiveButton>
         )}
 
         {siblings.length > 0 && (
-          <div className="mt-7">
+          <div className="mt-6">
             <ExpressiveSectionHeader
               as="h3"
               title={`More in ${tool.categoryName}`}
-              trailing={
-                <MorphingStatusPill text={siblings.length} tone="neutral" />
-              }
+              className="mb-1.5"
             />
             <ExpressiveCard
               compactGlass
               shape="large"
-              className="mt-2 divide-y divide-outline-variant/35 bg-surface-container/60"
+              className="divide-y divide-outline-variant/25 bg-surface-container/50"
             >
               {siblings.map((sib) => (
                 <ExpressiveSettingsRow
@@ -224,21 +203,13 @@ export function ToolDetailPane({
                   subtitle={sib.desc}
                   icon={sib.icon}
                   iconColor={sib.accent}
-                  iconBg={`${sib.accent}22`}
+                  iconBg={`${sib.accent}20`}
                   onClick={() => onSelectSibling(sib)}
-                  className="rounded-none px-3.5 py-2.5"
+                  className="rounded-none px-3 py-2"
                   trailing={
-                    <span className="flex items-center gap-1.5">
-                      {sib.beta && (
-                        <MorphingStatusPill text="Beta" tone="tertiary" className="px-2 py-0.5 text-[11px]" />
-                      )}
-                      <Symbol
-                        name={sib.requiresNetwork ? "wifi" : "wifi_off"}
-                        size={17}
-                        filled={!sib.requiresNetwork}
-                        className="shrink-0 text-on-surface-variant"
-                      />
-                    </span>
+                    sib.requiresNetwork ? (
+                      <Symbol name="wifi" size={16} className="shrink-0 text-on-surface-variant" />
+                    ) : undefined
                   }
                 />
               ))}
@@ -246,15 +217,15 @@ export function ToolDetailPane({
           </div>
         )}
 
-        <div className="mt-7">
-          <ToolzExpressiveButton asChild size="lg" glass className="w-full">
+        <div className="mt-6">
+          <ToolzExpressiveButton asChild size="md" glass className="w-full">
             <Link to="/downloads">
               <Symbol name="download" size={18} filled />
-              <span>Get Toolz for Android</span>
+              <span>Download Toolz</span>
             </Link>
           </ToolzExpressiveButton>
-          <p className="m3-body-small mt-3 text-center text-on-surface-variant">
-            Toolz v{appManifest.app.versionName} · {androidVersionLabel(appManifest.app.minSdk)}
+          <p className="m3-body-small mt-2.5 text-center text-on-surface-variant">
+            v{appManifest.app.versionName} · {androidVersionLabel(appManifest.app.minSdk)}
           </p>
         </div>
       </ExpressiveCard>
