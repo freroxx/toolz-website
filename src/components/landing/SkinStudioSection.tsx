@@ -1,14 +1,22 @@
 import { useMemo, useState } from "react";
 import { m } from "framer-motion";
 import { useSkin } from "@/components/theme/skin-context";
-import SkinIcon from "@/components/theme/SkinIcon";
 import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
+import {
+  ExpressiveCard,
+  ExpressiveCardButton,
+  ExpressiveColorRoleCard,
+  ExpressiveSearchField,
+  ExpressiveShapeMorphChip,
+  ExpressiveStateSurface,
+  FadingEdgeScroll,
+  ToolzConnectedButtonGroup,
+  ToolzMark,
+  ToolzTonalExpressiveButton,
+} from "@/components/toolz";
 import { FONT_NAMES, SITE_DEFAULT_SKIN_ID, normalizeFontId, type SiteSkin } from "@/lib/skins";
 import { DASH_MOTION } from "@/lib/motion";
-
-const focusRing =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
 
 type SkinTab = "featured" | "presets" | "community";
 
@@ -84,37 +92,17 @@ export function SkinStudioSection() {
     const selected = skin.id === activeId;
     const subtitle = subtitleFor(skin);
     return (
-      <m.button
+      <ExpressiveCardButton
         key={skin.id}
-        type="button"
-        whileHover={canHover ? { y: -2, scale: 1.01 } : undefined}
-        whileTap={{ scale: 0.97 }}
-        animate={{
-          borderRadius: selected ? "26px 26px 10px 26px" : "24px",
-        }}
-        transition={DASH_MOTION.fast}
+        selected={selected}
+        compactGlass
+        shape="large"
         onClick={() => selectSkin(skin.id)}
         aria-pressed={selected}
-        className={`group relative flex min-h-[78px] min-w-0 items-center gap-3.5 overflow-hidden rounded-[24px] p-4 text-left ${focusRing}`}
-        style={{
-          background: selected
-            ? "hsl(var(--md-primary-container))"
-            : "hsl(var(--md-surface-container-low))",
-          color: selected
-            ? "hsl(var(--md-on-primary-container))"
-            : "hsl(var(--md-on-surface))",
-          border: selected
-            ? "2px solid hsl(var(--md-primary))"
-            : "2px solid hsl(var(--md-outline-variant) / 0.35)",
-        }}
+        className="flex min-h-[78px] min-w-0 items-center gap-3.5 p-4"
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity [@media(hover:hover)]:group-hover:opacity-[0.08]"
-          style={{ background: "hsl(var(--md-on-surface))" }}
-        />
         <span className="relative z-10 shrink-0">
-          <SkinIcon skin={skin} size={44} />
+          <ToolzMark skin={skin} size={44} />
         </span>
         <div className="relative z-10 min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
@@ -134,7 +122,7 @@ export function SkinStudioSection() {
             {subtitle}
           </p>
         </div>
-      </m.button>
+      </ExpressiveCardButton>
     );
   };
 
@@ -158,13 +146,7 @@ export function SkinStudioSection() {
       className="mx-auto max-w-6xl scroll-mt-20 px-4 py-14 focus:outline-none sm:px-6 lg:py-20"
     >
       <ExpressiveReveal>
-        <div
-          className="relative overflow-hidden rounded-[32px] p-6 sm:p-10"
-          style={{
-            background: "hsl(var(--md-surface-container))",
-            border: "1px solid hsl(var(--md-outline-variant) / 0.45)",
-          }}
-        >
+        <ExpressiveCard shape="largeIncreased" className="p-6 sm:p-10">
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-5">
             <m.div
@@ -172,15 +154,14 @@ export function SkinStudioSection() {
               initial={{ scale: 0.84, rotate: -10 }}
               animate={{ scale: 1, rotate: 0 }}
               transition={DASH_MOTION.fast}
-              className="shrink-0 rounded-[24px] p-2"
-              style={{ background: "hsl(var(--md-surface-container-high))" }}
+              className="toolz-glass-compact shrink-0 rounded-[24px] p-2"
             >
-              <SkinIcon skin={activeSkin} size={68} />
+              <ToolzMark skin={activeSkin} size={68} />
             </m.div>
             <div className="min-w-0">
               <h2
                 id="skin-studio-heading"
-                className="text-balance text-3xl font-extrabold leading-tight tracking-tight text-on-surface"
+                className="m3-headline-large m3-headline-large-emphasized text-balance text-on-surface"
               >
                 Skin Studio
               </h2>
@@ -192,114 +173,49 @@ export function SkinStudioSection() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {/* Mode choice with sliding pill */}
-            <div
-              role="group"
-              aria-label="Theme mode"
-              className="flex items-center gap-1 rounded-[32px] border p-1"
-              style={{
-                background: "hsl(var(--md-surface-container-high))",
-                borderColor: "hsl(var(--md-outline-variant) / 0.45)",
-              }}
-            >
-              {(["SYSTEM", "LIGHT", "DARK"] as const).map((mode) => {
-                const active = modePreference === mode;
-                return (
-                  <m.button
-                    key={mode}
-                    type="button"
-                    whileTap={{ scale: 0.97 }}
-                    transition={DASH_MOTION.fast}
-                    onClick={() => setModePreference(mode)}
-                    aria-pressed={active}
-                    className={`relative inline-flex min-h-[44px] items-center justify-center px-4 py-1 text-xs font-semibold ${active ? "rounded-full" : "rounded-[12px]"} ${focusRing}`}
-                    style={{
-                      color: active
-                        ? "hsl(var(--md-on-primary))"
-                        : "hsl(var(--md-on-surface-variant))",
-                    }}
-                  >
-                    {active && (
-                      <m.span
-                        layoutId="skin-mode-pill"
-                        transition={DASH_MOTION.fast}
-                        className="absolute inset-0 rounded-full"
-                        style={{ background: "hsl(var(--md-primary))" }}
-                      />
-                    )}
-                    <span className="relative z-10">
-                      {mode === "SYSTEM" ? "System" : mode === "LIGHT" ? "Light" : "Dark"}
-                    </span>
-                  </m.button>
-                );
-              })}
-            </div>
+            <ToolzConnectedButtonGroup
+              ariaLabel="Theme mode"
+              layoutId="skin-mode-pill"
+              size="sm"
+              value={modePreference}
+              onChange={(mode) => setModePreference(mode as "SYSTEM" | "LIGHT" | "DARK")}
+              options={[
+                { value: "SYSTEM", label: "System" },
+                { value: "LIGHT", label: "Light" },
+                { value: "DARK", label: "Dark" },
+              ]}
+            />
 
             {activeId !== SITE_DEFAULT_SKIN_ID && (
-              <m.button
-                type="button"
-                initial={{ opacity: 0, scale: 0.92 }}
-                animate={{ opacity: 1, scale: 1 }}
-                whileTap={{ scale: 0.95 }}
-                transition={DASH_MOTION.fast}
+              <ToolzTonalExpressiveButton
+                size="sm"
+                glass
                 onClick={() => selectSkin(SITE_DEFAULT_SKIN_ID)}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-[18px] px-4 py-2 text-xs font-bold ${focusRing}`}
-                style={{
-                  background: "hsl(var(--md-surface-container-highest))",
-                  color: "hsl(var(--md-on-surface))",
-                }}
               >
                 <Symbol name="restart_alt" size={16} />
                 <span>Reset default</span>
-              </m.button>
+              </ToolzTonalExpressiveButton>
             )}
           </div>
         </div>
 
-        {/* Source segmented control: selected segment takes the full radius,
-            unselected segments keep the medium 12px radius (M3 button group). */}
-        <div
-          role="group"
-          aria-label="Skin source"
-          className="relative mt-7 flex w-full max-w-full items-stretch gap-1 rounded-[32px] border p-1 sm:w-auto sm:inline-flex"
-          style={{
-            background: "hsl(var(--md-surface-container-high))",
-            borderColor: "hsl(var(--md-outline-variant) / 0.35)",
-          }}
-        >
-          {tabs.map((item) => {
-            const active = tab === item.id;
-            return (
-              <m.button
-                key={item.id}
-                type="button"
-                whileTap={{ scale: 0.97 }}
-                transition={DASH_MOTION.fast}
-                onClick={() => setTab(item.id)}
-                aria-pressed={active}
-                aria-label={`${item.label} skins, ${item.count}`}
-                className={`relative inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center px-3 py-1.5 text-xs font-semibold tabular-nums sm:flex-none sm:px-4 sm:text-sm ${active ? "rounded-full" : "rounded-[12px]"} ${focusRing}`}
-                style={{
-                  color: active
-                    ? "hsl(var(--md-on-primary))"
-                    : "hsl(var(--md-on-surface-variant))",
-                }}
-              >
-                {active && (
-                  <m.span
-                    layoutId="skin-source-pill"
-                    transition={DASH_MOTION.fast}
-                    className="absolute inset-0 rounded-full"
-                    style={{ background: "hsl(var(--md-primary))" }}
-                  />
-                )}
-                <span className="relative z-10 truncate">
-                  {item.label}
-                  <span className="ml-1.5 hidden opacity-75 min-[480px]:inline">{item.count}</span>
-                </span>
-              </m.button>
-            );
-          })}
+        <ExpressiveColorRoleCard className="mt-6" />
+
+        {/* Source segmented control */}
+        <div className="mt-6">
+          <ToolzConnectedButtonGroup
+            ariaLabel="Skin source"
+            layoutId="skin-source-pill"
+            value={tab}
+            onChange={(next) => setTab(next as SkinTab)}
+            options={tabs.map((item) => ({
+              value: item.id,
+              label: item.label,
+              count: item.count,
+              ariaLabel: `${item.label} skins, ${item.count}`,
+            }))}
+            className="w-full sm:w-auto"
+          />
         </div>
 
         {/* States & Skin Grid */}
@@ -307,189 +223,86 @@ export function SkinStudioSection() {
           <>
             <div className="relative mt-5 flex flex-col gap-3">
               <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="relative min-w-0 flex-1">
-                  <label htmlFor="skin-preset-search" className="sr-only">
-                    Search official presets
-                  </label>
-                  <Symbol
-                    name="search"
-                    size={18}
-                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant"
-                  />
-                  <input
-                    id="skin-preset-search"
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search presets"
-                    className={`min-h-[44px] w-full min-w-0 rounded-full border py-2 pl-11 pr-4 text-sm text-on-surface placeholder:text-on-surface-variant ${focusRing}`}
-                    style={{
-                      background: "hsl(var(--md-surface-container-low))",
-                      borderColor: "hsl(var(--md-outline-variant) / 0.45)",
-                    }}
-                  />
-                </div>
+                <ExpressiveSearchField
+                  id="skin-preset-search"
+                  label="Search official presets"
+                  placeholder="Search presets"
+                  value={query}
+                  onChange={setQuery}
+                  containerClassName="flex-1"
+                />
                 <p aria-live="polite" className="shrink-0 text-xs tabular-nums text-on-surface-variant sm:text-sm">
                   {visiblePresets.length} of {presets.length} presets
                 </p>
               </div>
 
-              <div role="group" aria-label="Filter presets by tag" className="flex flex-wrap items-center gap-2">
-                {tags.map((tag) => {
-                  const active = tagFilter === tag;
-                  return (
-                    <button
+              <FadingEdgeScroll axis="x" edgeSize={16} className="pb-1">
+                <div role="group" aria-label="Filter presets by tag" className="flex items-center gap-2">
+                  {tags.map((tag) => (
+                    <ExpressiveShapeMorphChip
                       key={tag}
-                      type="button"
+                      selected={tagFilter === tag}
+                      label={tag}
                       onClick={() => setTagFilter(tag)}
-                      aria-pressed={active}
-                      className={`inline-flex min-h-[44px] items-center justify-center rounded-full border px-4 py-1.5 text-sm font-semibold transition-transform active:scale-[0.97] ${focusRing}`}
-                      style={{
-                        background: active
-                          ? "hsl(var(--md-secondary-container))"
-                          : "hsl(var(--md-surface-container-high))",
-                        borderColor: active
-                          ? "transparent"
-                          : "hsl(var(--md-outline-variant) / 0.35)",
-                        color: active
-                          ? "hsl(var(--md-on-secondary-container))"
-                          : "hsl(var(--md-on-surface-variant))",
-                      }}
-                    >
-                      {tag}
-                    </button>
-                  );
-                })}
-              </div>
+                      showCheckWhenSelected={false}
+                    />
+                  ))}
+                </div>
+              </FadingEdgeScroll>
             </div>
 
             {visiblePresets.length === 0 ? (
-              <div
-                role="status"
-                className="mt-6 flex flex-col items-center gap-3 rounded-[24px] p-8 text-center"
-                style={{ background: "hsl(var(--md-surface-container-low))" }}
-              >
-                <span className="grid h-12 w-12 place-items-center rounded-full bg-surface-container-high text-on-surface-variant">
-                  <Symbol name="search" size={24} />
-                </span>
-                <p className="text-sm font-semibold text-on-surface">No presets match that filter.</p>
-                <p className="-mt-1 max-w-sm text-sm text-on-surface-variant">
-                  Try a different name, or clear the tag filter to see all {presets.length} official presets.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    setTagFilter("All");
-                  }}
-                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold transition-transform active:scale-[0.97] ${focusRing}`}
-                  style={{
-                    background: "hsl(var(--md-primary-container))",
-                    color: "hsl(var(--md-on-primary-container))",
-                  }}
-                >
-                  <Symbol name="restart_alt" size={18} />
-                  <span>Clear filters</span>
-                </button>
-              </div>
+              <ExpressiveStateSurface
+                className="mt-6"
+                icon="search"
+                title="No presets match that filter"
+                description={`Try a different name, or clear the tag filter to see all ${presets.length} official presets.`}
+                actionLabel="Clear filters"
+                onAction={() => {
+                  setQuery("");
+                  setTagFilter("All");
+                }}
+              />
             ) : (
               renderGrid(visiblePresets)
             )}
           </>
         ) : tab === "community" && loading ? (
-          <div role="status" aria-busy="true" className="mt-6">
-            <div
-              aria-hidden="true"
-              className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
-            >
-              {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="flex min-h-[78px] items-center gap-3.5 rounded-[24px] p-4"
-                  style={{ background: "hsl(var(--md-surface-container-low))" }}
-                >
-                  <span
-                    className="h-11 w-11 shrink-0 rounded-full"
-                    style={{ background: "hsl(var(--md-surface-container-highest))" }}
-                  />
-                  <span className="min-w-0 flex-1 space-y-2">
-                    <span
-                      className="block h-3.5 w-2/3 rounded-full"
-                      style={{ background: "hsl(var(--md-surface-container-highest))" }}
-                    />
-                    <span
-                      className="block h-3 w-1/2 rounded-full"
-                      style={{ background: "hsl(var(--md-surface-container-high))" }}
-                    />
-                  </span>
-                </div>
-              ))}
-            </div>
-            <p className="mt-4 text-center text-sm text-on-surface-variant">
-              Loading community skins.
-            </p>
-          </div>
+          <ExpressiveStateSurface
+            className="mt-6"
+            isLoading
+            title="Loading community skins"
+            description="Fetching published themes from the Toolz catalog."
+          />
         ) : tab === "community" && degraded ? (
-          <div
-            role="status"
-            className="mt-6 flex flex-col items-center gap-3 rounded-[24px] p-8 text-center"
-            style={{ background: "hsl(var(--md-surface-container-low))" }}
-          >
-            <span className="grid h-12 w-12 place-items-center rounded-full bg-surface-container-high text-on-surface-variant">
-              <Symbol name="cloud_off" size={24} />
-            </span>
-            <p className="text-sm font-semibold text-on-surface">
-              Could not reach the community skins feed right now.
-            </p>
-            <p className="-mt-1 max-w-sm text-sm text-on-surface-variant">
-              Built-in skins still work. Try loading the feed again.
-            </p>
-            <button
-              type="button"
-              onClick={refresh}
-              aria-label="Retry loading community skins"
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold transition-transform active:scale-[0.97] ${focusRing}`}
-              style={{
-                background: "hsl(var(--md-primary-container))",
-                color: "hsl(var(--md-on-primary-container))",
-              }}
-            >
-              <Symbol name="refresh" size={18} />
-              <span>Retry</span>
-            </button>
-          </div>
+          <ExpressiveStateSurface
+            className="mt-6"
+            icon="cloud_off"
+            title="Could not reach the community skins feed right now"
+            description="Built-in skins still work. Try loading the feed again."
+            actionLabel="Retry"
+            onAction={refresh}
+          />
         ) : tab === "community" && community.length === 0 ? (
-          <div
-            role="status"
-            className="mt-6 flex flex-col items-center gap-3 rounded-[24px] p-8 text-center"
-            style={{ background: "hsl(var(--md-surface-container-low))" }}
-          >
-            <span className="grid h-12 w-12 place-items-center rounded-full bg-surface-container-high text-on-surface-variant">
-              <Symbol name="palette" size={24} />
-            </span>
-            <p className="max-w-sm text-pretty text-sm leading-relaxed text-on-surface-variant">
-              No community skins published yet. Share one from Toolz on Android to see it here.
-            </p>
-          </div>
+          <ExpressiveStateSurface
+            className="mt-6"
+            icon="palette"
+            title="No community skins published yet"
+            description="Share one from Toolz on Android to see it here."
+          />
         ) : tab === "featured" && featured.length === 0 ? (
-          <div
-            role="status"
-            className="mt-6 flex flex-col items-center gap-3 rounded-[24px] p-8 text-center"
-            style={{ background: "hsl(var(--md-surface-container-low))" }}
-          >
-            <span className="grid h-12 w-12 place-items-center rounded-full bg-surface-container-high text-on-surface-variant">
-              <Symbol name="palette" size={24} />
-            </span>
-            <p className="max-w-sm text-pretty text-sm leading-relaxed text-on-surface-variant">
-              No featured skins available right now.
-            </p>
-          </div>
+          <ExpressiveStateSurface
+            className="mt-6"
+            icon="palette"
+            title="No featured skins available right now"
+            description="Try the Presets tab to browse all official themes."
+          />
         ) : tab === "featured" ? (
           renderGrid(featured)
         ) : (
           renderGrid(community)
         )}
-        </div>
+        </ExpressiveCard>
       </ExpressiveReveal>
     </section>
   );

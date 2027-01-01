@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, m } from "framer-motion";
-import SkinIcon from "@/components/theme/SkinIcon";
 import { useSkin } from "@/components/theme/skin-context";
 import { Symbol } from "@/components/ui/Symbol";
 import { DASH_MOTION } from "@/lib/motion";
+import { CurrentToolzMark, ExpressiveTopAppBar, ToolzExpressiveIconButton } from "@/components/toolz";
 
 interface NavItem {
   label: string;
@@ -25,7 +25,7 @@ const NAV_ITEMS: NavItem[] = [
 export function ControlRailNav() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { activeSkin, resolvedMode, toggleMode } = useSkin();
+  const { resolvedMode, toggleMode } = useSkin();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -94,22 +94,14 @@ export function ControlRailNav() {
         Skip to main content
       </a>
 
-      <header
-        className="sticky top-0 z-40 border-b transition-[background-color] duration-200"
-        style={{
-          background: scrolled
-            ? "hsl(var(--md-surface-container))"
-            : "hsl(var(--md-surface) / 0.97)",
-          borderColor: "hsl(var(--md-outline-variant) / 0.35)",
-        }}
-      >
+      <ExpressiveTopAppBar scrolled={scrolled}>
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
           <Link
             to="/"
             className="group flex min-h-[44px] items-center gap-3 rounded-[16px] px-1.5 py-1 text-on-surface no-underline"
           >
             <div className="transition-transform duration-200 ease-out motion-reduce:transform-none [@media(hover:hover)]:group-hover:-rotate-6 [@media(hover:hover)]:group-hover:scale-105">
-              <SkinIcon skin={activeSkin} size={36} />
+              <CurrentToolzMark size={36} />
             </div>
             <span className="text-lg font-bold tracking-tight">Toolz</span>
           </Link>
@@ -117,11 +109,7 @@ export function ControlRailNav() {
           {/* Desktop Control Rail */}
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-1 rounded-[32px] p-1.5 lg:flex"
-            style={{
-              background: "hsl(var(--md-surface-container))",
-              border: "1px solid hsl(var(--md-outline-variant) / 0.45)",
-            }}
+            className="toolz-glass-compact hidden items-center gap-1 rounded-[32px] p-1.5 lg:flex"
           >
             {NAV_ITEMS.map((item) => {
               const active = isActive(item.to);
@@ -155,30 +143,27 @@ export function ControlRailNav() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <m.button
-              type="button"
+            <ToolzExpressiveIconButton
+              variant="tonal"
+              glass
               onClick={toggleMode}
-              whileTap={{ scale: 0.92 }}
-              transition={DASH_MOTION.fast}
               aria-label={resolvedMode === "DARK" ? "Switch to light mode" : "Switch to dark mode"}
-              className="grid h-11 w-11 place-items-center rounded-[16px] bg-surface-container text-on-surface transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high"
             >
               <Symbol name={resolvedMode === "DARK" ? "light_mode" : "dark_mode"} size={20} />
-            </m.button>
+            </ToolzExpressiveIconButton>
 
-            <m.button
+            <ToolzExpressiveIconButton
               ref={triggerRef}
-              type="button"
+              variant="tonal"
+              glass
               onClick={() => setMobileOpen((v) => !v)}
-              whileTap={{ scale: 0.92 }}
-              transition={DASH_MOTION.fast}
               aria-expanded={mobileOpen}
               aria-controls="mobile-control-drawer"
               aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="grid h-11 w-11 place-items-center rounded-[16px] bg-surface-container text-on-surface transition-[background-color,filter] duration-150 active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high lg:hidden"
+              className="lg:hidden"
             >
               <Symbol name={mobileOpen ? "close" : "menu"} size={22} />
-            </m.button>
+            </ToolzExpressiveIconButton>
           </div>
         </div>
 
@@ -228,7 +213,7 @@ export function ControlRailNav() {
             </m.nav>
           )}
         </AnimatePresence>
-      </header>
+      </ExpressiveTopAppBar>
     </>
   );
 }

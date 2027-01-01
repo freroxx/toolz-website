@@ -1,12 +1,11 @@
 import { Link } from "react-router-dom";
-import { m } from "framer-motion";
 import { useLatestRelease } from "@/hooks/use-latest-release";
 import { useGithubDownloads } from "@/hooks/use-github-downloads";
 import { androidVersionLabel, formatApkSize } from "@/lib/release";
 import { appManifest } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
-import { PRESS_SPRING } from "@/lib/motion";
+import { ToolzExpressiveButton, ToolzTonalExpressiveButton } from "@/components/toolz";
 import DownloadCounter from "@/components/landing/DownloadCounter";
 
 interface DownloadSectionProps {
@@ -53,49 +52,30 @@ export function DownloadSection({ onOpenDownload }: DownloadSectionProps) {
 
         <div className="relative z-10 flex flex-wrap items-center gap-3">
           {primary ? (
-            <m.a
-              href={primary.downloadUrl}
-              whileTap={{ scale: 0.96 }}
-              transition={PRESS_SPRING}
-              className="shape-morph-fast inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold no-underline active:rounded-[8px] active:brightness-95 max-sm:flex-1 [@media(hover:hover)]:hover:brightness-[1.06]"
-              style={{
-                background: "hsl(var(--md-primary))",
-                color: "hsl(var(--md-on-primary))",
-              }}
-            >
-              <Symbol name="download" size={20} filled />
-              <span>Download {primary.label}</span>
-            </m.a>
+            <ToolzExpressiveButton asChild size="lg" glass className="max-sm:flex-1">
+              <a href={primary.downloadUrl}>
+                <Symbol name="download" size={20} filled />
+                <span>Download {primary.label}</span>
+              </a>
+            </ToolzExpressiveButton>
           ) : (
-            <m.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              transition={PRESS_SPRING}
-              onClick={onOpenDownload}
-              className="shape-morph-fast inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold active:rounded-[8px] active:brightness-95 max-sm:flex-1 [@media(hover:hover)]:hover:brightness-[1.06]"
-              style={{
-                background: "hsl(var(--md-primary))",
-                color: "hsl(var(--md-on-primary))",
-              }}
-            >
+            <ToolzExpressiveButton size="lg" glass onClick={onOpenDownload} className="max-sm:flex-1">
               <Symbol name="download" size={20} filled />
               <span>Choose APK build</span>
-            </m.button>
+            </ToolzExpressiveButton>
           )}
 
-          <m.div whileTap={{ scale: 0.96 }} transition={PRESS_SPRING} className="max-sm:flex-1">
-            <Link
-              to="/downloads"
-              className="shape-morph-fast inline-flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-bold no-underline active:rounded-[8px] active:brightness-95 [@media(hover:hover)]:hover:brightness-105"
-              style={{
-                background: "hsl(var(--md-surface) / 0.25)",
-                color: "hsl(var(--md-on-primary-container))",
-              }}
-            >
+          <ToolzTonalExpressiveButton
+            asChild
+            size="lg"
+            glass
+            className="max-sm:flex-1 bg-surface/25 text-on-primary-container"
+          >
+            <Link to="/downloads">
               <Symbol name="list_alt" size={18} />
               <span>All releases</span>
             </Link>
-          </m.div>
+          </ToolzTonalExpressiveButton>
         </div>
         </div>
       </ExpressiveReveal>

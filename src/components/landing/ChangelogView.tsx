@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { ExternalLink } from "lucide-react";
+import { Symbol } from "@/components/ui/Symbol";
 import { SPRING_STANDARD } from "@/lib/motion";
 
 // ---------------------------------------------------------------------------
@@ -83,7 +83,7 @@ const renderUrlsOnly = (text: string, keyPrefix: string): React.ReactNode => {
         className="inline-flex max-w-full items-center gap-1 break-all rounded-sm text-primary-ink underline decoration-primary/30 underline-offset-2 transition-[color,text-decoration-color] [@media(hover:hover)]:hover:decoration-2 [@media(hover:hover)]:hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         {part.replace(/^https?:\/\/(www\.)?/, "").split("/").slice(0, 2).join("/")}
-        <ExternalLink size={11} className="opacity-70 shrink-0" />
+        <Symbol name="open_in_new" size={12} className="shrink-0 opacity-70" />
       </a>
     ) : (
       <React.Fragment key={`${keyPrefix}-txt-${i}`}>{part}</React.Fragment>
@@ -118,7 +118,7 @@ const renderTokens = (tokens: InlineNode[], keyPrefix: string): React.ReactNode 
             className="inline-flex max-w-full items-center gap-1 break-all rounded-sm font-bold text-primary-ink underline decoration-primary/30 underline-offset-2 transition-[color,text-decoration-color] [@media(hover:hover)]:hover:decoration-2 [@media(hover:hover)]:hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             {token.content.replace(/^https?:\/\/(www\.)?/, "").split("/").slice(0, 2).join("/")}
-            <ExternalLink size={12} className="opacity-70 shrink-0" />
+            <Symbol name="open_in_new" size={12} className="shrink-0 opacity-70" />
           </a>
         );
       default:

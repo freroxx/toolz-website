@@ -2,6 +2,12 @@ import { Link } from "react-router-dom";
 import { usePublicNews } from "@/hooks/usePublicNews";
 import { Symbol } from "@/components/ui/Symbol";
 import { stripMarkdown } from "@/lib/stripMarkdown";
+import {
+  ExpressiveCard,
+  ExpressiveStateSurface,
+  MorphingStatusPill,
+  ToolzTonalExpressiveButton,
+} from "@/components/toolz";
 
 export function NewsTeaserSection() {
   const { items: rawItems, loading: isLoading, unavailable: isError, refresh: refetch } = usePublicNews();
@@ -21,65 +27,52 @@ export function NewsTeaserSection() {
             The same feed shown inside Toolz on Android.
           </p>
         </div>
-        <Link
-          to="/news"
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[16px] px-4 py-2 text-sm font-medium no-underline"
-          style={{
-            background: "hsl(var(--md-surface-container))",
-            color: "hsl(var(--md-on-surface))",
-          }}
-        >
-          <span>All news</span>
-          <Symbol name="chevron_right" size={18} />
-        </Link>
+        <ToolzTonalExpressiveButton asChild size="sm" glass>
+          <Link to="/news">
+            <span>All news</span>
+            <Symbol name="chevron_right" size={18} />
+          </Link>
+        </ToolzTonalExpressiveButton>
       </div>
 
-      <div
-        className="mt-6 divide-y overflow-hidden rounded-[28px]"
-        style={{
-          background: "hsl(var(--md-surface-container-low))",
-          border: "1px solid hsl(var(--md-outline-variant) / 0.55)",
-        }}
-      >
+      <ExpressiveCard shape="extraLarge" className="mt-6 divide-y divide-outline-variant/35">
         {isLoading ? (
-          <div className="px-6 py-8 text-sm text-on-surface-variant">
-            Loading announcements from /api/news...
-          </div>
+          <ExpressiveStateSurface
+            isLoading
+            glass="none"
+            className="border-0 bg-transparent"
+            title="Loading announcements"
+            description="Fetching latest updates from /api/news."
+          />
         ) : isError ? (
-          <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-8">
-            <p className="text-sm text-on-surface-variant">
-              Could not load the news feed right now.
-            </p>
-            <button
-              type="button"
-              onClick={() => refetch()}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[16px] px-4 py-2 text-sm font-semibold"
-              style={{
-                background: "hsl(var(--md-primary-container))",
-                color: "hsl(var(--md-on-primary-container))",
-              }}
-            >
-              <Symbol name="refresh" size={18} />
-              <span>Retry</span>
-            </button>
-          </div>
+          <ExpressiveStateSurface
+            isError
+            icon="cloud_off"
+            title="Could not load the news feed"
+            description="Retry in a moment to fetch recent updates."
+            actionLabel="Retry"
+            onAction={() => refetch()}
+          />
         ) : items.length === 0 ? (
-          <div className="px-6 py-8 text-sm text-on-surface-variant">
-            No announcements published yet.
-          </div>
+          <ExpressiveStateSurface
+            icon="newspaper"
+            title="No announcements published yet"
+            description="Updates synced to the Android app will appear here."
+          />
         ) : (
           items.map((item) => (
             <Link
               key={item.id}
               to={`/news#news-${item.id}`}
               className="flex flex-col justify-between gap-2 px-6 py-5 no-underline transition-colors hover:bg-surface-container sm:flex-row sm:items-center"
-              style={{ borderColor: "hsl(var(--md-outline-variant) / 0.4)" }}
             >
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-[8px] px-2 py-0.5 text-xs font-medium capitalize" style={{ background: "hsl(var(--md-surface-container-high))", color: "hsl(var(--md-on-surface-variant))" }}>
-                    {item.priority}
-                  </span>
+                <div className="flex items-center gap-2.5">
+                  <MorphingStatusPill
+                    text={item.priority}
+                    tone={item.priority === "critical" ? "error" : item.priority === "feature" ? "primary" : "neutral"}
+                    className="capitalize"
+                  />
                   <h3 className="truncate text-base font-semibold text-on-surface">
                     {item.title}
                   </h3>
@@ -90,7 +83,7 @@ export function NewsTeaserSection() {
               </div>
               <time
                 dateTime={item.createdAt}
-                className="shrink-0 text-xs text-on-surface-variant"
+                className="shrink-0 text-xs tabular-nums text-on-surface-variant"
               >
                 {new Date(item.createdAt).toLocaleDateString("en-US", {
                   year: "numeric",
@@ -101,7 +94,7 @@ export function NewsTeaserSection() {
             </Link>
           ))
         )}
-      </div>
+      </ExpressiveCard>
     </section>
   );
 }

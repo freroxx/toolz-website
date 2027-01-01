@@ -1,9 +1,8 @@
-import { m } from "framer-motion";
 import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
+import { ToolzExpressiveButton, ToolzTonalExpressiveButton } from "@/components/toolz";
 import { appManifest } from "@/lib/tools-catalog";
 import { androidVersionLabel } from "@/lib/release";
-import { PRESS_SPRING } from "@/lib/motion";
 import { useLatestRelease } from "@/hooks/use-latest-release";
 
 interface HeroSectionProps {
@@ -40,35 +39,22 @@ export function HeroSection({ onOpenDownload }: HeroSectionProps) {
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-2 sm:gap-3">
-              <m.button
-                type="button"
+              <ToolzExpressiveButton
+                size="lg"
+                glass
                 onClick={onOpenDownload}
-                whileTap={{ scale: 0.96 }}
-                transition={PRESS_SPRING}
-                className="shape-morph-fast inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-full px-7 py-3.5 text-sm font-bold active:rounded-[8px] active:brightness-95 max-sm:flex-1 [@media(hover:hover)]:hover:brightness-[1.06]"
-                style={{
-                  background: "hsl(var(--md-primary))",
-                  color: "hsl(var(--md-on-primary))",
-                }}
+                className="max-sm:flex-1"
               >
                 <Symbol name="download" size={20} filled />
                 <span>{ctaVersion ? `Download v${ctaVersion} APK` : "Download Toolz APK"}</span>
-              </m.button>
+              </ToolzExpressiveButton>
 
-              <m.a
-                href="#catalog"
-                whileTap={{ scale: 0.97 }}
-                transition={PRESS_SPRING}
-                className="shape-morph-fast inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold no-underline active:rounded-[8px] active:brightness-95 max-sm:flex-1 [@media(hover:hover)]:hover:brightness-[1.05]"
-                style={{
-                  background: "hsl(var(--md-surface-container-high))",
-                  color: "hsl(var(--md-on-surface))",
-                  border: "1px solid hsl(var(--md-outline-variant) / 0.55)",
-                }}
-              >
-                <Symbol name="apps" size={19} />
-                <span>See what&apos;s inside</span>
-              </m.a>
+              <ToolzTonalExpressiveButton asChild size="lg" glass className="max-sm:flex-1">
+                <a href="#catalog">
+                  <Symbol name="apps" size={19} />
+                  <span>See what&apos;s inside</span>
+                </a>
+              </ToolzTonalExpressiveButton>
             </div>
 
             <p className="mt-4 max-w-md text-sm leading-relaxed text-on-surface-variant">
@@ -108,6 +94,7 @@ export function HeroSection({ onOpenDownload }: HeroSectionProps) {
                     width={540}
                     height={1099}
                     loading="eager"
+                    fetchPriority="high"
                     decoding="async"
                     className="block aspect-[540/1099] w-full object-cover"
                   />

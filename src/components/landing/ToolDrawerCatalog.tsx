@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { allTools, categories, totalTools, type Category } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
+import { ToolzExpressiveButton } from "@/components/toolz";
 
 // Derived once from the synced manifest so the fact line can never go stale.
 const NETWORK_COUNT = allTools.filter((t) => t.requiresNetwork).length;
@@ -84,7 +85,7 @@ export function ToolDrawerCatalog() {
               <li key={cat.id} className="min-w-0">
                 <Link
                   to={`/tools?cat=${cat.id}`}
-                  className="group flex min-h-[64px] min-w-0 items-center gap-4 rounded-[24px] bg-surface-container-low px-4 py-3.5 text-left text-on-surface no-underline transition-[background-color,border-radius,transform] duration-200 active:scale-[0.99] active:rounded-[16px] active:bg-surface-container-high motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] sm:px-5 [@media(hover:hover)]:hover:bg-surface-container"
+                  className="toolz-glass-compact group flex min-h-[68px] min-w-0 items-center gap-4 rounded-[24px] px-4 py-3.5 text-left text-on-surface no-underline transition-[background-color,border-color,border-radius,transform] duration-200 active:scale-[0.99] active:rounded-[16px] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] sm:px-5 [@media(hover:hover)]:hover:bg-surface-container"
                 >
                   <span
                     aria-hidden="true"
@@ -109,16 +110,11 @@ export function ToolDrawerCatalog() {
         </ul>
 
         <div className="mt-8">
-          <Link
-            to="/tools"
-            className="m3-label-large m3-label-large-emphasized inline-flex min-h-[52px] items-center rounded-full px-6 py-3 no-underline transition-[transform,border-radius,filter] duration-150 active:scale-[0.97] active:rounded-[16px] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] [@media(hover:hover)]:hover:brightness-[1.06]"
-            style={{
-              background: "hsl(var(--md-primary))",
-              color: "hsl(var(--md-on-primary))",
-            }}
-          >
-            <span className="tabular-nums">Browse all {totalTools} tools</span>
-          </Link>
+          <ToolzExpressiveButton asChild size="lg" glass>
+            <Link to="/tools">
+              <span className="tabular-nums">Browse all {totalTools} tools</span>
+            </Link>
+          </ToolzExpressiveButton>
         </div>
       </ExpressiveReveal>
     </section>

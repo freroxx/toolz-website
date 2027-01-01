@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
+import { ExpressiveMetricTile, ToolzTonalExpressiveButton } from "@/components/toolz";
 import { allTools } from "@/lib/tools-catalog";
 
 /**
@@ -147,35 +148,32 @@ export function PrivacyLedgerSection() {
               connects only when you use it, and the few checks that run on a schedule.
             </p>
 
-            <div className="mt-6 border-t pt-5" style={{ borderTop: hairline }}>
-              <p className="font-display text-4xl font-extrabold tabular-nums leading-none tracking-[-0.016em] text-on-surface">
-                {offlineTools}
-                <span className="text-on-surface-variant"> of </span>
-                {totalTools}
-              </p>
-              <p className="mt-2.5 max-w-sm text-pretty text-sm leading-relaxed text-on-surface-variant">
-                tools are flagged offline in the app manifest, with no network required to run.
-                The <span className="tabular-nums">{networkTools}</span> that need network, plus
-                tap-only checks inside other tools like lyrics and speed tests, are listed in
-                full.
-              </p>
+            <div className="mt-6 grid grid-cols-2 gap-2.5">
+              <ExpressiveMetricTile
+                icon="wifi_off"
+                label="Offline"
+                value={offlineTools}
+              />
+              <ExpressiveMetricTile
+                icon="wifi"
+                label="On tap"
+                value={networkTools}
+              />
             </div>
 
-            <div className="mt-6 flex flex-wrap gap-2">
-              <Link
-                to="/privacy"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[18px] bg-surface-container-high px-4 py-2 text-sm font-semibold leading-5 text-on-surface no-underline transition-[background-color,transform] duration-150 hover:bg-surface-container-highest active:scale-[0.98]"
-              >
-                <Symbol name="policy" size={18} />
-                <span>Privacy Policy</span>
-              </Link>
-              <Link
-                to="/security"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[18px] bg-surface-container-high px-4 py-2 text-sm font-semibold leading-5 text-on-surface no-underline transition-[background-color,transform] duration-150 hover:bg-surface-container-highest active:scale-[0.98]"
-              >
-                <Symbol name="shield" size={18} />
-                <span>Security Policy</span>
-              </Link>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <ToolzTonalExpressiveButton asChild size="sm" glass>
+                <Link to="/privacy">
+                  <Symbol name="policy" size={18} />
+                  <span>Privacy Policy</span>
+                </Link>
+              </ToolzTonalExpressiveButton>
+              <ToolzTonalExpressiveButton asChild size="sm" glass>
+                <Link to="/security">
+                  <Symbol name="shield" size={18} />
+                  <span>Security Policy</span>
+                </Link>
+              </ToolzTonalExpressiveButton>
             </div>
           </div>
         </ExpressiveReveal>
