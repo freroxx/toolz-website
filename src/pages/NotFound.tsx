@@ -67,27 +67,34 @@ const NotFound = () => {
               {matches.map((tool) => (
                 <Link
                   key={tool.slug}
-                  to="/#catalog"
-                  className="flex min-h-[56px] items-center gap-3 rounded-[16px] bg-surface-container p-3 no-underline transition-[background-color,transform] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface-container-low active:scale-[0.99] motion-reduce:active:scale-100 [@media(hover:hover)]:hover:bg-surface-container-high"
+                  to={`/tools?tool=${tool.slug}`}
+                  className="block rounded-[16px] no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px]"
-                    style={{ background: `${tool.accent}22`, color: tool.accent }}
+                  <ExpressiveCard
+                    compactGlass
+                    shape="medium"
+                    interactive
+                    className="flex min-h-[56px] w-full items-center gap-3 p-3"
                   >
-                    <Symbol name={tool.icon} size={18} />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-on-surface">{tool.name}</div>
-                    <div className="truncate text-xs text-on-surface-variant">{tool.desc}</div>
-                  </div>
+                    <span
+                      aria-hidden="true"
+                      className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px]"
+                      style={{ background: `${tool.accent}22`, color: tool.accent }}
+                    >
+                      <Symbol name={tool.icon} size={18} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-on-surface">{tool.name}</div>
+                      <div className="truncate text-xs text-on-surface-variant">{tool.desc}</div>
+                    </div>
+                  </ExpressiveCard>
                 </Link>
               ))}
             </div>
           ) : (
-            <p className="mt-5 rounded-[16px] bg-surface-container px-4 py-3.5 text-sm text-on-surface-variant">
+            <ExpressiveCard compactGlass shape="medium" className="mt-5 px-4 py-3.5 text-sm text-on-surface-variant">
               No tools match &ldquo;{query.trim()}&rdquo;. Try a shorter search.
-            </p>
+            </ExpressiveCard>
           )}
 
           <div className="mt-8 flex flex-wrap gap-3">

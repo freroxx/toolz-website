@@ -8,6 +8,11 @@ import { cn } from "@/lib/utils";
 import { DASH_MOTION } from "@/lib/motion";
 import { Dialog } from "@/components/ui/dialog";
 import {
+  ToolzExpressiveButton,
+  ToolzExpressiveTextButton,
+  ToolzOutlinedExpressiveButton,
+} from "@/components/toolz";
+import {
   AUTO_ENRICH_BACKOFF_MS,
   AUTO_ENRICH_CONCURRENCY,
   AUTO_ENRICH_RETRY_MS,
@@ -37,7 +42,7 @@ import {
   type IndexDeviceEntry,
   type SpecPayload,
 } from "@/components/spec/spec-data";
-import { BTN_FILLED, BTN_OUTLINED, BTN_TEXT, FOCUS } from "@/components/spec/spec-tokens";
+import { FOCUS } from "@/components/spec/spec-tokens";
 import {
   BrandListItem,
   DeviceEntrySkeleton,
@@ -1301,10 +1306,10 @@ const SpecPage = () => {
                     title="Couldn't load the catalog"
                     text="Check your connection and try again."
                   >
-                    <button onClick={() => refetch()} className={cn(BTN_FILLED, "h-12 px-6")}>
+                    <ToolzExpressiveButton size="md" onClick={() => refetch()}>
                       <Symbol name="refresh" size={16} />
-                      Try again
-                    </button>
+                      <span>Try again</span>
+                    </ToolzExpressiveButton>
                   </StateCard>
                 ) : isLoading && !catalog ? (
                   <>
@@ -1376,21 +1381,21 @@ const SpecPage = () => {
                           <p className="text-[14px] text-on-surface-variant">
                             Could not load more devices. The ones above are unaffected.
                           </p>
-                          <button
+                          <ToolzOutlinedExpressiveButton
+                            size="md"
                             onClick={() => void fetchNextPage()}
-                            className={cn(BTN_OUTLINED, "h-12 px-6")}
                           >
                             <Symbol name="refresh" size={16} />
-                            Try again
-                          </button>
+                            <span>Try again</span>
+                          </ToolzOutlinedExpressiveButton>
                         </div>
                       ) : hasMore ? (
                         <div className="flex justify-center">
-                          <button onClick={loadMore} className={cn(BTN_OUTLINED, "h-12 px-7")}>
+                          <ToolzOutlinedExpressiveButton size="md" onClick={loadMore}>
                             {hasMoreVisible
                               ? `Show ${Math.min(PAGE_SIZE, loadedCount - visibleCount)} more`
                               : "Show more"}
-                          </button>
+                          </ToolzOutlinedExpressiveButton>
                         </div>
                       ) : (
                         <div className="flex items-center gap-4 px-1">
@@ -1414,17 +1419,14 @@ const SpecPage = () => {
                     }
                   >
                     {search && (
-                      <button
-                        onClick={clearSearchAndFocus}
-                        className={cn(BTN_OUTLINED, "h-12 px-6")}
-                      >
+                      <ToolzOutlinedExpressiveButton size="md" onClick={clearSearchAndFocus}>
                         Clear search
-                      </button>
+                      </ToolzOutlinedExpressiveButton>
                     )}
                     {filter !== "All" && (
-                      <button onClick={() => setFilter("All")} className={cn(BTN_FILLED, "h-12 px-6")}>
+                      <ToolzExpressiveButton size="md" onClick={() => setFilter("All")}>
                         Show all brands
-                      </button>
+                      </ToolzExpressiveButton>
                     )}
                   </StateCard>
                 )}
@@ -1523,34 +1525,27 @@ const SpecPage = () => {
                     {compareFull ? "Full" : compareList.length < 2 ? "Pick one more" : "selected"}
                   </span>
                 </span>
-                <button
+                <ToolzExpressiveTextButton
+                  size="sm"
                   onClick={(event) => {
                     setCompareList([]);
-                    // Keyboard activation (detail 0) would otherwise lose
-                    // focus to <body> when the tray unmounts; pointer
-                    // activation keeps focus where it is.
                     if (event.detail === 0) focusSearchInput({ preventScroll: true });
                   }}
-                  className={cn(
-                    BTN_TEXT,
-                    "ml-auto h-11 px-3 lg:ml-0 [@media(hover:hover)]:hover:bg-surface-container-highest [@media(hover:hover)]:hover:text-error focus-visible:ring-offset-surface-container-high"
-                  )}
+                  className="ml-auto h-11 px-3 text-on-surface-variant lg:ml-0 [@media(hover:hover)]:hover:bg-surface-container-highest [@media(hover:hover)]:hover:text-error"
                 >
                   <Symbol name="delete" size={16} />
-                  Clear
-                </button>
-                <button
+                  <span>Clear</span>
+                </ToolzExpressiveTextButton>
+                <ToolzExpressiveButton
                   data-compare-open="true"
+                  size="sm"
                   onClick={() => compareList.length >= 2 && setCompareOpen(true)}
                   disabled={compareList.length < 2}
-                  className={cn(
-                    BTN_FILLED,
-                    "h-11 flex-1 px-4 lg:flex-none lg:px-5 focus-visible:ring-offset-surface-container-high"
-                  )}
+                  className="h-11 flex-1 px-4 lg:flex-none lg:px-5"
                 >
                   <Symbol name="compare_arrows" size={16} />
-                  Compare {compareList.length}
-                </button>
+                  <span>Compare {compareList.length}</span>
+                </ToolzExpressiveButton>
               </div>
             </div>
           </motion.div>

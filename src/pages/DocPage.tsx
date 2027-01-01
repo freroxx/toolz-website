@@ -11,7 +11,6 @@ import {
   ExpressiveStateSurface,
   ExpressiveSupportingPaneScaffold,
   FadingEdgeScroll,
-  MorphingStatusPill,
   ToolzExpressiveButton,
   ToolzExpressiveTextButton,
   ToolzTonalExpressiveButton,
@@ -170,39 +169,18 @@ export function DocPage() {
           </Link>
         </ToolzTonalExpressiveButton>
 
-        {/* Expressive document header card */}
-        <ExpressiveCard shape="extraLarge" className="mt-5 p-5 sm:p-7">
-          <div className="flex flex-wrap items-center gap-2">
-            <MorphingStatusPill
-              icon="folder_open"
-              text={GROUP_LABELS[doc.group]}
-              tone="primary"
-            />
-            <MorphingStatusPill
-              text={`v${appManifest.app.versionName}`}
-              tone="neutral"
-            />
-            {tocHeadings.length > 0 && (
-              <MorphingStatusPill
-                icon="toc"
-                text={`${tocHeadings.length} sections`}
-                tone="secondary"
-              />
-            )}
-          </div>
-          <h1 className="mt-3.5 max-w-3xl text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl">
+        {/* Clean document header */}
+        <header className="mt-5">
+          <p className="m3-label-large text-primary-ink">
+            {GROUP_LABELS[doc.group]}
+          </p>
+          <h1 className="mt-1 max-w-3xl text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl">
             {title}
           </h1>
-          <div className="mt-3 flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-relaxed text-on-surface-variant">
-            <span>Synced from</span>
-            <code
-              title={doc.source}
-              className="min-w-0 rounded-full border border-outline-variant/35 bg-surface-container-highest px-2.5 py-0.5 font-mono text-[12px] font-medium text-on-surface [overflow-wrap:anywhere]"
-            >
-              {doc.source}
-            </code>
-          </div>
-        </ExpressiveCard>
+          <p className="mt-2 font-mono text-xs text-on-surface-variant">
+            {doc.source} · v{appManifest.app.versionName}
+          </p>
+        </header>
 
         {/* Mobile TOC disclosure */}
         {tocHeadings.length > 0 && (
@@ -217,7 +195,6 @@ export function DocPage() {
               <span className="flex items-center gap-2.5 text-sm font-semibold text-on-surface">
                 <Symbol name="toc" size={18} className="text-primary-ink" />
                 <span>On this page</span>
-                <MorphingStatusPill text={tocHeadings.length} tone="neutral" />
               </span>
             }
           >

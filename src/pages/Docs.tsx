@@ -10,7 +10,6 @@ import {
   ExpressiveShapeMorphChip,
   ExpressiveStateSurface,
   FadingEdgeScroll,
-  MorphingStatusPill,
   ToolzExpressiveButton,
 } from "@/components/toolz";
 import { docExcerpt, groupedDocs, listDocs } from "@/lib/docs";
@@ -63,25 +62,11 @@ export function Docs() {
       <ControlRailNav />
 
       <main id="main-content" className="mx-auto max-w-5xl px-4 py-10 sm:px-6 sm:py-14 lg:py-16">
-        <div className="flex flex-wrap items-center gap-2">
-          <MorphingStatusPill
-            icon="menu_book"
-            text={`${allDocs.length} ${allDocs.length === 1 ? "document" : "documents"}`}
-            tone="primary"
-          />
-          {allGroups.length > 0 && (
-            <MorphingStatusPill
-              icon="category"
-              text={`${allGroups.length} ${allGroups.length === 1 ? "section" : "sections"}`}
-              tone="neutral"
-            />
-          )}
-        </div>
-        <h1 className="mt-3.5 text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl">
+        <h1 className="m3-display-small m3-display-small-emphasized text-on-surface">
           Documentation
         </h1>
-        <p className="mt-2.5 max-w-2xl text-pretty text-sm leading-relaxed text-on-surface-variant sm:text-base">
-          Project documents, feature notes, and website references synced straight from the Toolz repository.
+        <p className="m3-body-medium mt-1.5 tabular-nums text-on-surface-variant">
+          {allDocs.length} {allDocs.length === 1 ? "doc" : "docs"} synced from the repository
         </p>
 
         {hasDocs && (
@@ -176,7 +161,9 @@ export function Docs() {
                   leadingIcon={groupIcon(group.group)}
                   accent
                   trailing={
-                    <MorphingStatusPill text={group.docs.length} tone="neutral" />
+                    <span className="m3-label-medium tabular-nums text-on-surface-variant">
+                      {group.docs.length}
+                    </span>
                   }
                 />
                 <ExpressiveCard
@@ -204,13 +191,8 @@ export function Docs() {
                             {excerpts.get(doc.slug)}
                           </span>
                         )}
-                        <span className="mt-2.5 flex flex-wrap items-center gap-2">
-                          <code
-                            title={doc.source}
-                            className="inline-flex max-w-full items-center gap-1 truncate rounded-full border border-outline-variant/35 bg-surface-container-highest px-2.5 py-0.5 font-mono text-[11px] font-medium text-on-surface-variant"
-                          >
-                            {doc.source}
-                          </code>
+                        <span className="mt-2 block font-mono text-[11px] text-on-surface-variant/80 truncate" title={doc.source}>
+                          {doc.source}
                         </span>
                       </span>
                       <Symbol
