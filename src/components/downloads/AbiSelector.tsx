@@ -9,7 +9,6 @@ import { FOCUS_RING } from "./styles";
 
 interface AbiSelectorProps {
   apks: ApkAsset[];
-  /** ABI detected for this device; "Recommended" is shown only for this ABI. */
   detectedAbi: string;
   selectedAbi: Abi;
   onSelect: (abi: Abi) => void;
@@ -61,20 +60,14 @@ export function AbiSelector({
     <div
       role="radiogroup"
       aria-labelledby={headingId}
-      className="grid gap-3 sm:grid-cols-2 sm:gap-3.5"
+      className="grid gap-2.5 sm:grid-cols-2"
     >
       {apks.map((asset, index) => {
         const selected = asset.abi === selectedAbi;
         const recommended = asset.abi === detectedAbi;
-        const meta = [
-          formatApkSize(asset.sizeBytes),
-          ABI_HINT[asset.abi],
-          asset.downloadCount > 0
-            ? `${asset.downloadCount.toLocaleString()} downloads`
-            : "",
-        ]
-          .filter(Boolean)
-          .join(" · ");
+        const size = formatApkSize(asset.sizeBytes);
+        const hint = ABI_HINT[asset.abi];
+        const sub = [size, hint].filter(Boolean).join(" · ");
 
         return (
           <ExpressiveCardButton
@@ -84,41 +77,41 @@ export function AbiSelector({
             }}
             role="radio"
             aria-checked={selected}
-            aria-label={`${asset.abi}${recommended ? ", recommended for this device" : ""}${meta ? `, ${meta}` : ""}`}
+            aria-label={`${asset.abi}${recommended ? ", recommended" : ""}${sub ? `, ${sub}` : ""}`}
             tabIndex={selected ? 0 : -1}
             selected={selected}
             compactGlass
             shape="large"
             onClick={() => onSelect(asset.abi)}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className={`flex min-h-[82px] w-full items-center gap-4 px-5 py-4 sm:px-6 sm:py-5 ${FOCUS_RING}`}
+            className={`flex min-h-[68px] w-full items-center gap-3.5 px-4 py-3.5 ${FOCUS_RING}`}
           >
-            <ExpressiveCircleSelect selected={selected} size={24} />
+            <ExpressiveCircleSelect selected={selected} size={22} />
             <span className="min-w-0 flex-1">
               <span
-                className={`m3-title-large m3-title-large-emphasized flex flex-wrap items-center gap-x-2.5 gap-y-1.5 ${
+                className={`m3-title-medium m3-title-medium-emphasized flex flex-wrap items-center gap-2 ${
                   selected ? "text-on-primary-container" : "text-on-surface"
                 }`}
               >
-                <span className="break-all">{asset.abi}</span>
+                <span>{asset.abi}</span>
                 {recommended && (
                   <MorphingStatusPill
-                    icon="check"
                     text="Recommended"
                     tone="primary"
                     filled
+                    className="px-2 py-0.5 text-[11px]"
                   />
                 )}
               </span>
-              {meta && (
+              {sub && (
                 <span
-                  className={`m3-body-small mt-1.5 block tabular-nums ${
+                  className={`m3-body-small mt-0.5 block tabular-nums ${
                     selected
-                      ? "text-on-primary-container opacity-90"
+                      ? "text-on-primary-container opacity-85"
                       : "text-on-surface-variant"
                   }`}
                 >
-                  {meta}
+                  {sub}
                 </span>
               )}
             </span>
