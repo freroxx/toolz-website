@@ -1,10 +1,10 @@
 /**
- * Shared advanced markdown renderer for Toolz News surfaces
- * (/news page, admin live preview). Supports: headings, bold, italic,
- * inline code, links, bullet + ordered lists, blockquotes, fenced code
- * blocks and horizontal rules. No raw HTML is ever injected.
+ * Shared markdown renderer for Toolz News surfaces (/news page, admin live
+ * preview). Uses Toolz ExpressiveCodeBlock and ExpressiveCard quote surfaces.
+ * No raw HTML is ever injected.
  */
 
+import { ExpressiveCard, ExpressiveCodeBlock } from "@/components/toolz";
 import { isSafeWebHref } from "@/lib/newsStyle";
 
 export function Inline({ text }: { text: string }) {
@@ -16,8 +16,6 @@ export function Inline({ text }: { text: string }) {
   const pushText = (s: string) => {
     if (s) parts.push(<span key={`t${k++}`}>{s}</span>);
   };
-  /** toolz:// deep links and unsafe schemes render inert: a browser tab
-   *  can't honor them, and unknown schemes are an XSS vector. */
   const renderLink = (label: React.ReactNode, url: string, key: string) => {
     if (url.startsWith("toolz://") || url.startsWith("toolz:")) {
       return (
@@ -38,7 +36,13 @@ export function Inline({ text }: { text: string }) {
       );
     }
     return (
-      <a key={key} href={url} target="_blank" rel="noopener noreferrer" className="box-decoration-clone break-all rounded-sm font-medium text-primary-ink underline decoration-primary/40 underline-offset-[3px] transition-[color,text-decoration-color] duration-150 [@media(hover:hover)]:hover:decoration-2 [@media(hover:hover)]:hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+      <a
+        key={key}
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="box-decoration-clone break-all rounded-sm font-medium text-primary-ink underline decoration-primary/40 underline-offset-[3px] transition-[color,text-decoration-color] duration-150 [@media(hover:hover)]:hover:decoration-2 [@media(hover:hover)]:hover:decoration-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
         {label}
       </a>
     );
@@ -52,7 +56,10 @@ export function Inline({ text }: { text: string }) {
       parts.push(renderLink(m[4], m[4], `l${k++}`));
     } else if (m[5]) {
       parts.push(
-        <code key={`c${k++}`} className="rounded-md border border-outline-variant/30 bg-surface-container-highest px-1.5 py-0.5 font-mono text-[0.85em] [overflow-wrap:anywhere]">
+        <code
+          key={`c${k++}`}
+          className="rounded-md border border-outline-variant/30 bg-surface-container-highest px-1.5 py-0.5 font-mono text-[0.85em] [overflow-wrap:anywhere]"
+        >
           {m[5]}
         </code>,
       );
@@ -80,8 +87,8 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
     const line = lines[i];
     const t = line.trim();
 
-    // Fenced code block
     if (t.startsWith("```")) {
+      const language = t.slice(3).trim().split(/\s+/)[0] || "";
       const code: string[] = [];
       i++;
       while (i < lines.length && !lines[i].trimStart().startsWith("```")) {
@@ -90,28 +97,32 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
       }
       i++;
       blocks.push(
-        <pre key={`b${k++}`} className="max-w-full min-w-0 overflow-x-auto rounded-[16px] border border-outline-variant/50 bg-surface-container-highest p-4 font-mono text-[13px] leading-relaxed text-on-surface">
-          <code>{code.join("\n")}</code>
-        </pre>,
+        <ExpressiveCodeBlock key={`b${k++}`} code={code.join("\n")} language={language} />,
       );
       continue;
     }
-    // Horizontal rule
     if (/^[-*_]{3,}$/.test(t)) {
-      blocks.push(<hr key={`b${k++}`} className="border-outline-variant/60" />);
+      blocks.push(<hr key={`b${k++}`} className="border-outline-variant/50" />);
       i++;
       continue;
     }
-    // Headings
     const h = /^(#{1,3})\s+(.*)/.exec(t);
     if (h) {
       const level = h[1].length;
-      const cls = level === 1 ? "font-display text-balance m3-headline-small font-bold leading-snug text-on-surface" : level === 2 ? "font-display text-balance m3-title-large font-bold leading-snug text-on-surface" : "font-display text-balance m3-title-medium font-bold leading-snug text-on-surface";
-      blocks.push(<div key={`b${k++}`} className={cls}><Inline text={h[2]} /></div>);
+      const cls =
+        level === 1
+          ? "font-display text-balance m3-headline-small font-bold leading-snug text-on-surface"
+          : level === 2
+            ? "font-display text-balance m3-title-large font-bold leading-snug text-on-surface"
+            : "font-display text-balance m3-title-medium font-bold leading-snug text-on-surface";
+      blocks.push(
+        <div key={`b${k++}`} className={cls}>
+          <Inline text={h[2]} />
+        </div>,
+      );
       i++;
       continue;
     }
-    // Blockquote: consecutive ">" lines form one quote, not a stack of cards.
     if (t.startsWith(">")) {
       const quote: string[] = [];
       while (i < lines.length && lines[i].trim().startsWith(">")) {
@@ -119,13 +130,18 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
         i++;
       }
       blocks.push(
-        <blockquote key={`b${k++}`} className="rounded-r-[16px] border-l-[3px] border-primary/50 bg-surface-container-low px-4 py-3 leading-relaxed text-on-surface-variant">
-          <Inline text={quote.join(" ")} />
+        <blockquote key={`b${k++}`}>
+          <ExpressiveCard
+            compactGlass
+            shape="medium"
+            className="border-l-[3px] border-l-primary bg-surface-container/70 px-4 py-3 leading-relaxed text-on-surface-variant"
+          >
+            <Inline text={quote.join(" ")} />
+          </ExpressiveCard>
         </blockquote>,
       );
       continue;
     }
-    // Bullet list (consecutive)
     if (/^[-*+]\s+/.test(t)) {
       const items: string[] = [];
       while (i < lines.length && /^[-*+]\s+/.test(lines[i].trim())) {
@@ -136,15 +152,19 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
         <ul key={`b${k++}`} className="grid gap-1.5 pl-0.5">
           {items.map((it, j) => (
             <li key={j} className="flex gap-2.5 leading-relaxed">
-              <span aria-hidden="true" className="mt-[0.6em] h-1.5 w-1.5 shrink-0 rounded-full bg-on-surface-variant/70" />
-              <span className="min-w-0"><Inline text={it} /></span>
+              <span
+                aria-hidden="true"
+                className="mt-[0.6em] h-1.5 w-1.5 shrink-0 rounded-full bg-primary/70"
+              />
+              <span className="min-w-0">
+                <Inline text={it} />
+              </span>
             </li>
           ))}
         </ul>,
       );
       continue;
     }
-    // Ordered list (consecutive)
     if (/^\d+[.)]\s+/.test(t)) {
       const startMatch = /^(\d+)[.)]\s+/.exec(t);
       const start = startMatch ? Number(startMatch[1]) : 1;
@@ -157,8 +177,12 @@ export function NewsBody({ body, compact = false }: { body: string; compact?: bo
         <ol key={`b${k++}`} className="grid gap-1.5 pl-0.5" style={{ listStyle: "none" }}>
           {items.map((it, j) => (
             <li key={j} className="flex gap-2.5 leading-relaxed">
-              <span className="min-w-[2ch] shrink-0 text-right font-semibold tabular-nums text-on-surface-variant">{start + j}.</span>
-              <span className="min-w-0"><Inline text={it} /></span>
+              <span className="min-w-[2ch] shrink-0 text-right font-semibold tabular-nums text-primary-ink">
+                {start + j}.
+              </span>
+              <span className="min-w-0">
+                <Inline text={it} />
+              </span>
             </li>
           ))}
         </ol>,

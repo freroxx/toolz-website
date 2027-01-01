@@ -23,7 +23,14 @@
 
 import React, { memo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Symbol } from "@/components/ui/Symbol";
+import {
+  ExpressiveCard,
+  ExpressiveCheckboxGlyph,
+  ExpressiveCodeBlock,
+  ExpressiveDisclosure,
+  FadingEdgeScroll,
+  MorphingStatusPill,
+} from "@/components/toolz";
 import { isSafeWebHref } from "@/lib/newsStyle";
 import {
   decodeHtmlEntities,
@@ -192,7 +199,7 @@ function DocImage({
         return wrapWithLink(resolved, label, "img-badge", false, BADGE_CHIP_LINK_CLASS);
       }
     }
-    return <span className={BADGE_CHIP_CLASS}>{label}</span>;
+    return <MorphingStatusPill text={label} tone="neutral" />;
   }
 
   const fallback = (key: string): ReactNode => {
@@ -251,8 +258,10 @@ function DocImage({
 
   if (!block) return <>{linked}</>;
   return (
-    <figure className="mx-auto w-fit max-w-full min-w-0 overflow-hidden rounded-[16px] border border-outline-variant/50 bg-surface-container">
-      {linked}
+    <figure className="mx-auto w-fit max-w-full min-w-0">
+      <ExpressiveCard compactGlass shape="medium" className="bg-surface-container">
+        {linked}
+      </ExpressiveCard>
     </figure>
   );
 }
@@ -708,7 +717,7 @@ function headingIdFor(ctx: RenderCtx, rawText: string): string {
 
 const HEADING_CLASSES: Record<number, string> = {
   1: "scroll-mt-24 font-display text-balance text-[26px] font-extrabold leading-tight tracking-tight text-on-surface sm:text-3xl",
-  2: "scroll-mt-24 font-display text-balance text-[21px] font-bold leading-snug tracking-tight text-on-surface sm:text-2xl",
+  2: "scroll-mt-24 border-b border-outline-variant/35 pb-2 font-display text-balance text-[21px] font-bold leading-snug tracking-tight text-on-surface sm:text-2xl",
   3: "scroll-mt-24 font-display text-balance text-[17px] font-bold leading-snug tracking-tight text-on-surface sm:text-lg",
   4: "scroll-mt-24 font-display text-[15px] font-semibold leading-snug tracking-tight text-on-surface sm:text-base",
 };
@@ -894,20 +903,13 @@ function renderListItems(items: Array<{ text: string; checked?: boolean }>, keyP
       {items.map((item, idx) => (
         <li key={`${keyPrefix}-${idx}`} className="flex gap-2.5 leading-relaxed">
           {item.checked !== undefined ? (
-            <input
-              type="checkbox"
-              checked={item.checked}
-              disabled
-              tabIndex={-1}
-              aria-hidden="true"
-              className="mt-[5px] h-4 w-4 shrink-0 accent-primary"
-            />
+            <ExpressiveCheckboxGlyph checked={item.checked} />
           ) : ordered ? (
-            <span className="min-w-[1.5em] shrink-0 text-right font-semibold tabular-nums text-on-surface-variant">
+            <span className="min-w-[1.5em] shrink-0 text-right font-semibold tabular-nums text-primary-ink">
               {idx + 1}.
             </span>
           ) : (
-            <span aria-hidden="true" className="mt-[0.62em] h-1.5 w-1.5 shrink-0 rounded-full bg-on-surface-variant/70" />
+            <span aria-hidden="true" className="mt-[0.62em] h-1.5 w-1.5 shrink-0 rounded-full bg-primary/70" />
           )}
           <span className="min-w-0">{renderInline(item.text, `${keyPrefix}-${idx}`)}</span>
         </li>
@@ -1077,9 +1079,10 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
       continue;
     }
 
-    // Fenced code block (``` or ~~~, language label ignored).
+    // Fenced code block (``` or ~~~, with language label header + copy button).
     if (t.startsWith("```") || t.startsWith("~~~")) {
       const fence = t.slice(0, 3);
+      const language = t.slice(3).trim().split(/\s+/)[0] || "";
       const code: string[] = [];
       i += 1;
       while (i < lines.length && !lines[i].trimStart().startsWith(fence)) {
@@ -1089,12 +1092,11 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
       i += 1;
       ctx.renderedBlocks += 1;
       blocks.push(
-        <pre
+        <ExpressiveCodeBlock
           key={nextKey("f")}
-          className="max-w-full min-w-0 overflow-x-auto rounded-[16px] border border-outline-variant/50 bg-surface-container-highest p-4 font-mono text-[13px] leading-[1.65] text-on-surface [tab-size:2] sm:p-5"
-        >
-          <code className="block">{code.join("\n")}</code>
-        </pre>,
+          code={code.join("\n")}
+          language={language}
+        />,
       );
       continue;
     }
@@ -1127,21 +1129,21 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
       ctx.renderedBlocks += 1;
       const key = nextKey("d");
       blocks.push(
-        <details
+        <ExpressiveDisclosure
           key={key}
-          {...(openAttr ? { open: true } : {})}
-          className="group min-w-0 rounded-[16px] border border-outline-variant/50 bg-surface-container/60 px-4 py-1"
+          asCard
+          compactGlass
+          shape="medium"
+          defaultOpen={openAttr}
+          className="bg-surface-container/60"
+          summaryClassName="min-h-[48px] px-4 py-2.5 font-semibold text-on-surface"
+          contentClassName="px-4 pb-4 pt-1"
+          summary={renderInline(summaryRaw.trim(), `${key}-s`)}
         >
-          <summary className="-mx-2 flex min-h-[44px] cursor-pointer list-none items-center gap-3 rounded-[12px] px-2 font-semibold leading-relaxed text-on-surface transition-colors duration-150 [@media(hover:hover)]:hover:bg-surface-container-high/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none [&::-webkit-details-marker]:hidden">
-            <span className="min-w-0 flex-1">{renderInline(summaryRaw.trim(), `${key}-s`)}</span>
-            <Symbol
-              name="expand_more"
-              size={20}
-              className="shrink-0 text-on-surface-variant transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
-            />
-          </summary>
-          <div className="grid min-w-0 gap-4 pb-3 pt-1">{renderBlocks(bodyText.split("\n"), ctx, `${key}-b`)}</div>
-        </details>,
+          <div className="grid min-w-0 gap-4">
+            {renderBlocks(bodyText.split("\n"), ctx, `${key}-b`)}
+          </div>
+        </ExpressiveDisclosure>,
       );
       continue;
     }
@@ -1177,47 +1179,48 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
       const cols = header.length;
       const longTable = rows.length > 8;
       blocks.push(
-        <div
-          key={key}
-          className={`min-w-0 overflow-x-auto rounded-[16px] border border-outline-variant/50 [scrollbar-width:thin] ${
-            longTable ? "sm:max-h-[70dvh] sm:overflow-y-auto" : ""
-          }`}
-        >
-          <table className="w-full border-collapse text-left text-[13px] leading-relaxed text-on-surface-variant [font-variant-numeric:tabular-nums] sm:text-sm">
-            <thead>
-              <tr className="border-b border-outline-variant/50 bg-surface-container-highest">
-                {header.map((cell, ci) => (
-                  <th
-                    key={ci}
-                    scope="col"
-                    className={`bg-surface-container-highest px-3.5 py-2.5 align-top font-semibold text-on-surface ${
-                      longTable ? "sm:sticky sm:top-0 sm:z-10" : ""
-                    } ${ci > 0 ? "border-l border-outline-variant/30" : ""}`}
-                  >
-                    {renderInline(cell, `${key}-h${ci}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, ri) => (
-                <tr
-                  key={ri}
-                  className={`border-t border-outline-variant/30 ${longTable && ri % 2 === 1 ? "bg-surface-container/40" : ""}`}
-                >
-                  {Array.from({ length: cols }).map((_, ci) => (
-                    <td
+        <ExpressiveCard key={key} compactGlass shape="medium" className="min-w-0 bg-surface-container/50">
+          <FadingEdgeScroll
+            axis="x"
+            edgeSize={16}
+            className={longTable ? "sm:max-h-[70dvh] sm:overflow-y-auto" : undefined}
+          >
+            <table className="w-full border-collapse text-left text-[13px] leading-relaxed text-on-surface-variant [font-variant-numeric:tabular-nums] sm:text-sm">
+              <thead>
+                <tr className="border-b border-outline-variant/45 bg-surface-container-highest">
+                  {header.map((cell, ci) => (
+                    <th
                       key={ci}
-                      className={`break-words px-3.5 py-2.5 align-top ${ci > 0 ? "border-l border-outline-variant/30" : ""}`}
+                      scope="col"
+                      className={`bg-surface-container-highest px-3.5 py-2.5 align-top font-semibold text-on-surface ${
+                        longTable ? "sm:sticky sm:top-0 sm:z-10" : ""
+                      } ${ci > 0 ? "border-l border-outline-variant/25" : ""}`}
                     >
-                      {row[ci] ? renderInline(row[ci], `${key}-r${ri}-${ci}`) : null}
-                    </td>
+                      {renderInline(cell, `${key}-h${ci}`)}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>,
+              </thead>
+              <tbody>
+                {rows.map((row, ri) => (
+                  <tr
+                    key={ri}
+                    className={`border-t border-outline-variant/25 ${ri % 2 === 1 ? "bg-surface-container/45" : ""}`}
+                  >
+                    {Array.from({ length: cols }).map((_, ci) => (
+                      <td
+                        key={ci}
+                        className={`break-words px-3.5 py-2.5 align-top ${ci > 0 ? "border-l border-outline-variant/25" : ""}`}
+                      >
+                        {row[ci] ? renderInline(row[ci], `${key}-r${ri}-${ci}`) : null}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </FadingEdgeScroll>
+        </ExpressiveCard>,
       );
       continue;
     }
@@ -1242,11 +1245,14 @@ function renderBlocks(lines: string[], ctx: RenderCtx, keyPrefix: string): React
       ctx.renderedBlocks += 1;
       const key = nextKey("q");
       blocks.push(
-        <blockquote
-          key={key}
-          className="max-w-[72ch] min-w-0 rounded-r-[16px] border-l-[3px] border-primary/50 bg-surface-container-low px-4 py-3 text-on-surface-variant"
-        >
-          <div className="grid min-w-0 gap-3">{renderBlocks(inner, ctx, `${key}-q`)}</div>
+        <blockquote key={key} className="max-w-[72ch] min-w-0">
+          <ExpressiveCard
+            compactGlass
+            shape="medium"
+            className="border-l-[3px] border-l-primary bg-surface-container/70 px-4 py-3.5 text-on-surface-variant"
+          >
+            <div className="grid min-w-0 gap-3">{renderBlocks(inner, ctx, `${key}-q`)}</div>
+          </ExpressiveCard>
         </blockquote>,
       );
       continue;

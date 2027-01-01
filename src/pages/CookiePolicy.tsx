@@ -63,7 +63,8 @@ export function CookiePolicy() {
                 ).
               </p>
 
-              <FadingEdgeScroll axis="x" edgeSize={16} className="min-w-0 rounded-[16px] border border-outline-variant/50">
+              <ExpressiveCard compactGlass shape="medium" className="min-w-0 bg-surface-container/50">
+              <FadingEdgeScroll axis="x" edgeSize={16} className="min-w-0">
                 <table className="w-full border-collapse text-left text-[13px] leading-relaxed text-on-surface-variant [font-variant-numeric:tabular-nums] sm:text-sm">
                   <thead>
                     <tr className="border-b border-outline-variant/50 bg-surface-container-highest">
@@ -156,6 +157,7 @@ export function CookiePolicy() {
                   </tbody>
                 </table>
               </FadingEdgeScroll>
+              </ExpressiveCard>
 
               <p className={P_CLASS}>
                 Our code stores nothing else in local storage or session storage, and it does not

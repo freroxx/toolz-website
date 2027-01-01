@@ -1,13 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { MarkdownArticle } from "@/components/docs/MarkdownArticle";
 import { Symbol } from "@/components/ui/Symbol";
 import {
+  ExpressiveCard,
+  ExpressiveDisclosure,
+  ExpressiveSectionHeader,
   ExpressiveStateSurface,
   ExpressiveSupportingPaneScaffold,
+  FadingEdgeScroll,
+  MorphingStatusPill,
   ToolzExpressiveButton,
+  ToolzExpressiveTextButton,
   ToolzTonalExpressiveButton,
 } from "@/components/toolz";
 import {
@@ -18,9 +24,6 @@ import {
   type DocHeading,
 } from "@/lib/docs";
 import { appManifest } from "@/lib/tools-catalog";
-
-const FOCUS =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface";
 
 function TocList({
   headings,
@@ -43,14 +46,14 @@ function TocList({
               href={`#${heading.id}`}
               onClick={onNavigate}
               aria-current={active ? "true" : undefined}
-              className={`flex min-h-[44px] items-center rounded-[10px] px-2.5 py-1.5 text-sm leading-snug no-underline transition-colors duration-150 active:bg-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none [@media(hover:hover)]:hover:bg-surface-container ${
+              className={`flex min-h-[44px] items-center rounded-full px-3 py-1.5 text-sm leading-snug no-underline transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none ${
                 active
-                  ? "bg-surface-container font-semibold text-on-surface"
+                  ? "bg-primary-container font-semibold text-on-primary-container"
                   : heading.depth === 1
-                    ? "font-medium text-on-surface"
-                    : "text-on-surface-variant"
-              } [@media(hover:hover)]:hover:text-on-surface`}
-              style={{ paddingLeft: `${10 + Math.max(0, heading.depth - 1) * 14}px` }}
+                    ? "font-medium text-on-surface [@media(hover:hover)]:hover:bg-surface-container-high/70"
+                    : "text-on-surface-variant [@media(hover:hover)]:hover:bg-surface-container-high/70 [@media(hover:hover)]:hover:text-on-surface"
+              }`}
+              style={{ paddingLeft: `${12 + Math.max(0, heading.depth - 1) * 12}px` }}
             >
               <span className="line-clamp-2 min-w-0">
                 {stripMarkdownInline(heading.text) || heading.id}
@@ -67,14 +70,10 @@ export function DocPage() {
   const { slug = "" } = useParams();
   const { hash } = useLocation();
   const doc = useMemo(() => getDoc(slug), [slug]);
-  // Depth 1-3 from the synced headings, minus a leading h1 that merely
-  // repeats the page title already rendered above the article.
   const tocHeadings = useMemo(() => (doc ? docTocHeadings(doc) : []), [doc]);
   const [activeId, setActiveId] = useState<string | undefined>(undefined);
-  const mobileTocRef = useRef<HTMLDetailsElement>(null);
+  const [mobileTocOpen, setMobileTocOpen] = useState(false);
 
-  // Scrollspy: highlight the last TOC entry whose heading has scrolled
-  // above the sticky nav offset (headings carry scroll-mt-24).
   useEffect(() => {
     if (tocHeadings.length === 0) {
       setActiveId(undefined);
@@ -88,9 +87,6 @@ export function DocPage() {
         const el = document.getElementById(heading.id);
         if (el && el.getBoundingClientRect().top <= 120) current = heading.id;
       }
-      // A short final section may never cross the threshold line because the
-      // page cannot scroll far enough; pin the last heading once the bottom
-      // is reached (guarded so a page shorter than the viewport is exempt).
       const scroller = document.documentElement;
       const maxScroll = scroller.scrollHeight - window.innerHeight;
       if (maxScroll > 4 && window.scrollY >= maxScroll - 4) {
@@ -111,8 +107,6 @@ export function DocPage() {
     };
   }, [tocHeadings]);
 
-  // Same-route navigation (/docs/a to /docs/b) keeps the old scroll
-  // position; reset to the top unless the URL carries a heading anchor.
   useEffect(() => {
     if (hash) {
       let id = hash.slice(1);
@@ -169,87 +163,125 @@ export function DocPage() {
       <ControlRailNav />
 
       <main id="main-content" className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
-        <Link
-          to="/docs"
-          className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-sm font-medium text-on-surface-variant no-underline transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface ${FOCUS}`}
-        >
-          <Symbol name="arrow_back" size={18} />
-          <span>All docs</span>
-        </Link>
+        <ToolzTonalExpressiveButton asChild size="sm" glass>
+          <Link to="/docs">
+            <Symbol name="arrow_back" size={18} />
+            <span>All docs</span>
+          </Link>
+        </ToolzTonalExpressiveButton>
 
-        <p className="mt-3 text-sm font-medium text-on-surface-variant">
-          {GROUP_LABELS[doc.group]}
-        </p>
-        <h1 className="mt-1.5 max-w-3xl text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl">
-          {title}
-        </h1>
-
-        <div className="mt-3 flex max-w-full flex-wrap items-baseline gap-x-1.5 text-sm leading-relaxed text-on-surface-variant">
-          <span>Synced from</span>
-          <code
-            title={doc.source}
-            className="min-w-0 font-mono text-[12px] font-medium text-on-surface [overflow-wrap:anywhere]"
-          >
-            {doc.source}
-          </code>
-          <span>(v{appManifest.app.versionName})</span>
-        </div>
-
-        {tocHeadings.length > 0 && (
-          <details ref={mobileTocRef} className="group mt-6 rounded-[20px] border border-outline-variant/50 bg-surface-container-low px-4 lg:hidden">
-            <summary
-              className={`flex min-h-[44px] cursor-pointer list-none items-center justify-between rounded-sm text-sm font-semibold text-on-surface [&::-webkit-details-marker]:hidden ${FOCUS}`}
-            >
-              <span>On this page</span>
-              <Symbol
-                name="expand_more"
-                size={20}
-                className="text-on-surface-variant transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+        {/* Expressive document header card */}
+        <ExpressiveCard shape="extraLarge" className="mt-5 p-5 sm:p-7">
+          <div className="flex flex-wrap items-center gap-2">
+            <MorphingStatusPill
+              icon="folder_open"
+              text={GROUP_LABELS[doc.group]}
+              tone="primary"
+            />
+            <MorphingStatusPill
+              text={`v${appManifest.app.versionName}`}
+              tone="neutral"
+            />
+            {tocHeadings.length > 0 && (
+              <MorphingStatusPill
+                icon="toc"
+                text={`${tocHeadings.length} sections`}
+                tone="secondary"
               />
-            </summary>
-            <nav aria-label="Table of contents" className="pb-3 pt-1">
+            )}
+          </div>
+          <h1 className="mt-3.5 max-w-3xl text-balance font-display text-3xl font-extrabold leading-tight tracking-tight text-on-surface sm:text-4xl">
+            {title}
+          </h1>
+          <div className="mt-3 flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-relaxed text-on-surface-variant">
+            <span>Synced from</span>
+            <code
+              title={doc.source}
+              className="min-w-0 rounded-full border border-outline-variant/35 bg-surface-container-highest px-2.5 py-0.5 font-mono text-[12px] font-medium text-on-surface [overflow-wrap:anywhere]"
+            >
+              {doc.source}
+            </code>
+          </div>
+        </ExpressiveCard>
+
+        {/* Mobile TOC disclosure */}
+        {tocHeadings.length > 0 && (
+          <ExpressiveDisclosure
+            asCard
+            compactGlass
+            shape="large"
+            open={mobileTocOpen}
+            onOpenChange={setMobileTocOpen}
+            className="mt-5 lg:hidden"
+            summary={
+              <span className="flex items-center gap-2.5 text-sm font-semibold text-on-surface">
+                <Symbol name="toc" size={18} className="text-primary-ink" />
+                <span>On this page</span>
+                <MorphingStatusPill text={tocHeadings.length} tone="neutral" />
+              </span>
+            }
+          >
+            <nav aria-label="Table of contents">
               <TocList
                 headings={tocHeadings}
                 idPrefix="mobile"
                 activeId={activeId}
-                onNavigate={() => {
-                  if (mobileTocRef.current) mobileTocRef.current.open = false;
-                }}
+                onNavigate={() => setMobileTocOpen(false)}
               />
             </nav>
-          </details>
+          </ExpressiveDisclosure>
         )}
 
         <ExpressiveSupportingPaneScaffold
-          className="mt-6 sm:mt-8"
+          className="mt-6"
           mainPane={
-            <article className="min-w-0">
-              <MarkdownArticle markdown={doc.markdown} title={title} headings={doc.headings} />
-              {!doc.markdown.trim() && (
-                <p className="text-sm leading-relaxed text-on-surface-variant sm:text-[15px]">
-                  This document has no content yet.
-                </p>
-              )}
-              <div className="mt-10 border-t border-outline-variant/50 pt-6">
-                <Link
-                  to="/docs"
-                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-sm font-medium text-on-surface-variant no-underline transition-colors active:text-on-surface [@media(hover:hover)]:hover:text-on-surface ${FOCUS}`}
-                >
-                  <Symbol name="arrow_back" size={18} />
-                  <span>Back to all docs</span>
-                </Link>
-              </div>
-            </article>
+            <ExpressiveCard shape="extraLarge" className="min-w-0 p-5 sm:p-8 lg:p-10">
+              <article className="min-w-0">
+                <MarkdownArticle markdown={doc.markdown} title={title} headings={doc.headings} />
+                {!doc.markdown.trim() && (
+                  <p className="text-sm leading-relaxed text-on-surface-variant sm:text-[15px]">
+                    This document has no content yet.
+                  </p>
+                )}
+                <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/40 pt-6">
+                  <ToolzTonalExpressiveButton asChild size="sm" glass>
+                    <Link to="/docs">
+                      <Symbol name="arrow_back" size={18} />
+                      <span>Back to all docs</span>
+                    </Link>
+                  </ToolzTonalExpressiveButton>
+                  <ToolzExpressiveTextButton
+                    size="sm"
+                    onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                  >
+                    <Symbol name="arrow_upward" size={16} />
+                    <span>Top</span>
+                  </ToolzExpressiveTextButton>
+                </div>
+              </article>
+            </ExpressiveCard>
           }
           supportingPane={
             tocHeadings.length > 0 ? (
               <aside className="hidden min-w-0 lg:block" aria-label="On this page">
-                <nav className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto border-l border-outline-variant/40 pb-4 pl-3 pr-1">
-                  <h2 className="px-2.5 text-sm font-semibold text-on-surface">On this page</h2>
-                  <div className="mt-2">
-                    <TocList headings={tocHeadings} idPrefix="desktop" activeId={activeId} />
-                  </div>
-                </nav>
+                <ExpressiveCard compactGlass shape="extraLarge" className="sticky top-24 p-3">
+                  <ExpressiveSectionHeader
+                    as="h2"
+                    title="On this page"
+                    leadingIcon="toc"
+                    accent
+                    className="mb-1 px-2"
+                  />
+                  <FadingEdgeScroll
+                    axis="y"
+                    edgeSize={18}
+                    className="max-h-[calc(100dvh-11rem)] pr-0.5"
+                  >
+                    <nav aria-label="Table of contents">
+                      <TocList headings={tocHeadings} idPrefix="desktop" activeId={activeId} />
+                    </nav>
+                  </FadingEdgeScroll>
+                </ExpressiveCard>
               </aside>
             ) : undefined
           }
