@@ -10,7 +10,12 @@ import { useGithubDownloads } from "@/hooks/use-github-downloads";
 import { androidVersionLabel, formatApkSize } from "@/lib/release";
 import { appManifest } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
-import { DASH_MOTION, PRESS_SPRING } from "@/lib/motion";
+import { DASH_MOTION } from "@/lib/motion";
+import {
+  FadingEdgeScroll,
+  ToolzExpressiveButton,
+  ToolzExpressiveIconButton,
+} from "@/components/toolz";
 import DownloadCounter from "@/components/landing/DownloadCounter";
 import ChangelogView from "@/components/landing/ChangelogView";
 
@@ -47,12 +52,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
             y: DASH_MOTION.spatial,
             opacity: DASH_MOTION.effects,
           }}
-          className="flex h-full w-full flex-col overflow-hidden"
-          style={{
-            background: "hsl(var(--md-surface-container-low))",
-            border: "1px solid hsl(var(--md-outline-variant) / 0.45)",
-            borderRadius: "inherit",
-          }}
+          className="toolz-glass-elevated flex h-full w-full flex-col overflow-hidden rounded-[inherit]"
         >
           {/* Header */}
           <div
@@ -99,20 +99,22 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                 )}
               </DialogDescription>
             </div>
-            <m.button
-              type="button"
-              whileTap={{ scale: 0.9 }}
-              transition={PRESS_SPRING}
+            <ToolzExpressiveIconButton
+              variant="tonal"
+              glass
               onClick={() => onOpenChange(false)}
               aria-label="Close download sheet"
-              className="shape-morph-fast grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface-container text-on-surface-variant active:rounded-[8px] active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high"
             >
               <Symbol name="close" size={20} />
-            </m.button>
+            </ToolzExpressiveIconButton>
           </div>
 
-          {/* Scrollable Body with fading edges */}
-          <div className="fade-edge-y min-h-0 flex-1 overflow-y-auto px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">
+          {/* Scrollable Body with scroll-aware fading edges */}
+          <FadingEdgeScroll
+            axis="y"
+            edgeSize={22}
+            className="min-h-0 flex-1 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6"
+          >
             <div className="space-y-8">
               {/* Primary build */}
               {release.isLoading ? (
@@ -145,19 +147,12 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                     {primarySize ? ` · ${primarySize}` : ""}
                   </p>
 
-                  <m.a
-                    href={primary.downloadUrl}
-                    whileTap={{ scale: 0.97 }}
-                    transition={PRESS_SPRING}
-                    className="shape-morph-fast mt-5 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[20px] px-5 py-3.5 text-sm font-bold no-underline active:rounded-[8px] active:brightness-95 [@media(hover:hover)]:hover:brightness-[1.06]"
-                    style={{
-                      background: "hsl(var(--md-primary))",
-                      color: "hsl(var(--md-on-primary))",
-                    }}
-                  >
-                    <Symbol name="download" size={20} filled />
-                    <span>Download v{release.versionName}</span>
-                  </m.a>
+                  <ToolzExpressiveButton asChild size="lg" glass className="mt-5 w-full rounded-[20px]">
+                    <a href={primary.downloadUrl}>
+                      <Symbol name="download" size={20} filled />
+                      <span>Download v{release.versionName}</span>
+                    </a>
+                  </ToolzExpressiveButton>
                   <p className="mt-3 text-xs leading-relaxed opacity-85">
                     Android will ask you to allow installing from your browser. Toolz updates
                     itself in-app afterwards, checking a signed manifest first and failing closed
@@ -201,12 +196,10 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                     {others.map((apk) => {
                       const size = formatApkSize(apk.sizeBytes);
                       return (
-                        <m.a
+                        <a
                           key={apk.abi}
                           href={apk.downloadUrl}
-                          whileTap={{ scale: 0.97 }}
-                          transition={PRESS_SPRING}
-                          className="shape-morph-fast flex min-h-[52px] items-center justify-between gap-3 rounded-[18px] bg-surface-container px-4 py-3 text-on-surface no-underline active:rounded-[8px] active:brightness-95 [@media(hover:hover)]:hover:bg-surface-container-high"
+                          className="toolz-glass-compact shape-morph-fast flex min-h-[52px] items-center justify-between gap-3 rounded-[18px] px-4 py-3 text-on-surface no-underline transition-[background-color,transform] duration-150 active:scale-[0.97] active:rounded-[8px] [@media(hover:hover)]:hover:bg-surface-container-high"
                         >
                           <div className="min-w-0">
                             <div className="truncate text-sm font-bold">{apk.label}</div>
@@ -215,7 +208,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                             )}
                           </div>
                           <Symbol name="download" size={18} className="shrink-0 text-primary-ink" />
-                        </m.a>
+                        </a>
                       );
                     })}
                   </div>
@@ -249,7 +242,7 @@ const DownloadDialog = ({ open, onOpenChange }: DownloadDialogProps) => {
                 </section>
               )}
             </div>
-          </div>
+          </FadingEdgeScroll>
         </m.div>
       </DialogContent>
     </Dialog>

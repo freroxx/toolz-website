@@ -1,7 +1,8 @@
 import { m, useReducedMotion } from "framer-motion";
 import { Symbol } from "@/components/ui/Symbol";
 import { androidVersionLabel } from "@/lib/release";
-import { DASH_MOTION, PRESS_SPRING } from "@/lib/motion";
+import { DASH_MOTION } from "@/lib/motion";
+import { ToolzExpressiveButton } from "@/components/toolz";
 import { FOCUS_RING } from "./styles";
 
 interface StickyDownloadBarProps {
@@ -41,7 +42,7 @@ export function StickyDownloadBar({
 
   const content = (
     <div
-      className="mx-auto w-full max-w-6xl rounded-[28px] bg-surface-container-high px-4 py-3 shadow-[0_12px_32px_hsl(var(--md-shadow)/0.20)] sm:px-5"
+      className="toolz-glass-floating mx-auto w-full max-w-6xl rounded-[28px] px-4 py-3 sm:px-5"
       style={{ marginBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
     >
       <div className="flex w-full items-center gap-3 sm:gap-4">
@@ -53,16 +54,12 @@ export function StickyDownloadBar({
             {meta}
           </p>
         </div>
-        <m.a
-          href={downloadUrl}
-          aria-label={accessibleName}
-          whileTap={reduceMotion ? undefined : { scale: 0.96 }}
-          transition={PRESS_SPRING}
-          className={`shape-morph-fast inline-flex min-h-[52px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-3 text-sm font-bold text-on-primary no-underline active:rounded-[8px] active:brightness-95 sm:px-5 ${FOCUS_RING}`}
-        >
-          <Symbol name="download" size={18} filled className="shrink-0" />
-          <span>Download {abi}</span>
-        </m.a>
+        <ToolzExpressiveButton asChild size="md" glass className={FOCUS_RING}>
+          <a href={downloadUrl} aria-label={accessibleName}>
+            <Symbol name="download" size={18} filled className="shrink-0" />
+            <span>Download {abi}</span>
+          </a>
+        </ToolzExpressiveButton>
       </div>
     </div>
   );

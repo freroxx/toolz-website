@@ -1,4 +1,5 @@
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
+import { ExpressiveCarousel } from "@/components/toolz";
 
 /**
  * Real captures from the app release (fastlane phone screenshots in the
@@ -38,11 +39,10 @@ export function ScreenshotsSection() {
         <p className="mt-4 text-[13px] leading-5 text-on-surface-variant sm:hidden">
           Swipe sideways, or use the arrow keys, to see all six captures.
         </p>
-        <div
-          tabIndex={0}
-          role="region"
-          aria-label="Screenshots from the app"
-          className="scrollbar-none -mx-4 mt-4 flex snap-x snap-mandatory scroll-px-4 gap-4 overflow-x-auto overscroll-x-contain px-4 pb-2 max-sm:[-webkit-mask-image:linear-gradient(to_right,transparent_0,#000_18px,#000_calc(100%-18px),transparent_100%)] max-sm:[mask-image:linear-gradient(to_right,transparent_0,#000_18px,#000_calc(100%-18px),transparent_100%)] sm:mx-0 sm:mt-8 sm:grid sm:snap-none sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-6"
+        <ExpressiveCarousel
+          ariaLabel="Screenshots from the app"
+          className="-mx-4 mt-4 px-4 sm:mx-0 sm:mt-8 sm:overflow-visible sm:px-0 sm:[mask-image:none] sm:[-webkit-mask-image:none]"
+          trackClassName="sm:grid sm:grid-cols-3 lg:grid-cols-6"
         >
           {SHOTS.map((shot) => (
             <figure key={shot.src} className="w-[200px] min-w-0 shrink-0 snap-start sm:w-auto">
@@ -61,7 +61,7 @@ export function ScreenshotsSection() {
               </figcaption>
             </figure>
           ))}
-        </div>
+        </ExpressiveCarousel>
       </ExpressiveReveal>
     </section>
   );

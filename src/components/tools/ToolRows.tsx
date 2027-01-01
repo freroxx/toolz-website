@@ -2,6 +2,14 @@ import { Link } from "react-router-dom";
 import { m, useReducedMotion } from "framer-motion";
 import { Symbol } from "@/components/ui/Symbol";
 import { DASH_MOTION, PRESS_SPRING } from "@/lib/motion";
+import {
+  ExpressiveCard,
+  ExpressiveCardButton,
+  ExpressiveCircleSelect,
+  ExpressiveInfoBanner,
+  ToolzExpressiveButton,
+  ToolzExpressiveTextButton,
+} from "@/components/toolz";
 import { androidVersionLabel, appManifest, type Tool } from "@/lib/tools-catalog";
 
 export interface ToolRowTool extends Tool {
@@ -62,28 +70,14 @@ const NETWORK_CHIP_STYLE = {
  * its reserved 24px slot so nothing reflows.
  */
 export function ToolRow({ tool, description, selected, onSelect }: ToolRowProps): JSX.Element {
-  const reduceMotion = useReducedMotion();
-
   return (
-    <m.button
-      type="button"
+    <ExpressiveCardButton
       aria-pressed={selected}
+      selected={selected}
+      compactGlass
+      shape="large"
       onClick={() => onSelect(tool)}
-      whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-      transition={{ scale: PRESS_SPRING }}
-      className={`group relative flex h-full min-h-[68px] w-full min-w-0 items-start gap-3 rounded-[24px] px-4 py-3 text-left transition-[background-color,color,border-radius] duration-200 active:rounded-[16px] motion-reduce:transition-none focus-visible:outline-offset-[-3px] ${
-        selected
-          ? ""
-          : "bg-surface-container-low text-on-surface active:bg-surface-container-high [@media(hover:hover)]:hover:bg-surface-container"
-      }`}
-      style={
-        selected
-          ? {
-              background: "hsl(var(--md-primary-container))",
-              color: "hsl(var(--md-on-primary-container))",
-            }
-          : undefined
-      }
+      className="flex h-full min-h-[68px] w-full min-w-0 items-start gap-3 px-4 py-3"
     >
       <span
         aria-hidden="true"
@@ -132,27 +126,8 @@ export function ToolRow({ tool, description, selected, onSelect }: ToolRowProps)
           )}
         </span>
       </span>
-      {selected ? (
-        <m.span
-          aria-hidden="true"
-          initial={reduceMotion ? false : { scale: 0.4, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{
-            scale: PRESS_SPRING,
-            opacity: DASH_MOTION.fastEffects,
-          }}
-          className="grid h-6 w-6 shrink-0 place-items-center rounded-full"
-          style={{
-            background: "hsl(var(--md-primary))",
-            color: "hsl(var(--md-on-primary))",
-          }}
-        >
-          <Symbol name="check" size={14} filled />
-        </m.span>
-      ) : (
-        <span aria-hidden="true" className="h-6 w-6 shrink-0" />
-      )}
-    </m.button>
+      <ExpressiveCircleSelect selected={selected} size={22} className="mt-0.5" />
+    </ExpressiveCardButton>
   );
 }
 
@@ -188,8 +163,9 @@ export function ToolDetailPane({
       initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ opacity: DASH_MOTION.fastEffects }}
-      className="w-full rounded-[28px] bg-surface-container p-6 text-on-surface"
+      className="w-full"
     >
+      <ExpressiveCard shape="extraLarge" className="p-6">
       <div className="flex items-center gap-4">
         <span
           aria-hidden="true"
@@ -213,51 +189,34 @@ export function ToolDetailPane({
         {description}
       </p>
 
-      <div className="mt-6 flex gap-3.5 rounded-[24px] bg-surface-container-low p-5">
-        <Symbol
-          name={tool.requiresNetwork ? "wifi" : "wifi_off"}
-          size={24}
-          filled={!tool.requiresNetwork}
-          className="mt-0.5 shrink-0 text-on-surface-variant"
-        />
-        <div className="min-w-0">
-          <p className="m3-title-small m3-title-small-emphasized text-on-surface">
-            {tool.requiresNetwork ? "Connects on tap" : "Offline"}
-          </p>
-          <p className="m3-body-medium mt-1 text-on-surface-variant">
-            {tool.requiresNetwork
-              ? "Connects to the network only when you use it."
-              : "Works entirely on your phone, no connection needed."}
-          </p>
-        </div>
-      </div>
+      <ExpressiveInfoBanner
+        className="mt-6"
+        tone="info"
+        icon={tool.requiresNetwork ? "wifi" : "wifi_off"}
+        title={tool.requiresNetwork ? "Connects on tap" : "Offline"}
+        message={
+          tool.requiresNetwork
+            ? "Connects to the network only when you use it."
+            : "Works entirely on your phone, no connection needed."
+        }
+      />
 
       {tool.beta && (
-        <div
-          className="mt-3 rounded-[24px] p-5"
-          style={{
-            background: "hsl(var(--md-tertiary-container) / 0.5)",
-            color: "hsl(var(--md-on-tertiary-container))",
-          }}
-        >
-          <p className="m3-body-medium">
-            Flagged beta in the synced catalog, so treat this one as still settling.
-          </p>
-        </div>
+        <ExpressiveInfoBanner
+          className="mt-3"
+          tone="tertiary"
+          message="Flagged beta in the synced catalog, so treat this one as still settling."
+        />
       )}
 
       {docLink && (
         <div className="mt-5">
-          <Link
-            to={`/docs/${docLink.slug}`}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-4 py-2 no-underline transition-[background-color,transform,border-radius] duration-150 active:scale-[0.97] active:rounded-[16px] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] [@media(hover:hover)]:hover:bg-primary-container"
-            style={{ color: "hsl(var(--md-primary))" }}
-          >
-            <Symbol name="menu_book" size={18} />
-            <span className="m3-label-large m3-label-large-emphasized">
-              Feature notes for {tool.name}
-            </span>
-          </Link>
+          <ToolzExpressiveTextButton asChild size="sm">
+            <Link to={`/docs/${docLink.slug}`}>
+              <Symbol name="menu_book" size={18} />
+              <span>Feature notes for {tool.name}</span>
+            </Link>
+          </ToolzExpressiveTextButton>
         </div>
       )}
 
@@ -310,21 +269,17 @@ export function ToolDetailPane({
       )}
 
       <div className="mt-8">
-        <Link
-          to="/downloads"
-          className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full px-6 py-3 no-underline transition-[transform,border-radius,filter] duration-150 active:scale-[0.98] active:rounded-[20px] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-offset-[-3px] [@media(hover:hover)]:hover:brightness-[1.06]"
-          style={{
-            background: "hsl(var(--md-primary))",
-            color: "hsl(var(--md-on-primary))",
-          }}
-        >
-          <Symbol name="download" size={18} filled />
-          <span className="m3-label-large m3-label-large-emphasized">Get Toolz for Android</span>
-        </Link>
+        <ToolzExpressiveButton asChild size="lg" glass className="w-full">
+          <Link to="/downloads">
+            <Symbol name="download" size={18} filled />
+            <span>Get Toolz for Android</span>
+          </Link>
+        </ToolzExpressiveButton>
         <p className="m3-body-small mt-3 text-center text-on-surface-variant">
           Toolz v{appManifest.app.versionName} · {androidVersionLabel(appManifest.app.minSdk)}
         </p>
       </div>
+      </ExpressiveCard>
     </m.div>
   );
 }

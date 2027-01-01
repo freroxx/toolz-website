@@ -1,8 +1,7 @@
 import { useRef } from "react";
-import { m, useReducedMotion } from "framer-motion";
 import { ABI_HINT, formatApkSize, type Abi, type ApkAsset } from "@/lib/release";
 import { Symbol } from "@/components/ui/Symbol";
-import { DASH_MOTION, PRESS_SPRING } from "@/lib/motion";
+import { ExpressiveCardButton, ExpressiveCircleSelect } from "@/components/toolz";
 import { FOCUS_RING } from "./styles";
 
 interface AbiSelectorProps {
@@ -21,7 +20,6 @@ export function AbiSelector({
   onSelect,
   headingId,
 }: AbiSelectorProps) {
-  const reduceMotion = useReducedMotion();
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const focusOption = (index: number) => {
@@ -76,41 +74,23 @@ export function AbiSelector({
           .join(" · ");
 
         return (
-          <m.button
+          <ExpressiveCardButton
             key={asset.abi}
             ref={(el) => {
               optionRefs.current[index] = el;
             }}
-            type="button"
             role="radio"
             aria-checked={selected}
             aria-label={`${asset.abi}${recommended ? ", recommended for this device" : ""}${meta ? `, ${meta}` : ""}`}
             tabIndex={selected ? 0 : -1}
+            selected={selected}
+            compactGlass
+            shape="medium"
             onClick={() => onSelect(asset.abi)}
             onKeyDown={(event) => onKeyDown(event, index)}
-            whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-            transition={PRESS_SPRING}
-            className={`shape-morph-fast flex min-h-[80px] w-full items-center gap-4 rounded-[20px] px-5 py-4 text-left active:rounded-[12px] sm:px-6 sm:py-5 ${FOCUS_RING} ${
-              selected
-                ? "bg-primary-container"
-                : "bg-surface-container [@media(hover:hover)]:hover:bg-surface-container-high"
-            }`}
+            className={`flex min-h-[80px] w-full items-center gap-4 px-5 py-4 sm:px-6 sm:py-5 ${FOCUS_RING}`}
           >
-            <span
-              aria-hidden="true"
-              className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 transition-colors duration-150 motion-reduce:transition-none ${
-                selected ? "border-primary" : "border-outline"
-              }`}
-            >
-              <m.span
-                initial={false}
-                animate={{ scale: selected ? 1 : 0 }}
-                transition={
-                  reduceMotion ? { duration: 0 } : DASH_MOTION.fast
-                }
-                className="h-3 w-3 rounded-full bg-primary"
-              />
-            </span>
+            <ExpressiveCircleSelect selected={selected} size={24} />
             <span className="min-w-0 flex-1">
               <span
                 className={`m3-title-large m3-title-large-emphasized flex flex-wrap items-center gap-x-2.5 gap-y-1.5 ${
@@ -137,7 +117,7 @@ export function AbiSelector({
                 </span>
               )}
             </span>
-          </m.button>
+          </ExpressiveCardButton>
         );
       })}
     </div>

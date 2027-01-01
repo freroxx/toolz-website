@@ -5,6 +5,9 @@ import { LazyMotion, MotionConfig, domMax } from "framer-motion";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
 import { ExpressiveLoadingIndicator } from "./components/expressive/ExpressiveLoadingIndicator";
+import { ToolzGlassProvider } from "./components/toolz/glass";
+import { ExpressiveStateSurface } from "./components/toolz/ExpressiveOverlays";
+import { ToolzExpressiveButton, ToolzTonalExpressiveButton } from "./components/toolz/ExpressiveButtons";
 import RouteSeo from "./components/RouteSeo";
 import { SkinProvider } from "./components/theme/SkinProvider";
 import Index from "./pages/Index";
@@ -60,41 +63,28 @@ class AppErrorBoundary extends Component<
     if (this.state.hasError) {
       return (
         <div
-          role="alert"
-          className="flex min-h-screen flex-col items-center justify-center px-6 text-center"
-          style={{
-            background: "hsl(var(--md-surface))",
-            color: "hsl(var(--md-on-surface))",
-          }}
+          className="flex min-h-screen flex-col items-center justify-center px-6 toolz-bg-ambient"
         >
-          <h1 className="m3-headline-small">Toolz hit an unexpected render error</h1>
-          <p className="mt-2 max-w-md text-sm opacity-80">{this.state.message}</p>
-          <div className="mt-6 flex gap-3">
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="min-h-[44px] px-5 py-2.5 text-sm font-semibold"
-              style={{
-                background: "hsl(var(--md-primary))",
-                color: "hsl(var(--md-on-primary))",
-                borderRadius: "var(--md-shape-full)",
-              }}
-            >
-              Reload page
-            </button>
-            <a
-              href="https://github.com/freroxx/toolz/releases"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[44px] items-center px-5 py-2.5 text-sm font-semibold no-underline"
-              style={{
-                background: "hsl(var(--md-surface-container-high))",
-                color: "hsl(var(--md-on-surface))",
-                borderRadius: "var(--md-shape-full)",
-              }}
-            >
-              GitHub Releases
-            </a>
+          <div className="w-full max-w-md">
+            <ExpressiveStateSurface
+              isError
+              icon="error"
+              title="Toolz hit an unexpected render error"
+              description={this.state.message}
+              actionLabel="Reload page"
+              onAction={() => window.location.reload()}
+              secondaryAction={
+                <ToolzTonalExpressiveButton asChild size="sm">
+                  <a
+                    href="https://github.com/freroxx/toolz/releases"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    GitHub Releases
+                  </a>
+                </ToolzTonalExpressiveButton>
+              }
+            />
           </div>
         </div>
       );
@@ -107,7 +97,8 @@ const App = () => (
   <AppErrorBoundary>
     <QueryClientProvider client={queryClient}>
       <SkinProvider>
-        <LazyMotion features={domMax}>
+        <ToolzGlassProvider>
+          <LazyMotion features={domMax}>
           <MotionConfig reducedMotion="user">
             <BrowserRouter>
               <RouteSeo />
@@ -135,7 +126,8 @@ const App = () => (
             <Analytics />
             <SpeedInsights />
           </MotionConfig>
-        </LazyMotion>
+          </LazyMotion>
+        </ToolzGlassProvider>
       </SkinProvider>
     </QueryClientProvider>
   </AppErrorBoundary>

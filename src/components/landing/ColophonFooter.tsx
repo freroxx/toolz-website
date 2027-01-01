@@ -1,10 +1,8 @@
 import { Link } from "react-router-dom";
 import { appManifest } from "@/lib/tools-catalog";
-import SkinIcon from "@/components/theme/SkinIcon";
-import { useSkin } from "@/components/theme/skin-context";
+import { CurrentToolzMark } from "@/components/toolz";
 
 export function ColophonFooter() {
-  const { activeSkin } = useSkin();
   return (
     <footer
       className="border-t"
@@ -15,7 +13,7 @@ export function ColophonFooter() {
     >
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
-          <SkinIcon skin={activeSkin} size={28} />
+          <CurrentToolzMark size={28} />
           <div className="min-w-0 text-xs leading-relaxed text-on-surface-variant">
             <span className="font-semibold text-on-surface">Toolz</span> v{appManifest.app.versionName}{" "}
             ({appManifest.app.license}) · {appManifest.toolCount} dashboard tools
