@@ -173,6 +173,18 @@ keys) is in the [deployment document](website-docs/deployment.md).
   [toolz repo](https://github.com/freroxx/toolz); website and API issues
   belong here.
 
+## Support & Contribution for the Toolz App
+
+| | |
+|---|---|
+|**Releases** | [github.com/freroxx/toolz/releases](https://github.com/freroxx/toolz/releases) |
+|**Discord** | [discord.gg/aAswRUerwh](https://discord.gg/aAswRUerwh) |
+|**Early Access** | Alpha APKs shared in the Discord server (community channel, not maintained in this repo) |
+
+Found a bug or have a feature suggestion? Open an issue or pull request, or post in the Discord server.
+
+---
+
 ## Legal
 
 Distributed under the GNU General Public License v3.0; see
