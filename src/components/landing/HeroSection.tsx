@@ -72,13 +72,13 @@ export function HeroSection({ onOpenDownload }: HeroSectionProps) {
                   style={{ border: frameBorder, boxShadow: frameShadowSecondary }}
                 >
                   <img
-                    src="/app/shots/stopwatch.jpg"
-                    alt="Toolz Stopwatch recording at ten seconds with lap controls"
+                    src="/app/shots/expressive-stopwatch.jpg"
+                    alt="Toolz Stopwatch at 22 seconds with a lap timeline and the best lap highlighted"
                     width={540}
-                    height={1099}
+                    height={1170}
                     loading="lazy"
                     decoding="async"
-                    className="block aspect-[540/1099] w-full object-cover"
+                    className="block aspect-[540/1170] w-full object-cover"
                   />
                 </div>
               </figure>
@@ -89,14 +89,14 @@ export function HeroSection({ onOpenDownload }: HeroSectionProps) {
                   style={{ border: frameBorder, boxShadow: frameShadow }}
                 >
                   <img
-                    src="/app/shots/notepad.jpg"
-                    alt="Toolz Notepad welcome note reading Welcome to Toolz"
+                    src="/app/shots/liquid-dashboard-dry-hands.jpg"
+                    alt="Toolz home dashboard in Liquid glass style with a frosted glass navigation pill and mini music player"
                     width={540}
-                    height={1099}
+                    height={1170}
                     loading="eager"
                     fetchPriority="high"
                     decoding="async"
-                    className="block aspect-[540/1099] w-full object-cover"
+                    className="block aspect-[540/1170] w-full object-cover"
                   />
                 </div>
               </figure>
