@@ -1,0 +1,288 @@
+/*
+ * Toolz Material 3 Expressive + subtle MaterialGlass web tokens.
+ * Mirrors toolz/app/src/main/java/com/frerox/toolz/ui/theme/Theme.kt,
+ * Type.kt, ui/components/ExpressiveShapes.kt, and ui/liquidglass/.
+ *
+ * Every surface reads semantic --md-* HSL variables so switching skins,
+ * light/dark/system modes, or fonts updates the entire interface live.
+ */
+
+:root {
+  /* Expressive shape scale (ExpressiveShapes.kt + Theme.kt) */
+  --toolz-shape-xs: 8px;
+  --toolz-shape-sm: 12px;
+  --toolz-shape-md: 16px;
+  --toolz-shape-lg: 24px;
+  --toolz-shape-xl: 28px;
+  --toolz-shape-lg-inc: 32px;
+  --toolz-shape-xl-inc: 36px;
+  --toolz-shape-xxl: 48px;
+  --toolz-shape-bouncy: 32px;
+  --toolz-shape-squircle: 28px;
+  --toolz-shape-full: 9999px;
+
+  /* Organic asymmetrical expressive shapes */
+  --toolz-shape-star: 60px 16px 60px 16px;
+  --toolz-shape-pebble: 24px 48px 24px 48px;
+  --toolz-shape-diamond: 48px 24px 48px 24px;
+  --toolz-shape-oval: 80px 80px 20px 20px;
+
+  /* Subtle MaterialGlass Fresnel rim / bevel (dark theme defaults) */
+  --toolz-glass-bg: hsl(var(--md-surface-container-high) / 0.78);
+  --toolz-glass-bg-compact: hsl(var(--md-surface-container-low) / 0.88);
+  --toolz-glass-bg-elevated: hsl(var(--md-surface-container-high) / 0.94);
+  --toolz-glass-rim-top: rgb(255 255 255 / 0.14);
+  --toolz-glass-rim-side: hsl(var(--md-outline-variant) / 0.42);
+  --toolz-glass-rim-bottom: rgb(0 0 0 / 0.28);
+  --toolz-glass-bevel: inset 0 1px 0 var(--toolz-glass-rim-top), inset 0 -1px 0 rgb(0 0 0 / 0.16);
+  --toolz-glass-shadow: 0 8px 24px -16px hsl(var(--md-shadow) / 0.55);
+  --toolz-glass-shadow-elevated: 0 18px 42px -20px hsl(var(--md-shadow) / 0.68);
+  --toolz-glass-sheen: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.055) 0%,
+    rgb(255 255 255 / 0.012) 28%,
+    transparent 62%
+  );
+  --toolz-focus-ring: 0 0 0 2px hsl(var(--md-surface)), 0 0 0 4px hsl(var(--md-primary));
+}
+
+html[data-theme="light"] {
+  --toolz-glass-bg: hsl(var(--md-surface-container-low) / 0.92);
+  --toolz-glass-bg-compact: hsl(var(--md-surface-container-low) / 0.94);
+  --toolz-glass-bg-elevated: hsl(var(--md-surface-container-lowest) / 0.96);
+  --toolz-glass-rim-top: rgb(255 255 255 / 0.85);
+  --toolz-glass-rim-side: hsl(var(--md-outline-variant) / 0.62);
+  --toolz-glass-rim-bottom: hsl(var(--md-shadow) / 0.08);
+  --toolz-glass-bevel: inset 0 1px 0 var(--toolz-glass-rim-top), inset 0 -1px 0 hsl(var(--md-shadow) / 0.05);
+  --toolz-glass-shadow: 0 6px 20px -14px hsl(var(--md-shadow) / 0.22);
+  --toolz-glass-shadow-elevated: 0 16px 36px -18px hsl(var(--md-shadow) / 0.28);
+  --toolz-glass-sheen: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.55) 0%,
+    rgb(255 255 255 / 0.14) 26%,
+    transparent 58%
+  );
+}
+
+@layer components {
+  /*
+   * Ambient Toolz background (mirrors Modifier.toolzBackground() in Theme.kt).
+   * Calm skin-tinted washes that never interfere with text contrast or add glow slop.
+   */
+  .toolz-bg-ambient {
+    background-color: hsl(var(--md-surface));
+    background-image:
+      radial-gradient(60rem 44rem at 14% 4%, hsl(var(--md-primary) / 0.09), transparent 68%),
+      radial-gradient(50rem 38rem at 86% 24%, hsl(var(--md-secondary) / 0.06), transparent 66%),
+      radial-gradient(56rem 42rem at 52% 96%, hsl(var(--md-tertiary) / 0.05), transparent 68%);
+  }
+
+  html[data-theme="light"] .toolz-bg-ambient {
+    background-image:
+      radial-gradient(60rem 44rem at 14% 4%, hsl(var(--md-primary) / 0.07), transparent 68%),
+      radial-gradient(50rem 38rem at 86% 24%, hsl(var(--md-secondary) / 0.05), transparent 66%),
+      radial-gradient(56rem 42rem at 52% 96%, hsl(var(--md-tertiary) / 0.04), transparent 68%);
+  }
+
+  [data-skin-gradient="false"] .toolz-bg-ambient {
+    background-image: none;
+  }
+
+  /*
+   * Zero-blur specular MaterialGlass surface (mirrors MaterialGlassSurface.kt).
+   * Uses crisp top highlight, subtle border bevel, and restrained sheen without
+   * expensive backdrop-filter blur on scrolling cards/chips.
+   */
+  .toolz-glass {
+    background-color: var(--toolz-glass-bg);
+    background-image: var(--toolz-glass-sheen);
+    border: 1px solid var(--toolz-glass-rim-side);
+    box-shadow: var(--toolz-glass-bevel), var(--toolz-glass-shadow);
+  }
+
+  .toolz-glass-compact {
+    background-color: var(--toolz-glass-bg-compact);
+    border: 1px solid hsl(var(--md-outline-variant) / 0.42);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.08);
+  }
+
+  html[data-theme="light"] .toolz-glass-compact {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.72);
+  }
+
+  .toolz-glass-elevated {
+    background-color: var(--toolz-glass-bg-elevated);
+    background-image: var(--toolz-glass-sheen);
+    border: 1px solid var(--toolz-glass-rim-side);
+    box-shadow: var(--toolz-glass-bevel), var(--toolz-glass-shadow-elevated);
+  }
+
+  /*
+   * True frosted floating accent. Reserved strictly for at most 1-2 pinned
+   * floating elements per viewport (StickyDownloadBar, floating toolbar).
+   */
+  .toolz-glass-floating {
+    background-color: hsl(var(--md-surface-container-high) / 0.82);
+    background-image: var(--toolz-glass-sheen);
+    border: 1px solid var(--toolz-glass-rim-side);
+    box-shadow: var(--toolz-glass-bevel), var(--toolz-glass-shadow-elevated);
+    -webkit-backdrop-filter: blur(14px) saturate(1.22);
+    backdrop-filter: blur(14px) saturate(1.22);
+  }
+
+  html[data-theme="light"] .toolz-glass-floating {
+    background-color: hsl(var(--md-surface-container-lowest) / 0.86);
+  }
+
+  /* Solid surface fallback when performance/reduced glass mode is active */
+  [data-glass-mode="off"] .toolz-glass,
+  [data-glass-mode="off"] .toolz-glass-compact,
+  [data-glass-mode="off"] .toolz-glass-elevated,
+  [data-glass-mode="off"] .toolz-glass-floating {
+    background-image: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  [data-skin-gradient="false"] .toolz-glass,
+  [data-skin-gradient="false"] .toolz-glass-elevated,
+  [data-skin-gradient="false"] .toolz-glass-floating {
+    background-image: none;
+  }
+
+  /* Interactive focus ring aligned to Android bouncyClick focus border */
+  .toolz-focus-ring:focus-visible {
+    outline: none;
+    box-shadow: var(--toolz-focus-ring);
+  }
+
+  /* Scroll-aware multi-stop fading edge mask driven by CSS variables */
+  .toolz-fade-y {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      rgb(0 0 0 / 0.16) calc(var(--fade-top, 0px) * 0.3),
+      rgb(0 0 0 / 0.66) calc(var(--fade-top, 0px) * 0.68),
+      #000 var(--fade-top, 0px),
+      #000 calc(100% - var(--fade-bottom, 0px)),
+      rgb(0 0 0 / 0.66) calc(100% - var(--fade-bottom, 0px) * 0.68),
+      rgb(0 0 0 / 0.16) calc(100% - var(--fade-bottom, 0px) * 0.3),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      rgb(0 0 0 / 0.16) calc(var(--fade-top, 0px) * 0.3),
+      rgb(0 0 0 / 0.66) calc(var(--fade-top, 0px) * 0.68),
+      #000 var(--fade-top, 0px),
+      #000 calc(100% - var(--fade-bottom, 0px)),
+      rgb(0 0 0 / 0.66) calc(100% - var(--fade-bottom, 0px) * 0.68),
+      rgb(0 0 0 / 0.16) calc(100% - var(--fade-bottom, 0px) * 0.3),
+      transparent 100%
+    );
+  }
+
+  .toolz-fade-x {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      rgb(0 0 0 / 0.16) calc(var(--fade-left, 0px) * 0.3),
+      rgb(0 0 0 / 0.66) calc(var(--fade-left, 0px) * 0.68),
+      #000 var(--fade-left, 0px),
+      #000 calc(100% - var(--fade-right, 0px)),
+      rgb(0 0 0 / 0.66) calc(100% - var(--fade-right, 0px) * 0.68),
+      rgb(0 0 0 / 0.16) calc(100% - var(--fade-right, 0px) * 0.3),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      rgb(0 0 0 / 0.16) calc(var(--fade-left, 0px) * 0.3),
+      rgb(0 0 0 / 0.66) calc(var(--fade-left, 0px) * 0.68),
+      #000 var(--fade-left, 0px),
+      #000 calc(100% - var(--fade-right, 0px)),
+      rgb(0 0 0 / 0.66) calc(100% - var(--fade-right, 0px) * 0.68),
+      rgb(0 0 0 / 0.16) calc(100% - var(--fade-right, 0px) * 0.3),
+      transparent 100%
+    );
+  }
+
+  /* Android Type.kt emphasized tracking overrides */
+  .m3-display-large-emphasized { letter-spacing: -0.025em; }
+  .m3-display-medium-emphasized { letter-spacing: -0.02em; }
+  .m3-display-small-emphasized { letter-spacing: -0.012em; }
+  .m3-headline-large-emphasized { letter-spacing: -0.012em; }
+  .m3-headline-medium-emphasized { letter-spacing: -0.008em; }
+  .m3-headline-small-emphasized { letter-spacing: -0.004em; }
+
+  /* Bouncy pill marquee keyframe (AutoMarqueeText) */
+  .toolz-marquee-track {
+    display: inline-flex;
+    width: max-content;
+    animation: toolz-marquee var(--toolz-marquee-duration, 10s) linear infinite;
+  }
+
+  .toolz-marquee-wrap:hover .toolz-marquee-track {
+    animation-play-state: paused;
+  }
+
+  /* Expressive active pill conic border (UniversalPillChrome.kt) */
+  .toolz-pill-active-ring {
+    position: relative;
+  }
+
+  .toolz-pill-active-ring::before {
+    content: "";
+    position: absolute;
+    inset: -1.5px;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: conic-gradient(
+      from var(--toolz-ring-angle, 0deg),
+      hsl(var(--md-primary)),
+      hsl(var(--md-secondary)),
+      hsl(var(--md-tertiary)),
+      hsl(var(--md-primary))
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Static ring when reduced motion is active */
+  @media (prefers-reduced-motion: no-preference) {
+    .toolz-pill-active-ring[data-spinning="true"]::before {
+      animation: toolz-ring-spin 6.1s linear infinite;
+    }
+  }
+}
+
+@property --toolz-ring-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes toolz-ring-spin {
+  to { --toolz-ring-angle: 360deg; }
+}
+
+@keyframes toolz-marquee {
+  0%, 15% { transform: translateX(0); }
+  85%, 100% { transform: translateX(calc(-1 * var(--toolz-marquee-distance, 0px))); }
+}
+
+@keyframes toolz-wheel-fade {
+  0% { opacity: 1; }
+  100% { opacity: 0.2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolz-marquee-track,
+  .toolz-pill-active-ring::before {
+    animation: none !important;
+  }
+}
