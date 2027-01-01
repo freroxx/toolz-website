@@ -1,7 +1,10 @@
 import { useRef } from "react";
 import { ABI_HINT, formatApkSize, type Abi, type ApkAsset } from "@/lib/release";
-import { Symbol } from "@/components/ui/Symbol";
-import { ExpressiveCardButton, ExpressiveCircleSelect } from "@/components/toolz";
+import {
+  ExpressiveCardButton,
+  ExpressiveCircleSelect,
+  MorphingStatusPill,
+} from "@/components/toolz";
 import { FOCUS_RING } from "./styles";
 
 interface AbiSelectorProps {
@@ -85,10 +88,10 @@ export function AbiSelector({
             tabIndex={selected ? 0 : -1}
             selected={selected}
             compactGlass
-            shape="medium"
+            shape="large"
             onClick={() => onSelect(asset.abi)}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className={`flex min-h-[80px] w-full items-center gap-4 px-5 py-4 sm:px-6 sm:py-5 ${FOCUS_RING}`}
+            className={`flex min-h-[82px] w-full items-center gap-4 px-5 py-4 sm:px-6 sm:py-5 ${FOCUS_RING}`}
           >
             <ExpressiveCircleSelect selected={selected} size={24} />
             <span className="min-w-0 flex-1">
@@ -99,17 +102,19 @@ export function AbiSelector({
               >
                 <span className="break-all">{asset.abi}</span>
                 {recommended && (
-                  <span className="m3-label-medium m3-label-medium-emphasized inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 py-1 leading-none text-on-primary">
-                    <Symbol name="check" size={12} />
-                    Recommended
-                  </span>
+                  <MorphingStatusPill
+                    icon="check"
+                    text="Recommended"
+                    tone="primary"
+                    filled
+                  />
                 )}
               </span>
               {meta && (
                 <span
                   className={`m3-body-small mt-1.5 block tabular-nums ${
                     selected
-                      ? "text-on-primary-container"
+                      ? "text-on-primary-container opacity-90"
                       : "text-on-surface-variant"
                   }`}
                 >

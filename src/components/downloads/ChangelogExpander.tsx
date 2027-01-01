@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
+import { ExpressiveCard } from "@/components/toolz";
 import { DASH_MOTION } from "@/lib/motion";
 
 interface ChangelogExpanderProps {
@@ -12,24 +13,27 @@ interface ChangelogExpanderProps {
 }
 
 const INSET_CLASS =
-  "mx-3 mb-3 rounded-[20px] bg-surface-container px-4 py-5 sm:mx-4 sm:mb-4 sm:px-5 sm:py-6";
+  "mx-3 mb-3 bg-surface-container/75 px-4 py-5 sm:mx-4 sm:mb-4 sm:px-5 sm:py-6";
 
 /**
- * Height animation for changelog bodies. Spatial height uses the settled
- * (critically damped) spring so content never overshoots its final height;
- * opacity uses the effects tween. Reduced-motion users get an instant
- * mount/unmount with no height animation. The visible tonal inset sits
- * inside the height animator so its margins are part of the measured
- * auto height instead of appearing or disappearing with the mount.
+ * Height animation for changelog bodies backed by ExpressiveCard.
+ * Spatial height uses the settled spring; opacity uses the effects tween.
  */
 export function ChangelogExpander({ id, open, labelledBy, children }: ChangelogExpanderProps) {
   const reduceMotion = useReducedMotion();
 
   if (reduceMotion) {
     return open ? (
-      <div id={id} role="region" aria-labelledby={labelledBy} className={INSET_CLASS}>
+      <ExpressiveCard
+        compactGlass
+        shape="large"
+        id={id}
+        role="region"
+        aria-labelledby={labelledBy}
+        className={INSET_CLASS}
+      >
         {children}
-      </div>
+      </ExpressiveCard>
     ) : null;
   }
 
@@ -50,7 +54,9 @@ export function ChangelogExpander({ id, open, labelledBy, children }: ChangelogE
           }}
           className="overflow-hidden"
         >
-          <div className={INSET_CLASS}>{children}</div>
+          <ExpressiveCard compactGlass shape="large" className={INSET_CLASS}>
+            {children}
+          </ExpressiveCard>
         </m.div>
       )}
     </AnimatePresence>

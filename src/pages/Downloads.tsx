@@ -1,5 +1,4 @@
-import { useId, useState } from "react";
-import { m, useReducedMotion } from "framer-motion";
+import { useState } from "react";
 import ControlRailNav from "@/components/landing/ControlRailNav";
 import ColophonFooter from "@/components/landing/ColophonFooter";
 import { useGithubDownloads, useGithubReleases } from "@/hooks/use-github-downloads";
@@ -18,20 +17,24 @@ import { appManifest } from "@/lib/tools-catalog";
 import { Symbol } from "@/components/ui/Symbol";
 import {
   ExpressiveCard,
+  ExpressiveContainedLoadingIndicator,
+  ExpressiveDisclosure,
+  ExpressiveInfoBanner,
+  ExpressiveMetricTile,
+  ExpressiveSectionHeader,
   ExpressiveStateSurface,
   MorphingStatusPill,
   ToolzExpressiveButton,
+  ToolzExpressiveTextButton,
   ToolzTonalExpressiveButton,
+  ToolzWavyLinearProgressIndicator,
 } from "@/components/toolz";
 import ChangelogView from "@/components/landing/ChangelogView";
 import { ExpressiveReveal } from "@/components/expressive/ExpressiveReveal";
-import { DASH_MOTION, PRESS_SPRING } from "@/lib/motion";
 import { AbiSelector } from "@/components/downloads/AbiSelector";
-import { ChangelogExpander } from "@/components/downloads/ChangelogExpander";
 import { DownloadDetails } from "@/components/downloads/DownloadDetails";
 import { ReleaseHistoryRow } from "@/components/downloads/ReleaseHistoryRow";
 import { StickyDownloadBar } from "@/components/downloads/StickyDownloadBar";
-import { FOCUS_RING } from "@/components/downloads/styles";
 import { InstallGuidance } from "@/components/downloads/InstallGuidance";
 import DownloadCounter from "@/components/landing/DownloadCounter";
 
@@ -48,15 +51,11 @@ function formatPublishedLabel(iso: string | undefined): string {
   });
 }
 
-
-
-/** "v1.1.8" from a tag; falls back to the raw tag when it has no version. */
 function displayVersion(tag: string): string {
   const version = versionFromTag(tag);
   return version ? `v${version}` : tag;
 }
 
-/** APK-asset downloads for one release (matches the shared counter helper). */
 function apkDownloadTotal(release: RawRelease): number {
   return (release.assets ?? [])
     .filter((asset) => abiFromAssetName(asset.name))
@@ -70,11 +69,7 @@ const Downloads = () => {
     isLoading: isDownloadsLoading,
     isError: isDownloadsError,
   } = useGithubDownloads();
-  const reduceMotion = useReducedMotion();
   const [selectedAbi, setSelectedAbi] = useState<Abi | null>(null);
-  const [latestChangelogOpen, setLatestChangelogOpen] = useState(false);
-  const latestChangelogId = `latest-changelog-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const latestChangelogButtonId = `${latestChangelogId}-button`;
 
   const detectedAbi = detectAbi();
   const { minSdk, license, packageId } = appManifest.app;
@@ -82,17 +77,12 @@ const Downloads = () => {
   const safeReleases = Array.isArray(releases)
     ? releases.filter((release) => !release.draft)
     : [];
-  // "Latest" follows the shared definition used by the in-app update dialog:
-  // newest stable when one exists, so a newer pre-release never wears both
-  // the Latest and Pre-release badges at once.
   const latestRelease = pickLatestRelease(safeReleases);
   const previousReleases = latestRelease
     ? safeReleases.filter((release) => release !== latestRelease)
     : safeReleases;
 
   const latestApks = latestRelease ? mapAssetsToApks(latestRelease.assets ?? []) : [];
-  // Preselect this device's ABI when the release ships it; otherwise the
-  // first build in ABI order. No "Recommended" marking is invented.
   const selectedApk =
     latestApks.find((apk) => apk.abi === selectedAbi) ??
     latestApks.find((apk) => apk.abi === detectedAbi) ??
@@ -101,14 +91,13 @@ const Downloads = () => {
   const versionLabel = latestRelease
     ? displayVersion(latestRelease.tag_name ?? "")
     : "";
+  const latestPublished = formatPublishedLabel(latestRelease?.published_at);
   const selectedSize = selectedApk ? formatApkSize(selectedApk.sizeBytes) : "";
   const primaryLabel = selectedApk
     ? `Download ${versionLabel} APK (${[selectedApk.abi, selectedSize]
         .filter(Boolean)
         .join(" · ")})`
     : "";
-  // Published date and per-release totals stay available via the history
-  // rows below; the hero no longer repeats them as a meta paragraph.
 
   const showStickyBar = Boolean(selectedApk && !isLoading && !isError);
 
@@ -120,52 +109,41 @@ const Downloads = () => {
         id="main-content"
         className="mx-auto w-full max-w-6xl px-4 pb-16 pt-10 sm:px-6 sm:pt-12 lg:px-8 lg:pt-16"
       >
-        {/* The page title stays a quiet line. The version in the hero below
-            is the display object, so the title never competes with it. */}
         <ExpressiveReveal>
-          <h1 className="m3-headline-medium m3-headline-medium-emphasized text-balance text-on-surface">
+          <div className="flex flex-wrap items-center gap-2">
+            <MorphingStatusPill icon="android" text={androidVersionLabel(minSdk)} tone="secondary" />
+            <MorphingStatusPill icon="balance" text={license} tone="neutral" />
+            {latestPublished && (
+              <MorphingStatusPill icon="schedule" text={`Updated ${latestPublished}`} tone="neutral" />
+            )}
+          </div>
+          <h1 className="m3-headline-large m3-headline-large-emphasized mt-3.5 text-balance text-on-surface">
             Download Toolz
           </h1>
+          <p className="m3-body-large mt-2 max-w-2xl text-pretty text-on-surface-variant">
+            Signed Android APK builds published directly from GitHub Releases. Pick the ABI matching your phone to install or update.
+          </p>
         </ExpressiveReveal>
 
         {isLoading ? (
-          <>
-            <p className="sr-only">Loading releases</p>
-            <div
-              aria-hidden="true"
-              className="mt-6 flex flex-col sm:mt-8"
-            >
-              <div className="rounded-[40px] bg-surface-container-low p-6 sm:p-8 lg:p-12">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="h-14 w-56 animate-pulse rounded-full bg-surface-container-high sm:h-20 sm:w-72" />
-                  <div className="h-6 w-16 animate-pulse rounded-full bg-surface-container-high" />
-                </div>
-                <div className="mt-5 h-4 w-2/3 max-w-md animate-pulse rounded-full bg-surface-container-high" />
-                <div className="mt-10 h-7 w-52 animate-pulse rounded-full bg-surface-container-high sm:mt-11" />
-                <div className="mt-4 grid gap-2.5 sm:mt-5 sm:grid-cols-2">
-                  <div className="h-16 animate-pulse rounded-[20px] bg-surface-container" />
-                  <div className="h-16 animate-pulse rounded-[20px] bg-surface-container" />
-                </div>
-                <div className="mt-8 h-16 w-full animate-pulse rounded-full bg-surface-container sm:w-96" />
-              </div>
-              <div className="mt-6 rounded-[32px] bg-surface-container-low px-6 py-6 sm:mt-8 sm:px-8 lg:px-12">
-                <div className="h-7 w-56 animate-pulse rounded-full bg-surface-container-high" />
-                <div className="mt-5 space-y-3">
-                  <div className="h-4 w-full animate-pulse rounded-full bg-surface-container-high" />
-                  <div className="h-4 w-5/6 animate-pulse rounded-full bg-surface-container-high" />
-                  <div className="h-4 w-2/3 animate-pulse rounded-full bg-surface-container-high" />
-                </div>
-              </div>
-              <div className="mt-14 flex flex-col gap-12 sm:mt-20 sm:gap-14 lg:mt-24 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-12 lg:gap-y-14">
-                <div className="h-80 rounded-[28px] bg-surface-container-low sm:h-48 lg:col-start-1 lg:row-start-1 lg:h-52" />
-                <div className="h-72 rounded-[28px] bg-surface-container-low md:mx-auto md:w-full md:max-w-2xl lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:mx-0 lg:max-w-none lg:h-96" />
-                <div className="space-y-3 lg:col-start-1 lg:row-start-2">
-                  <div className="h-16 animate-pulse rounded-[24px] bg-surface-container-low" />
-                  <div className="h-16 animate-pulse rounded-[24px] bg-surface-container-low" />
-                </div>
-              </div>
+          <ExpressiveCard
+            shape="extraLargeIncreased"
+            className="mt-6 flex flex-col items-center gap-5 px-6 py-16 text-center sm:mt-8 sm:px-10 sm:py-20"
+            role="status"
+          >
+            <ExpressiveContainedLoadingIndicator size={56} label="" />
+            <div className="max-w-sm">
+              <p className="m3-title-large m3-title-large-emphasized text-on-surface">
+                Loading releases
+              </p>
+              <p className="m3-body-medium mt-1.5 text-on-surface-variant">
+                Fetching the latest APK builds and download count from GitHub.
+              </p>
             </div>
-          </>
+            <div className="w-full max-w-xs">
+              <ToolzWavyLinearProgressIndicator ariaLabel="Loading releases" height={6} />
+            </div>
+          </ExpressiveCard>
         ) : isError ? (
           <ExpressiveStateSurface
             className="mt-6 sm:mt-8"
@@ -201,176 +179,192 @@ const Downloads = () => {
           />
         ) : (
           <>
-            {/* The hero is the download decision in one surface: the version
-                at display size, one quiet meta line, the build choice, and
-                the single filled download action. The changelog that used
-                to live inside this surface now sits below it as its own
-                tonal block, so the hero ends at the action. */}
             <ExpressiveReveal delay={0.04} className="mt-6 min-w-0 sm:mt-8">
               <ExpressiveCard
                 shape="extraLargeIncreased"
-                className="p-6 sm:p-8 lg:p-12"
+                className="p-6 sm:p-8 lg:p-10"
               >
                 <section aria-labelledby="latest-release-heading">
-                {/* The counter leads: one huge animated total, landed
-                    exactly, with the sr-only final value for AT. */}
-                <div className="min-w-0">
-                  <p className="font-display text-on-surface">
-                    {isDownloadsLoading ? (
-                      <span className="block text-[clamp(3rem,12vw,6.5rem)] font-extrabold leading-none tracking-tight opacity-70">
-                        Counting
-                      </span>
-                    ) : isDownloadsError ? (
-                      <span className="block text-[clamp(2.5rem,10vw,5rem)] font-extrabold leading-none tracking-tight opacity-70">
-                        Unavailable
-                      </span>
-                    ) : (
-                      <>
-                        <span className="sr-only">
-                          {totalDownloads.toLocaleString()} total downloads
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className="block text-[clamp(3.5rem,14vw,7.5rem)] font-extrabold leading-none tracking-tight tabular-nums"
+                  <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h2
+                          id="latest-release-heading"
+                          className="m3-display-medium m3-display-medium-emphasized min-w-0 text-on-surface [overflow-wrap:anywhere] [font-size:clamp(2.25rem,7vw,4rem)]"
                         >
-                          <DownloadCounter value={totalDownloads || 0} duration={2.2} />
-                        </span>
-                      </>
-                    )}
-                  </p>
-                  <p className="mt-2 text-sm leading-relaxed text-on-surface-variant sm:mt-3 sm:text-base">
-                    {isDownloadsLoading
-                      ? "Loading the total from GitHub"
-                      : isDownloadsError
-                        ? "GitHub download counts could not be loaded"
-                        : "total downloads, live from GitHub"}
-                  </p>
-                </div>
-
-                <div className="mt-8 flex flex-wrap items-start gap-x-4 gap-y-2 sm:mt-10">
-                  <h2
-                    id="latest-release-heading"
-                    className="m3-display-medium m3-display-medium-emphasized min-w-0 text-on-surface [overflow-wrap:anywhere] [font-size:clamp(2rem,7vw,3.75rem)]"
-                  >
-                    {versionLabel}
-                  </h2>
-                  <span className="flex flex-wrap gap-2 pt-1.5 sm:pt-3 lg:pt-5">
-                    <MorphingStatusPill text="Latest" tone="primary" />
-                    {latestRelease.prerelease && (
-                      <MorphingStatusPill text="Pre-release" tone="tertiary" />
-                    )}
-                  </span>
-                </div>
-                {selectedApk ? (
-                  <>
-                    <h3
-                      id="abi-selector-heading"
-                      className="m3-headline-medium m3-headline-medium-emphasized mt-9 text-on-surface sm:mt-11"
-                    >
-                      Choose your APK build
-                    </h3>
-                    <div className="mt-4 sm:mt-5">
-                      <AbiSelector
-                        apks={latestApks}
-                        detectedAbi={detectedAbi}
-                        selectedAbi={selectedApk.abi}
-                        onSelect={setSelectedAbi}
-                        headingId="abi-selector-heading"
-                      />
-
+                          {versionLabel}
+                        </h2>
+                        <MorphingStatusPill icon="new_releases" text="Latest" tone="primary" filled />
+                        {latestRelease.prerelease && (
+                          <MorphingStatusPill text="Pre-release" tone="tertiary" />
+                        )}
+                      </div>
+                      <p className="mt-2 text-sm leading-relaxed text-on-surface-variant sm:text-base">
+                        {isDownloadsLoading
+                          ? "Loading download total from GitHub"
+                          : isDownloadsError
+                            ? "GitHub download counts could not be loaded"
+                            : "Total APK downloads across published releases, live from GitHub"}
+                      </p>
                     </div>
 
-                    {/* One filled accent per viewport: the download. The
-                        GitHub release link is a quiet tonal button that
-                        never competes with it. */}
-                    <div className="mt-8 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center">
-                      <ToolzExpressiveButton asChild size="lg" glass className="w-full sm:w-auto">
-                        <a href={selectedApk.downloadUrl}>
-                          <Symbol name="download" size={20} filled className="shrink-0" />
-                          <span>{primaryLabel}</span>
-                        </a>
-                      </ToolzExpressiveButton>
-                      <ToolzTonalExpressiveButton asChild size="lg" glass className="w-full sm:w-auto">
-                        <a
-                          href={latestRelease.html_url || RELEASES_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <span>GitHub release {versionLabel}</span>
-                          <Symbol name="open_in_new" size={18} />
-                        </a>
-                      </ToolzTonalExpressiveButton>
+                    <div className="min-w-0 lg:text-right">
+                      <p className="font-display text-on-surface">
+                        {isDownloadsLoading ? (
+                          <span className="block text-[clamp(2.5rem,9vw,4.25rem)] font-extrabold leading-none tracking-tight opacity-70">
+                            Counting
+                          </span>
+                        ) : isDownloadsError ? (
+                          <span className="block text-[clamp(2rem,8vw,3.5rem)] font-extrabold leading-none tracking-tight opacity-70">
+                            Unavailable
+                          </span>
+                        ) : (
+                          <>
+                            <span className="sr-only">
+                              {totalDownloads.toLocaleString()} total downloads
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className="block text-[clamp(3rem,11vw,5.25rem)] font-extrabold leading-none tracking-tight tabular-nums text-primary-ink"
+                            >
+                              <DownloadCounter value={totalDownloads || 0} duration={2.2} />
+                            </span>
+                          </>
+                        )}
+                      </p>
                     </div>
-                  </>
-                ) : (
-                  <div className="mt-9 flex flex-col gap-4 rounded-[24px] bg-surface-container p-5 sm:mt-11 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-                    <p className="max-w-md text-sm leading-relaxed text-on-surface-variant sm:text-base">
-                      No APK downloads in this release. Published builds for
-                      this release may be listed on GitHub.
-                    </p>
-                    <m.a
-                      href={latestRelease.html_url || RELEASES_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      whileTap={reduceMotion ? undefined : { scale: 0.96 }}
-                      transition={PRESS_SPRING}
-                      className={`inline-flex min-h-[56px] shrink-0 items-center justify-center gap-2 rounded-full bg-surface-container-high px-5 py-3 text-sm font-semibold text-on-surface no-underline [@media(hover:hover)]:hover:bg-surface-container-highest ${FOCUS_RING}`}
-                    >
-                      <span>GitHub release {versionLabel}</span>
-                      <Symbol name="open_in_new" size={18} />
-                    </m.a>
                   </div>
-                )}
+
+                  {/* Real derived release metrics */}
+                  <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-3.5">
+                    <ExpressiveMetricTile
+                      icon="sell"
+                      label="Current version"
+                      value={versionLabel}
+                    />
+                    <ExpressiveMetricTile
+                      icon="memory"
+                      label="APK builds"
+                      value={latestApks.length}
+                    />
+                    <ExpressiveMetricTile
+                      icon="history"
+                      label="Releases"
+                      value={safeReleases.length}
+                    />
+                    <ExpressiveMetricTile
+                      icon="download"
+                      label="This release"
+                      value={apkDownloadTotal(latestRelease).toLocaleString()}
+                    />
+                  </div>
+
+                  {selectedApk ? (
+                    <>
+                      <ExpressiveSectionHeader
+                        as="h3"
+                        id="abi-selector-heading"
+                        title="Choose your APK build"
+                        subtitle={`Detected architecture: ${detectedAbi || "Select below"}`}
+                        leadingIcon="developer_board"
+                        accent
+                        className="mt-8 px-0 sm:mt-9"
+                      />
+                      <div className="mt-3 sm:mt-4">
+                        <AbiSelector
+                          apks={latestApks}
+                          detectedAbi={detectedAbi}
+                          selectedAbi={selectedApk.abi}
+                          onSelect={setSelectedAbi}
+                          headingId="abi-selector-heading"
+                        />
+                      </div>
+
+                      <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center">
+                        <ToolzExpressiveButton asChild size="lg" glass className="w-full sm:w-auto">
+                          <a href={selectedApk.downloadUrl}>
+                            <Symbol name="download" size={20} filled className="shrink-0" />
+                            <span>{primaryLabel}</span>
+                          </a>
+                        </ToolzExpressiveButton>
+                        <ToolzTonalExpressiveButton asChild size="lg" glass className="w-full sm:w-auto">
+                          <a
+                            href={latestRelease.html_url || RELEASES_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <span>GitHub release {versionLabel}</span>
+                            <Symbol name="open_in_new" size={18} />
+                          </a>
+                        </ToolzTonalExpressiveButton>
+                      </div>
+                    </>
+                  ) : (
+                    <ExpressiveInfoBanner
+                      className="mt-8"
+                      tone="info"
+                      icon="info"
+                      title="No APK downloads in this release"
+                      message="Published builds for this release may be listed directly on GitHub."
+                      action={
+                        <ToolzTonalExpressiveButton asChild size="sm">
+                          <a
+                            href={latestRelease.html_url || RELEASES_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <span>GitHub release {versionLabel}</span>
+                            <Symbol name="open_in_new" size={16} />
+                          </a>
+                        </ToolzTonalExpressiveButton>
+                      }
+                    />
+                  )}
                 </section>
               </ExpressiveCard>
             </ExpressiveReveal>
 
-            {/* Latest changelog as its own expandable tonal block under the
-                hero. Inner padding matches the hero so both surfaces share
-                one text edge, and the smaller gap above it groups it with
-                the download decision instead of the sections below. */}
             {latestRelease.body && (
-              <ExpressiveReveal delay={0.06} className="mt-6 min-w-0 sm:mt-8">
-                <ExpressiveCard shape="largeIncreased" className="px-6 py-6 sm:px-8 sm:py-7 lg:px-12">
-                  <section aria-labelledby={latestChangelogButtonId}>
-                  <button
-                    type="button"
-                    id={latestChangelogButtonId}
-                    aria-expanded={latestChangelogOpen}
-                    aria-controls={latestChangelogId}
-                    onClick={() => setLatestChangelogOpen((value) => !value)}
-                    className={`flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[16px] text-left ${FOCUS_RING}`}
-                  >
-                    <span className="m3-headline-small text-on-surface">
-                      Changelog for {versionLabel}
+              <ExpressiveReveal delay={0.06} className="mt-6 min-w-0">
+                <ExpressiveDisclosure
+                  asCard
+                  shape="extraLarge"
+                  headingTag="h2"
+                  summaryClassName="px-6 py-5 sm:px-8"
+                  contentClassName="px-4 pb-5 sm:px-6 sm:pb-6"
+                  summary={
+                    <span className="flex items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-surface-container-high text-primary-ink"
+                      >
+                        <Symbol name="article" size={20} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="m3-title-large m3-title-large-emphasized block text-on-surface">
+                          Changelog for {versionLabel}
+                        </span>
+                        <span className="m3-body-small block text-on-surface-variant">
+                          Expand to read release notes
+                        </span>
+                      </span>
                     </span>
-                    <m.span
-                      aria-hidden="true"
-                      initial={false}
-                      animate={{ rotate: latestChangelogOpen ? 180 : 0 }}
-                      transition={reduceMotion ? { duration: 0 } : DASH_MOTION.fast}
-                      className="grid h-10 w-10 shrink-0 place-items-center text-on-surface-variant"
-                    >
-                      <Symbol name="expand_more" size={22} />
-                    </m.span>
-                  </button>
-                  <ChangelogExpander
-                    id={latestChangelogId}
-                    open={latestChangelogOpen}
-                    labelledBy={latestChangelogButtonId}
+                  }
+                >
+                  <ExpressiveCard
+                    compactGlass
+                    shape="large"
+                    className="bg-surface-container/75 p-5 sm:p-6"
                   >
                     <div className="max-w-[46rem]">
                       <ChangelogView raw={latestRelease.body} />
                     </div>
-                  </ChangelogExpander>
-                  </section>
-                </ExpressiveCard>
+                  </ExpressiveCard>
+                </ExpressiveDisclosure>
               </ExpressiveReveal>
             )}
 
-            {/* Below the hero: history in the left column, details ledger
-                as a sticky right rail on desktop. */}
-            <div className="mt-10 flex flex-col gap-10 sm:mt-14 sm:gap-12 lg:mt-16 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-12 lg:gap-y-12">
+            <div className="mt-10 flex flex-col gap-8 sm:mt-12 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-x-8 lg:gap-y-10">
               <ExpressiveReveal delay={0.06} className="min-w-0 lg:col-start-1 lg:row-start-1">
                 <InstallGuidance minSdk={minSdk} />
               </ExpressiveReveal>
@@ -390,41 +384,39 @@ const Downloads = () => {
                   className="min-w-0 lg:col-start-1 lg:row-start-2"
                 >
                   <section aria-labelledby="previous-releases-heading">
-                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                      <h2
-                        id="previous-releases-heading"
-                        className="m3-headline-small m3-headline-small-emphasized text-on-surface"
-                      >
-                        Previous releases
-                      </h2>
-                      <m.a
-                        href={RELEASES_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        whileTap={reduceMotion ? undefined : { scale: 0.96 }}
-                        transition={PRESS_SPRING}
-                        className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-surface-container px-4 py-2 text-sm font-medium text-on-surface no-underline [@media(hover:hover)]:hover:bg-surface-container-high ${FOCUS_RING}`}
-                      >
-                        <span>All releases on GitHub</span>
-                        <Symbol name="open_in_new" size={16} />
-                      </m.a>
-                    </div>
-                    <div className="mt-6 divide-y divide-outline-variant/40 border-y border-outline-variant/40">
+                    <ExpressiveSectionHeader
+                      id="previous-releases-heading"
+                      title="Previous releases"
+                      subtitle={`${previousReleases.length} archived ${previousReleases.length === 1 ? "release" : "releases"}`}
+                      leadingIcon="history"
+                      accent
+                      className="mb-3 px-1"
+                      trailing={
+                        <ToolzExpressiveTextButton asChild size="sm">
+                          <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
+                            <span>All releases</span>
+                            <Symbol name="open_in_new" size={16} />
+                          </a>
+                        </ToolzExpressiveTextButton>
+                      }
+                    />
+                    <ExpressiveCard
+                      shape="extraLarge"
+                      className="divide-y divide-outline-variant/35"
+                    >
                       {previousReleases.map((release) => (
                         <ReleaseHistoryRow
                           key={release.tag_name}
                           tagName={release.tag_name}
                           isPrerelease={release.prerelease}
-                          publishedLabel={formatPublishedLabel(
-                            release.published_at
-                          )}
+                          publishedLabel={formatPublishedLabel(release.published_at)}
                           totalHits={apkDownloadTotal(release)}
                           apks={mapAssetsToApks(release.assets ?? [])}
                           body={release.body ?? ""}
                           detectedAbi={detectedAbi}
                         />
                       ))}
-                    </div>
+                    </ExpressiveCard>
                   </section>
                 </ExpressiveReveal>
               )}

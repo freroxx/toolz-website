@@ -1,10 +1,12 @@
-import { useId, useState } from "react";
-import { m, useReducedMotion } from "framer-motion";
 import ChangelogView from "@/components/landing/ChangelogView";
 import { Symbol } from "@/components/ui/Symbol";
+import {
+  ExpressiveCard,
+  ExpressiveDisclosure,
+  ExpressiveSectionHeader,
+  MorphingStatusPill,
+} from "@/components/toolz";
 import { ABI_HINT, formatApkSize, type ApkAsset } from "@/lib/release";
-import { DASH_MOTION, PRESS_SPRING } from "@/lib/motion";
-import { ChangelogExpander } from "./ChangelogExpander";
 import { FOCUS_RING } from "./styles";
 
 interface ReleaseHistoryRowProps {
@@ -28,12 +30,6 @@ export function ReleaseHistoryRow({
   body,
   detectedAbi,
 }: ReleaseHistoryRowProps) {
-  const [open, setOpen] = useState(false);
-  const reduceMotion = useReducedMotion();
-  const rawId = useId();
-  const regionId = `release-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const buttonId = `${regionId}-button`;
-
   const meta = [
     publishedLabel,
     apks.length > 0
@@ -46,46 +42,33 @@ export function ReleaseHistoryRow({
 
   return (
     <article>
-      <h3 className="min-w-0">
-        <button
-          type="button"
-          id={buttonId}
-          aria-expanded={open}
-          aria-controls={regionId}
-          onClick={() => setOpen((value) => !value)}
-          className={`flex min-h-[76px] w-full items-center gap-4 px-5 py-4 text-left sm:px-6 sm:py-5 [@media(hover:hover)]:hover:bg-surface-container ${FOCUS_RING}`}
-        >
-          <span className="min-w-0 flex-1">
+      <ExpressiveDisclosure
+        headingTag="h3"
+        summaryClassName="min-h-[76px] rounded-none px-5 py-4 sm:px-6 sm:py-5"
+        contentClassName="px-4 pb-5 pt-0 sm:px-6 sm:pb-6"
+        summary={
+          <span className="block min-w-0">
             <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-              <span className="m3-headline-medium m3-headline-medium-emphasized min-w-0 text-on-surface [overflow-wrap:anywhere]">
+              <span className="m3-headline-small m3-headline-small-emphasized min-w-0 text-on-surface [overflow-wrap:anywhere]">
                 {tagName}
               </span>
               {isPrerelease && (
-                <span className="m3-label-medium m3-label-medium-emphasized inline-flex h-6 shrink-0 items-center rounded-full bg-tertiary-container px-2.5 text-on-tertiary-container">
-                  Pre-release
-                </span>
+                <MorphingStatusPill text="Pre-release" tone="tertiary" />
               )}
             </span>
             {meta && (
-              <span className="m3-body-small mt-1.5 block truncate tabular-nums text-on-surface-variant">
+              <span className="m3-body-small mt-1 block truncate tabular-nums text-on-surface-variant">
                 {meta}
               </span>
             )}
           </span>
-          <m.span
-            aria-hidden="true"
-            initial={false}
-            animate={{ rotate: open ? 180 : 0 }}
-            transition={reduceMotion ? { duration: 0 } : DASH_MOTION.fast}
-            className="shrink-0 text-on-surface-variant"
-          >
-            <Symbol name="expand_more" size={24} />
-          </m.span>
-        </button>
-      </h3>
-
-      <ChangelogExpander id={regionId} open={open} labelledBy={buttonId}>
-        <div>
+        }
+      >
+        <ExpressiveCard
+          compactGlass
+          shape="large"
+          className="bg-surface-container/75 p-4 sm:p-5"
+        >
           {apks.length > 0 ? (
             <ul className="grid gap-3 sm:grid-cols-2 sm:gap-3.5">
               {apks.map((asset) => {
@@ -101,40 +84,34 @@ export function ReleaseHistoryRow({
                   .join(" · ");
                 return (
                   <li key={asset.abi} className="min-w-0">
-                    <m.a
+                    <a
                       href={asset.downloadUrl}
-                      whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-                      transition={PRESS_SPRING}
                       aria-label={`Download Toolz ${tagName} APK (${asset.abi}${
                         assetMeta ? `, ${assetMeta}` : ""
                       })${recommended ? ", recommended for this device" : ""}`}
-                      className={`shape-morph-fast flex min-h-[76px] items-center justify-between gap-3 rounded-[20px] px-4 py-4 no-underline active:rounded-[12px] sm:px-5 ${FOCUS_RING} ${
+                      className={`shape-morph-fast flex min-h-[76px] items-center justify-between gap-3 rounded-[20px] px-4 py-3.5 no-underline transition-[background-color,border-radius,transform] duration-200 active:scale-[0.98] active:rounded-[12px] motion-reduce:transition-none motion-reduce:active:scale-100 sm:px-5 ${FOCUS_RING} ${
                         recommended
-                          ? "bg-primary-container"
-                          : "bg-surface-container-high [@media(hover:hover)]:hover:bg-surface-container-highest"
+                          ? "border border-primary/50 bg-primary-container text-on-primary-container [@media(hover:hover)]:hover:brightness-[1.03]"
+                          : "toolz-glass-compact text-on-surface [@media(hover:hover)]:hover:bg-surface-container-highest"
                       }`}
                     >
                       <span className="min-w-0">
-                        <span
-                          className={`m3-title-medium m3-title-medium-emphasized flex flex-wrap items-center gap-x-2.5 gap-y-1.5 ${
-                            recommended
-                              ? "text-on-primary-container"
-                              : "text-on-surface"
-                          }`}
-                        >
+                        <span className="m3-title-medium m3-title-medium-emphasized flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="break-all">{asset.abi}</span>
                           {recommended && (
-                            <span className="m3-label-medium m3-label-medium-emphasized inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2.5 py-1 leading-none text-on-primary">
-                              <Symbol name="check" size={12} />
-                              Recommended
-                            </span>
+                            <MorphingStatusPill
+                              icon="check"
+                              text="Recommended"
+                              tone="primary"
+                              filled
+                            />
                           )}
                         </span>
                         {assetMeta && (
                           <span
                             className={`m3-body-small mt-1 block tabular-nums ${
                               recommended
-                                ? "text-on-primary-container"
+                                ? "text-on-primary-container opacity-90"
                                 : "text-on-surface-variant"
                             }`}
                           >
@@ -144,15 +121,15 @@ export function ReleaseHistoryRow({
                       </span>
                       <span
                         aria-hidden="true"
-                        className={`grid h-11 w-11 shrink-0 place-items-center ${
+                        className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${
                           recommended
-                            ? "rounded-full bg-primary text-on-primary"
-                            : "text-on-surface-variant"
+                            ? "bg-primary text-on-primary"
+                            : "bg-surface-container-high text-on-surface-variant"
                         }`}
                       >
-                        <Symbol name="download" size={20} />
+                        <Symbol name="download" size={18} filled={recommended} />
                       </span>
-                    </m.a>
+                    </a>
                   </li>
                 );
               })}
@@ -164,15 +141,18 @@ export function ReleaseHistoryRow({
           )}
 
           {body && (
-            <div className="mt-8">
-              <p className="m3-title-small m3-title-small-emphasized mb-3 text-on-surface">
-                Changelog
-              </p>
+            <div className="mt-6 border-t border-outline-variant/30 pt-4">
+              <ExpressiveSectionHeader
+                as="div"
+                title="Changelog"
+                leadingIcon="article"
+                className="mb-2 px-0"
+              />
               <ChangelogView raw={body} />
             </div>
           )}
-        </div>
-      </ChangelogExpander>
+        </ExpressiveCard>
+      </ExpressiveDisclosure>
     </article>
   );
 }
