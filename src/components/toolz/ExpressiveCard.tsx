@@ -1,6 +1,6 @@
 import { forwardRef, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { glassSurfaceClass, useToolzGlass, type GlassVariant } from "./glass";
+import { glassSurfaceClass, useToolzGlass, type GlassVariant } from "./glass-utils";
 import { EXPRESSIVE_SHAPES, TOOLZ_FOCUS_RING, type ExpressiveShapeKey } from "./tokens";
 
 export interface ExpressiveCardProps extends ComponentPropsWithoutRef<"div"> {

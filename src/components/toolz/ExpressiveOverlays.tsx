@@ -3,7 +3,7 @@ import { m } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Symbol } from "@/components/ui/Symbol";
 import { ExpressiveCard } from "./ExpressiveCard";
-import { ToolzExpressiveButton } from "./ExpressiveButtons";
+import { ToolzExpressiveButton, ToolzExpressiveTextButton } from "./ExpressiveButtons";
 import { ExpressiveContainedLoadingIndicator } from "./ExpressiveProgress";
 import { DASH_MOTION, useToolzReducedMotion } from "./motion";
 import {
@@ -337,13 +337,13 @@ export function ExpressiveAlertDialog({
         {(onConfirm || cancelLabel) && (
           <div className="mt-6 flex flex-wrap justify-end gap-2">
             {cancelLabel && (
-              <button
-                type="button"
+              <ToolzExpressiveTextButton
+                size="sm"
                 onClick={() => onOpenChange(false)}
-                className="min-h-[44px] rounded-full px-4 text-sm font-semibold text-on-surface-variant hover:bg-surface-container-highest hover:text-on-surface"
+                className="text-on-surface-variant"
               >
                 {cancelLabel}
-              </button>
+              </ToolzExpressiveTextButton>
             )}
             {onConfirm && (
               <ToolzExpressiveButton
