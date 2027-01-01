@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { Symbol } from '@/components/ui/Symbol';
+import { ExpressiveContainedLoadingIndicator, MorphingStatusPill } from '@/components/toolz';
 import { m as motion } from 'framer-motion';
 import { ENTRANCE_SPRING } from '@/lib/motion';
 import { Button } from '@/components/ui/button';
@@ -53,13 +54,8 @@ function skinFingerprint(s: SkinItem): string {
 }
 
 function Chip({ children, tone = 'default' }: { children: React.ReactNode; tone?: 'default' | 'green' | 'amber' | 'blue' }) {
-  const tones: Record<string, string> = {
-    default: 'bg-[hsl(var(--md-surface-container-high))] text-[hsl(var(--md-on-surface-variant))]',
-    green: 'bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]',
-    amber: 'bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]',
-    blue: 'bg-[hsl(var(--md-primary-container))] text-[hsl(var(--md-on-primary-container))]',
-  };
-  return <span className={`max-w-full break-words rounded-full px-2 py-0.5 text-[11px] font-semibold leading-tight ${tones[tone]}`}>{children}</span>;
+  const mappedTone = tone === 'green' ? 'secondary' : tone === 'amber' ? 'tertiary' : tone === 'blue' ? 'primary' : 'neutral';
+  return <MorphingStatusPill text={children} tone={mappedTone} className="max-w-full break-words px-2 py-0.5 text-[11px]" />;
 }
 
 function Swatch({ color, label }: { color: string; label: string }) {
@@ -165,7 +161,7 @@ export default function AdminSkins() {
     return (
       <div className="mx-auto flex min-h-[70vh] w-full max-w-md items-center justify-center px-4">
         <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-          <Symbol name="progress_activity" size={24} className="animate-spin text-[hsl(var(--md-primary))]" />
+          <ExpressiveContainedLoadingIndicator size={44} label="" />
           <p role="status" className="text-sm leading-snug text-[hsl(var(--md-on-surface-variant))]">Checking session. If this takes more than a few seconds, reload the page and sign in again.</p>
         </div>
       </div>

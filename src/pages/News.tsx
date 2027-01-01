@@ -8,12 +8,14 @@ import { Symbol } from "@/components/ui/Symbol";
 import { NewsBody } from "@/components/news/NewsBody";
 import {
   ExpressiveCard,
+  ExpressiveContainedLoadingIndicator,
   ExpressiveShapeMorphChip,
   ExpressiveStateSurface,
   FadingEdgeScroll,
   MorphingStatusPill,
   ToolzExpressiveButton,
   ToolzOutlinedExpressiveButton,
+  ToolzWavyLinearProgressIndicator,
 } from "@/components/toolz";
 
 /** Cover image with reserved space; hides itself if the host is unreachable. */
@@ -147,28 +149,19 @@ const News = () => {
 
         <div className="mt-5 sm:mt-6">
           {isLoading ? (
-            <>
-              <p className="sr-only">Loading announcements</p>
-              <div
-                className="divide-y divide-outline-variant/40 overflow-hidden rounded-[28px] border border-outline-variant/55 bg-surface-container-low"
-                aria-hidden="true"
-              >
-                {[0, 1, 2].map((n) => (
-                  <div key={n} className="space-y-3 p-6 sm:p-8">
-                    <div className="flex items-center justify-between">
-                      <div className="h-6 w-16 animate-pulse rounded-full bg-surface-container-high" />
-                      <div className="h-4 w-20 animate-pulse rounded-full bg-surface-container-high" />
-                    </div>
-                    <div className="h-6 w-2/3 animate-pulse rounded-full bg-surface-container-high" />
-                    <div className="space-y-2 pt-1">
-                      <div className="h-4 w-full animate-pulse rounded-full bg-surface-container-high" />
-                      <div className="h-4 w-5/6 animate-pulse rounded-full bg-surface-container-high" />
-                      <div className="h-4 w-3/5 animate-pulse rounded-full bg-surface-container-high" />
-                    </div>
-                  </div>
-                ))}
+            <ExpressiveCard
+              shape="extraLarge"
+              role="status"
+              className="flex flex-col items-center gap-4 px-6 py-16 text-center"
+            >
+              <ExpressiveContainedLoadingIndicator size={48} label="" />
+              <p className="m3-title-medium m3-title-medium-emphasized text-on-surface">
+                Loading announcements
+              </p>
+              <div className="w-full max-w-xs">
+                <ToolzWavyLinearProgressIndicator ariaLabel="Loading announcements" height={6} />
               </div>
-            </>
+            </ExpressiveCard>
           ) : isError ? (
             <ExpressiveStateSurface
               isError

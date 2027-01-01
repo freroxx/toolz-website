@@ -1,8 +1,15 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import {
+  ExpressiveContainedLoadingIndicator,
+  ExpressiveDisclosure,
+  ExpressiveInfoBanner,
+  MorphingStatusPill,
+} from '@/components/toolz';
+import { Button } from '@/components/ui/button';
+import { useEffect } from 'react';
 import { Symbol } from '@/components/ui/Symbol';
 import { m as motion, AnimatePresence } from 'framer-motion';
 import { ENTRANCE_SPRING } from '@/lib/motion';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useNewsAdmin } from '@/hooks/useNewsAdmin';
 import type { NewsItem } from '@/lib/news-schema';
@@ -25,56 +32,41 @@ import { appManifest } from '@/lib/tools-catalog';
  * pattern (valid HTML, one tab stop); chevron mirrors the open state.
  */
 function AuditSection({ count, children }: { count: number; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const panelId = `news-audit-panel-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   return (
     <section className="mt-6 sm:mt-8">
-      <h2>
-        <button
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-          aria-controls={panelId}
-          className="flex min-h-11 w-full items-center gap-3 rounded-xl py-2 pl-2 pr-3 text-left transition-colors hover:bg-[hsl(var(--md-surface-container-low))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--md-primary))] sm:min-h-9"
-        >
-          <Symbol
-            name="expand_more"
-            size={18}
-            className={`shrink-0 text-[hsl(var(--md-on-surface-variant))] transition-transform ${open ? '' : '-rotate-90'}`}
-          />
-          <span className="font-extrabold">Audit log</span>
-          <span className="rounded-full bg-[hsl(var(--md-surface-container-high))] px-2 py-0.5 text-xs tabular-nums text-[hsl(var(--md-on-surface-variant))]">{count}</span>
-          {!open && (
-            <span className="ml-auto hidden text-xs text-[hsl(var(--md-on-surface-variant))] sm:inline">Login, publish and edit history: last 90 days</span>
-          )}
-        </button>
-      </h2>
-      {open ? <div id={panelId} className="mt-3">{children}</div> : null}
+      <ExpressiveDisclosure
+        asCard
+        compactGlass
+        shape="extraLarge"
+        headingTag="h2"
+        summary={
+          <span className="flex items-center gap-2.5">
+            <span className="font-extrabold text-on-surface">Audit log</span>
+            <MorphingStatusPill text={count} tone="neutral" />
+            <span className="ml-auto hidden text-xs text-on-surface-variant sm:inline">
+              Login, publish and edit history: last 90 days
+            </span>
+          </span>
+        }
+      >
+        {children}
+      </ExpressiveDisclosure>
     </section>
   );
 }
 
 /**
- * Consolidated M3 notice banner. Tones come straight from Material roles:
- * ok → secondary container (positive), warn → tertiary container, error →
- * error container, info → surface container high. Enters with one spring.
+ * Consolidated M3 notice banner backed by ExpressiveInfoBanner.
  */
 function Notice({ tone = 'info', children }: { tone?: 'ok' | 'warn' | 'error' | 'info'; children: ReactNode }) {
-  const styles: Record<string, string> = {
-    ok: 'border-[hsl(var(--md-secondary-container))] bg-[hsl(var(--md-secondary-container))] text-[hsl(var(--md-on-secondary-container))]',
-    warn: 'border-[hsl(var(--md-tertiary-container))] bg-[hsl(var(--md-tertiary-container))] text-[hsl(var(--md-on-tertiary-container))]',
-    error: 'border-[hsl(var(--md-error-container))] bg-[hsl(var(--md-error-container))] text-[hsl(var(--md-on-error-container))]',
-    info: 'border-[hsl(var(--md-outline-variant))] bg-[hsl(var(--md-surface-container-high))] text-[hsl(var(--md-on-surface))]',
-  };
+  const mappedTone = tone === 'ok' ? 'secondary' : tone === 'warn' ? 'tertiary' : tone === 'error' ? 'error' : 'info';
   return (
-    <motion.div
-      initial={{ opacity: 0, y: -6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={ENTRANCE_SPRING}
+    <ExpressiveInfoBanner
+      tone={mappedTone}
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`mb-3 break-words rounded-xl border px-4 py-3 text-[13px] font-semibold leading-snug ${styles[tone]}`}
-    >
-      {children}
-    </motion.div>
+      message={children}
+      className="mb-3 break-words text-[13px] font-semibold"
+    />
   );
 }
 
@@ -233,7 +225,7 @@ export default function AdminNews() {
     return (
       <div className="mx-auto flex min-h-[70vh] w-full max-w-md items-center justify-center px-4">
         <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-          <Symbol name="progress_activity" size={24} className="animate-spin text-[hsl(var(--md-primary))]" />
+          <ExpressiveContainedLoadingIndicator size={44} label="" />
           <p role="status" className="text-sm leading-snug text-[hsl(var(--md-on-surface-variant))]">Checking session. If this takes more than a few seconds, reload the page and sign in again.</p>
         </div>
       </div>
