@@ -1,5 +1,6 @@
 import type { Redis } from '@upstash/redis';
 import { bucketIp } from './http.js';
+import { incrWithExpire } from './redis-utils.js';
 
 export async function rateLimited(
   redis: Redis | null,
@@ -12,10 +13,7 @@ export async function rateLimited(
   try {
     const bucket = Math.floor(Date.now() / (windowSeconds * 1000));
     const key = `rl:${route}:${bucketIp(ip)}:${bucket}`;
-    const count = await redis.incr(key);
-    if (count === 1) {
-      await redis.expire(key, windowSeconds + 30).catch(() => {});
-    }
+    const count = await incrWithExpire(redis, key, windowSeconds + 30);
     return count > limit;
   } catch {
     return false;
@@ -47,10 +45,7 @@ export async function recordAuthFailure(
   if (!redis) return 0;
   try {
     const k = `auth:fail:${scope}:${bucketIp(ip)}`;
-    const n = await redis.incr(k);
-    if (n === 1) {
-      await redis.expire(k, LOCKOUT_TTL_SEC).catch(() => {});
-    }
+    const n = await incrWithExpire(redis, k, LOCKOUT_TTL_SEC);
     return n;
   } catch {
     return 0;

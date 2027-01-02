@@ -12,6 +12,7 @@ import {
   type CatalogDevice,
 } from './gsmarena.js';
 import { sendError, sendJson } from './http.js';
+import { isScraperDailyBudgetExhausted } from './scraper-keys.js';
 import { randomUUID } from 'node:crypto';
 
 // Device Finder bot actions (restored device-bot console, modernized).
@@ -338,8 +339,12 @@ export async function handleBotAction(
         } else {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), SINGLE_FETCH_TIMEOUT_MS);
+          const budgetExhausted = await isScraperDailyBudgetExhausted(redis);
           try {
-            const extraction = await extractDeviceSpecs(url, controller.signal, { redis });
+            const extraction = await extractDeviceSpecs(url, controller.signal, {
+              redis,
+              directOnly: budgetExhausted,
+            });
             if (!extraction.specifications || !hasEnoughSectionsLocal(extraction.specifications)) {
               result = 'failed';
               errorText = extraction.blocked

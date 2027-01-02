@@ -2,43 +2,135 @@
   "versionName": "1.1.8",
   "versionCode": 20,
   "sha256": "70e913a30c7c3d1c590f5cca17da65f7e8295468ef6befb15ea45c109657bba2",
-  "docsSha": "5baadf412f02c6f8a044796267a1889768dd1bf36bf1cd786ddc38ea99678ab0",
+  "docsSha": "392e2dc8a62596418af29bb843f330f99efb2347a443a0ddafe781b7459ccfb1",
   "screenshotSources": {
-    "notepad.jpg": {
+    "liquid-dashboard-dry-hands.jpg": {
+      "source": "1.jpg",
+      "sha256": "f5fc7908bc9d0e3d367fc1b9f092d73b82462c87dc8eeb5ae95c7368336e128a"
+    },
+    "expressive-dashboard.jpg": {
+      "source": "2.jpg",
+      "sha256": "a7b8d9a6ca6400921eb3dcbf24223a3b706204a027967917dc1e88aeca866d2d"
+    },
+    "expressive-now-playing-the-perfect-pair.jpg": {
+      "source": "3.jpg",
+      "sha256": "1957ede5c88ff0be1a4765b64aed4e9f9eb1bb4f233f220264291fb594e5c099"
+    },
+    "liquid-media-downloader.jpg": {
+      "source": "4.jpg",
+      "sha256": "cf01fdcaeaaea6c410e13500ea7d27c45dacd1379660b091161232b71eee45b2"
+    },
+    "expressive-music-lyrics.jpg": {
       "source": "5.jpg",
-      "sha256": "b27a71bb69891601b766b46a02cd34aaf92f9b142b3552d6c24d73ecb7a36123"
+      "sha256": "d4805f07df926675305665b936cf8a4c1d077ca4a02346d75554824eef770fac"
     },
-    "browser.jpg": {
+    "liquid-periodic-table.jpg": {
+      "source": "6.jpg",
+      "sha256": "3b4cb01b5584c6ed6f88ec54f6f2a0c767af65b77806a4a592eecb6502db841f"
+    },
+    "expressive-stopwatch.jpg": {
       "source": "7.jpg",
-      "sha256": "4da662036788cc9b9b364022e0d70658b1b28b598429342c9c5f8a57b6db4d68"
+      "sha256": "1945acd3e9e6f881b4a998a4d3488f362c67378f8cb2862cb9ce473e0d2949fc"
     },
-    "vault.jpg": {
+    "liquid-calculator.jpg": {
+      "source": "8.jpg",
+      "sha256": "8456be44a9b2581cd63da8f4dc9c5184ab2fe856660e5ead7e6b3ee206630415"
+    },
+    "expressive-focus-flow.jpg": {
+      "source": "9.jpg",
+      "sha256": "648b3bad6e73034cd651fcca8d6409983e920ff9bef00037bbcc1ee104017b1c"
+    },
+    "liquid-calendar.jpg": {
       "source": "10.jpg",
-      "sha256": "70716fec18a2d2051d5a5fa1293483fa8ad9209fced4c1c4399a055fb93c94cd"
+      "sha256": "e8099aad3f7947cf4251173bf5dc3139457cb877fca856e1d13033601ef6fc24"
     },
-    "focus-flow.jpg": {
+    "expressive-media-downloader.jpg": {
+      "source": "11.jpg",
+      "sha256": "22215b72be9a9851dfe2aa2da3ae759a9eb1fdba3264b3b5823b97cfe93fec56"
+    },
+    "liquid-device-info-my-device.jpg": {
+      "source": "12.jpg",
+      "sha256": "a7e3b87fc0117bbc091e20736ab14cd4d55bf1b70fa40dfff8c9b325314c5b06"
+    },
+    "expressive-music-library.jpg": {
+      "source": "13.jpg",
+      "sha256": "eb1de979343bfb6a8017462b9d2965eb10eb6da8f989795d895106dcee0408a6"
+    },
+    "liquid-voice-recorder.jpg": {
+      "source": "14.jpg",
+      "sha256": "cb269938d0d3374bdd3c799c1ce879299acbc44a1672c7e6a92ffb3f47039317"
+    },
+    "expressive-karaoke-mode.jpg": {
+      "source": "15.jpg",
+      "sha256": "22a7268528f7fc2ae077ef3cf0f8781f3bbae674d4ed4f05730eb038efaf1bd5"
+    },
+    "liquid-ai-assistant.jpg": {
       "source": "16.jpg",
-      "sha256": "ac87eed3f2172df75206a6f667504366c894e46ecb224995431da4ec74b09088"
+      "sha256": "873edeb4ba3f5c67cd482a89660d62a5a59ca9126267d15c020f2afe40c4cf08"
     },
-    "stopwatch.jpg": {
-      "source": "10.jpg",
-      "sha256": "70716fec18a2d2051d5a5fa1293483fa8ad9209fced4c1c4399a055fb93c94cd"
-    },
-    "whisper.jpg": {
-      "source": "18.jpg",
-      "sha256": "ecb158cf5cd75ac2aecb5d027134b76f5a1859296b7bcde34b2063a5bb932cce"
-    },
-    "lyrics.jpg": {
-      "source": "16.jpg",
-      "sha256": "ac87eed3f2172df75206a6f667504366c894e46ecb224995431da4ec74b09088"
-    },
-    "music.jpg": {
+    "liquid-sound-meter.jpg": {
       "source": "17.jpg",
-      "sha256": "3b832c5f78ed4c3aec81c71d2bd913df3cf673ab0f7a813db3b4971c9bcdc085"
+      "sha256": "f52ebae341d59772cf6300a5de2a7d95310b63f368b3d3c47c9cf740c810f2a7"
     },
-    "converter.jpg": {
+    "expressive-now-playing-getting-over-you.jpg": {
       "source": "18.jpg",
-      "sha256": "ecb158cf5cd75ac2aecb5d027134b76f5a1859296b7bcde34b2063a5bb932cce"
+      "sha256": "5db49ab52b33e32cec81fd48dd92cb7ef2037723003d0f15fd888425b230a2b6"
+    },
+    "liquid-password-vault.jpg": {
+      "source": "19.jpg",
+      "sha256": "222d6726f30632de1f52f18b0a23945e289e00a788945832eb104121d0a773d2"
+    },
+    "expressive-device-info-catalog.jpg": {
+      "source": "20.jpg",
+      "sha256": "25fbcfc8ca5a042b3bdf08c15d58d493014f4cb69af81f37c63f75efbbea35cd"
+    },
+    "liquid-app-forge.jpg": {
+      "source": "21.jpg",
+      "sha256": "15003db9da758920853ff4b14df20d0b79d170062852f3db258a15f7f8d57aae"
+    },
+    "expressive-fonts.jpg": {
+      "source": "22.jpg",
+      "sha256": "4b67414f5becd7fb0acafb1d436f6cf93477c4a118d731c8b0c0535b032bc37c"
+    },
+    "liquid-periodic-table-tools.jpg": {
+      "source": "23.jpg",
+      "sha256": "4831452e65ed044d7b834eb1c76468dd8d39747bdeef6903f76c22748dda8a07"
+    },
+    "expressive-track-details.jpg": {
+      "source": "24.jpg",
+      "sha256": "3109ae4a07966345967f9b302294edc49924cca5f15e13080f6136b20d5e4ea3"
+    },
+    "liquid-encrypter.jpg": {
+      "source": "25.jpg",
+      "sha256": "a2d56c8974bc38a414c770e71bcb63d99637b5e3adab7c2dddc359d0fcb7dbdf"
+    },
+    "expressive-lyrics-style.jpg": {
+      "source": "26.jpg",
+      "sha256": "f003674bf5efc85ed7e44ff445fc662389ef364970fa5273f0f149d170f22245"
+    },
+    "liquid-ai-settings.jpg": {
+      "source": "27.jpg",
+      "sha256": "8f8f2f567c5469f6c6e8350fce8eecb5fd9a04d888f7daa129ef666decb97192"
+    },
+    "liquid-background-remover.jpg": {
+      "source": "28.jpg",
+      "sha256": "a8c5c2556f5113c629df899d808bc23b54b1888488cb6439c039f21372e538f0"
+    },
+    "expressive-todo-tasks.jpg": {
+      "source": "29.jpg",
+      "sha256": "98db84654838ee141645c423981aa0cbb7e3d7bad3125d4646ebeba94780dc83"
+    },
+    "liquid-dashboard-focus.jpg": {
+      "source": "30.jpg",
+      "sha256": "55d74ad0edd4916ba02b43a2f141f0d97e203d4b132dddd0c9668b00a90e1230"
+    },
+    "liquid-device-info-catalog.jpg": {
+      "source": "31.jpg",
+      "sha256": "70700de9300204db5c0959fa3db3f4cc9eea4ecfb278a0f98f2c0ecd3cc5339e"
+    },
+    "expressive-notification-vault.jpg": {
+      "source": "32.jpg",
+      "sha256": "224bda0a9d3b737bd7dd86a188000e16e93707baf9f98bf746108c158338087b"
     }
   }
 }

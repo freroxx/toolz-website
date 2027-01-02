@@ -632,7 +632,8 @@ describe('lookupSpecByModel codename contradiction', () => {
     return `<html><body><h1 class="specs-phone-name-title">ZTE RedMagic Astra 2</h1><div id="specs-list"><table><tr><th>Misc</th></tr><tr><td class="ttl">Models</td><td class="nfo">NP06J</td></tr><tr><td class="ttl">Price</td><td class="nfo">500 EUR</td></tr><tr><td class="ttl">Rating</td><td class="nfo">8.1</td></tr></table></div></body></html>`;
   }
 
-  function installFetchStub() {
+    function installFetchStub() {
+    vi.stubEnv('ENABLE_GSMARENA_SITE_SEARCH', '1');
     let siteSearchCalls = 0;
     let deviceCalls = 0;
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
@@ -873,8 +874,10 @@ describe('writeSpecsCache', () => {
     expect(stored.search_query).toBe('Pixel 8');
     expect(fake.store.get('url_map:pixel 8')).toBe(PIXEL_URL);
     expect(fake.store.get('url_map:google pixel 8')).toBe(PIXEL_URL);
-    expect(fake.exByKey.get('url_map:pixel 8')).toBe(URL_MAP_TTL_SEC);
-    expect(fake.zsets.get('specs:index')?.get('google pixel 8|2001')).toBe(0);
+    const mapTtl = fake.exByKey.get('url_map:pixel 8') ?? 0;
+    expect(mapTtl).toBeGreaterThanOrEqual(Math.floor(URL_MAP_TTL_SEC * 0.9));
+    expect(mapTtl).toBeLessThanOrEqual(Math.ceil(URL_MAP_TTL_SEC * 1.1));
+    expect(fake.zsets.get('specs:index')?.get('google pixel 8|2001')).toBe(-2001);
     expect(fake.hashes.get('specs:index_names')?.get('2001')).toBe('Google Pixel 8');
   });
 
@@ -893,7 +896,7 @@ describe('writeSpecsCache', () => {
     const fake = new FakeRedis();
     const result = await writeSpecsCache(asRedis(fake), validPayload() as never, PIXEL_URL, { nx: true });
     expect(result.written).toBe(true);
-    expect(fake.zsets.get('specs:index')?.get('google pixel 8|2001')).toBe(0);
+    expect(fake.zsets.get('specs:index')?.get('google pixel 8|2001')).toBe(-2001);
     expect(fake.hashes.get('specs:index_names')?.get('2001')).toBe('Google Pixel 8');
   });
 
@@ -903,7 +906,7 @@ describe('writeSpecsCache', () => {
     fake.hashes.set('specs:index_names', new Map([['2001', 'Google Pixel 8 Old']]));
     await writeSpecsCache(asRedis(fake), validPayload() as never, PIXEL_URL);
     expect(fake.zsets.get('specs:index')?.has('google pixel 8 old|2001')).toBe(false);
-    expect(fake.zsets.get('specs:index')?.get('google pixel 8|2001')).toBe(0);
+    expect(fake.zsets.get('specs:index')?.get('google pixel 8|2001')).toBe(-2001);
     expect(fake.hashes.get('specs:index_names')?.get('2001')).toBe('Google Pixel 8');
   });
 });
@@ -1239,6 +1242,7 @@ describe('discoverViaGsmarenaSearch + codename lookup', () => {
   }
 
   function routedFetch() {
+    vi.stubEnv('ENABLE_GSMARENA_SITE_SEARCH', '1');
     return vi.fn(async (url: unknown) => {
       const u = String(url);
       if (u.includes('quicksearch')) {
@@ -1442,6 +1446,7 @@ describe('brand conflict guard and Nothing A059P regression', () => {
   });
 
   it('evicts a poisoned url_map:nothing a059p binding and resolves via site search', async () => {
+    vi.stubEnv('ENABLE_GSMARENA_SITE_SEARCH', '1');
     const fake = new FakeRedis();
     fake.store.set('url_map:nothing a059p', 'https://www.gsmarena.com/samsung-galaxy-a05-12548.php');
     fake.store.set(
@@ -1493,6 +1498,7 @@ describe('brand conflict guard and Nothing A059P regression', () => {
   });
 
   it('falls back to GSMArena site search when bare A059P heuristic contradicts Misc models', async () => {
+    vi.stubEnv('ENABLE_GSMARENA_SITE_SEARCH', '1');
     const fake = new FakeRedis();
     const catalogJson = JSON.stringify([
       { 1: 'Samsung', 2: 'Nothing' },
@@ -1528,6 +1534,7 @@ describe('brand conflict guard and Nothing A059P regression', () => {
       expect(fake.store.get('device:a059p')).toBe('Nothing Phone (3a) Pro');
     } finally {
       vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
     }
   });
 });

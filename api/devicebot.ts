@@ -1,6 +1,14 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Redis } from '@upstash/redis';
-import { applyPublicCors, clientIp, methodGuard, sendError, sendJson } from './_lib/http.js';
+import {
+  applyPublicCors,
+  clientIp,
+  methodGuard,
+  sendError,
+  sendJson,
+  sendJsonWithEtag,
+} from './_lib/http.js';
+import { mgetChunked } from './_lib/redis-utils.js';
 import {
   buildCatalogDeviceUrl,
   getRawCatalog,
@@ -14,6 +22,22 @@ import {
 import type { SpecPayload } from './_lib/gsmarena.js';
 import { sanitizeDeviceToken } from './_lib/validate.js';
 
+let cachedCatalogRef: unknown = null;
+let cachedCatalogById = new Map<string, CatalogDevice>();
+
+function getCatalogByIdMap(rawCatalog: unknown, entries: CatalogDevice[]): Map<string, CatalogDevice> {
+  if (rawCatalog !== null && rawCatalog === cachedCatalogRef && cachedCatalogById.size === entries.length) {
+    return cachedCatalogById;
+  }
+  const map = new Map<string, CatalogDevice>();
+  for (const entry of entries) {
+    const id = String(entry.devId);
+    if (id && !map.has(id)) map.set(id, entry);
+  }
+  cachedCatalogRef = rawCatalog;
+  cachedCatalogById = map;
+  return map;
+}
 const INDEX_EXAMPLES = [
   '/api/devicebot?q=Samsung Galaxy S24 Ultra',
   '/api/devicebot?q=SM-S928B&format=html',
@@ -290,11 +314,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     );
   }
 
-  const sanitized = hasId ? '' : sanitizeDeviceToken(rawQ);
-  if (!hasId && (!sanitized || sanitized.trim().length < 2)) {
+  const sanitizedRaw = hasId ? '' : sanitizeDeviceToken(rawQ);
+  if (!hasId && (!sanitizedRaw || sanitizedRaw.trim().length < 2)) {
     if (format === 'html') return sendHtmlError(res, 400, 'Invalid device query');
     return sendError(res, 400, 'Invalid device query');
   }
+  const sanitized = sanitizedRaw ?? '';
 
   let redis: Redis | null = null;
   if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
@@ -351,23 +376,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         : 0;
       const total = brandEntries.length;
       const page = brandEntries.slice(offset, offset + limit);
+      const cachedPayloads: Array<SpecPayload | null> = page.map(() => null);
+      if (redis && page.length > 0) {
+        try {
+          const keys = page.map((e) => `specs:url:${String(e.devId)}`);
+          const rawVals = await mgetChunked<unknown>(redis, keys, 100);
+          rawVals.forEach((cachedRaw, idx) => {
+            if (cachedRaw == null) return;
+            try {
+              const parsedCached =
+                typeof cachedRaw === 'string' ? JSON.parse(cachedRaw) : cachedRaw;
+              if (isValidPayload(parsedCached)) {
+                cachedPayloads[idx] = { ...parsedCached, cached: true };
+              }
+            } catch { /* treat unreadable entry as uncached */ }
+          });
+        } catch { /* fall through to per-entry enrichment */ }
+      }
       const devices: Array<Record<string, unknown>> = [];
       let enrichedThisRequest = 0;
       let consecutiveFailures = 0;
       let stopEnriching = false;
-      for (const entry of page) {
+      for (let i = 0; i < page.length; i += 1) {
+        const entry = page[i];
         const devId = String(entry.devId);
-        let enrichedPayload: SpecPayload | null = null;
-        if (redis) {
-          try {
-            const cachedRaw: unknown = await redis.get(`specs:url:${devId}`);
-            const parsedCached =
-              typeof cachedRaw === 'string' ? JSON.parse(cachedRaw) : cachedRaw;
-            if (isValidPayload(parsedCached)) {
-              enrichedPayload = { ...parsedCached, cached: true };
-            }
-          } catch { /* fall through to enrichment below */ }
-        }
+        let enrichedPayload: SpecPayload | null = cachedPayloads[i] ?? null;
         if (!enrichedPayload && !stopEnriching) {
           const elapsed = Date.now() - startTime;
           if (enrichedThisRequest >= 10 || elapsed > 12_000) {
@@ -446,9 +479,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let outcome: LookupOutcome;
     if (hasId) {
       const catalogRaw = await getRawCatalog(redis);
-      const entry = parseCatalogDevices(catalogRaw).find(
-        (d) => String(d.devId) === idValue,
-      );
+      const catalogEntries = parseCatalogDevices(catalogRaw);
+      const entry = getCatalogByIdMap(catalogRaw, catalogEntries).get(idValue);
       if (!entry) {
         const missTiming = Date.now() - startTime;
         if (format === 'html') {
@@ -487,11 +519,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (format === 'html') {
           return sendHtml(res, renderHitHtml(outcome.payload, timingMs));
         }
-        return sendJson(res, 200, {
+        const body = {
           ...outcome.payload,
           timing_ms: timingMs,
           cached: outcome.payload.cached ?? false,
-        });
+        };
+        if (outcome.payload.cached) {
+          sendJsonWithEtag(
+            req,
+            res,
+            200,
+            body,
+            'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400',
+            outcome.payload,
+          );
+          return;
+        }
+        return sendJson(res, 200, body);
       }
       case 'miss':
         if (format === 'html') {

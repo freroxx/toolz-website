@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { createHash } from 'node:crypto';
 
 export function clientIp(req: VercelRequest): string {
   // Prefer the edge-set x-real-ip; otherwise use the LAST X-Forwarded-For
@@ -53,6 +54,41 @@ export function bucketIp(ip: string): string {
   if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return String(ip).trim();
   const prefix = groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16));
   return `${prefix.join(':')}::/64`;
+}
+
+export function computeEtag(body: unknown): string {
+  const raw = typeof body === 'string' ? body : JSON.stringify(body);
+  const digest = createHash('sha256').update(raw).digest('hex').slice(0, 16);
+  return `"${digest}"`;
+}
+
+export function matchesIfNoneMatch(req: VercelRequest, etag: string): boolean {
+  const header = req.headers['if-none-match'];
+  const raw = Array.isArray(header) ? header.join(',') : header;
+  if (!raw) return false;
+  return raw
+    .split(',')
+    .map((part) => part.trim().replace(/^W\//, ''))
+    .some((tag) => tag === '*' || tag === etag);
+}
+
+export function sendJsonWithEtag(
+  req: VercelRequest,
+  res: VercelResponse,
+  status: number,
+  body: unknown,
+  cacheControl: string,
+  etagSource?: unknown,
+): void {
+  const etag = computeEtag(etagSource !== undefined ? etagSource : body);
+  res.setHeader('ETag', etag);
+  res.setHeader('Cache-Control', cacheControl);
+  if (status === 200 && matchesIfNoneMatch(req, etag)) {
+    res.status(304).end();
+    return;
+  }
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.status(status).json(body);
 }
 
 export function sendJson(

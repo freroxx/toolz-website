@@ -67,6 +67,15 @@ Query parameters:
 | `limit` | 200 (max 200) | Enriched page size |
 | `indexOffset` | 0 | Offset into the catalog index list |
 | `indexLimit` | none | Index page size. A present, parseable value enables the index segment; `0` returns `indexTotal` with zero entries (and forces `no-store`), which suits first specs-phase requests |
+| `action` | none | Optional folded action: `manifest`, `delta`, `batch`, `facets`, or `download` (keeps deployment at 10/12 Vercel Hobby functions) |
+
+Offline and sync actions on `/api/spec`:
+
+- `GET /api/spec?action=manifest`: returns the latest v2 snapshot manifest (schemaVersion, counts, GitHub Releases URLs for Tier 0 `identity`, Tier 1 `summary`, Tier 2 `full`, and per-brand bundles with SHA-256 checksums, plus delta endpoint). Cached with ETag/304.
+- `GET /api/spec?action=delta&since=<epochMsOrIso>&limit=500`: returns cached spec sheets updated after `since`, sorted oldest-first for incremental sync.
+- `GET /api/spec?action=batch&ids=13649,12771,...`: fetches up to 50 cached sheets in one `MGET`, returning `missingIds` for uncached entries (never scrapes).
+- `GET /api/spec?action=facets`: returns pre-computed brand counts and total catalog/enriched counts with ETag/304.
+- `GET /api/spec?action=download&devId=13649`: returns a single cached sheet as a downloadable JSON attachment.
 
 Response fields: `totalInRedis` (indexed sheet count), `count` and `total`
 (enriched segment), `offset`, `limit`, `query`, `autoEnriched` (whether this
@@ -113,7 +122,7 @@ model token, codename) to one device and returns its full spec payload.
 | Parameter | Meaning |
 |---|---|
 | `model` (required) | Name or codename, nonempty to 80 chars after trimming (a 1-char model enters lookup and usually 404s); URLs and HTML-shaped input are rejected with 400 |
-| `refresh=1` | Bypass cache reads and re-scrape (still writes the result back) |
+| `refresh=1` | Honored only for admin/cron callers (`CRON_SECRET` bearer, `SYNC_PASSWORD` header, or valid sync admin session cookie). Silently ignored for public callers so shipped apps continue to work without exposing paid scrapes |
 
 Matching is forgiving: case, spacing, compact forms (`galaxys24ultra`,
 `iphone16`), market names, and common codenames all resolve. Resolution
@@ -122,7 +131,7 @@ alt-name matches rank highest), then GSMArena site search. If a codename
 query resolves to a page whose Misc codes contradict the code, the
 endpoint returns 404 instead of the wrong device.
 
-Statuses: `200` payload, `400` invalid model, `404` device not found,
+Statuses: `200` payload (cached hits include `ETag` and `304 Not Modified` support), `400` invalid model, `404` device not found (now includes `suggestions`),
 `405` non-GET method, `429` rate limited, `500` internal failure,
 `502` extraction failed (body includes `url` and `timing_ms`).
 

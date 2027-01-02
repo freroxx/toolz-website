@@ -9,28 +9,46 @@ contracts live in the [API reference](api-reference.md).
 ## Source data
 
 - **Quicksearch catalog**: GSMArena's public quicksearch index (about
-  6,190 phones and tablets) provides `devId`, brand, model name,
+  6,244 phones and tablets, auto-discovered `quicksearch-<id>.jpg` with
+  default `quicksearch-83281.jpg`) provides `devId`, brand, model name,
   keywords, alt name, and image per device. It is cached in Redis for 7
-  days (`cache:gsm_quicksearch_catalog:<hash>`) with singleflight fetch
-  coalescing. Catalog rows are the identity authority for by-id lookups.
+  days (with 10% TTL jitter) under `cache:gsm_quicksearch_catalog:<hash>`
+  with singleflight fetch coalescing. Catalog rows are the identity
+  authority for by-id lookups.
+- **Google Play & MobileModels identity sync**: `sync-devices` pulls
+  Google Play's official UTF-16LE `supported_devices.csv` (preserving
+  `ro.product.device` codenames) with `pbakondy` JSON as fallback. The
+  scheduled GitHub Actions workflow (`scripts/build-specs-snapshot.mjs`)
+  combines quicksearch, Play CSV, `KHwang9883/MobileModels`, and optional
+  `sitemaps/phones.xml` (`ENABLE_SITEMAP_SYNC=1`) into immutable gzipped
+  **GitHub Releases** bundles (Tier 0 `identity`, Tier 1 `summary`,
+  Tier 2 `full`, and per-brand NDJSON) and publishes `catalog:manifest`
+  plus persistent `devmap:v2:*` and `codename:v2:*` dictionaries.
 - **Device pages**: spec sheets are parsed from GSMArena HTML tables
-  (section, key, value rows) by a Cheerio extractor. A page behind a
-  bot challenge is retried through the ScraperAPI proxy pool (below),
-  first plain, then with JS rendering on the same key.
+  (preserving `<br>` line breaks and continuation rows, plus `data-spec`
+  attributes into additive `meta`) by a Cheerio extractor. Challenged
+  pages rotate across configured ScraperAPI keys using smart escalation:
+  direct -> plain (1 credit) -> `premium=true` (10 credits) ->
+  `render=true&premium=true` (25 credits), with optional daily credit
+  budget tracking (`SCRAPER_DAILY_CREDIT_BUDGET`).
 
 ## Redis data model
 
 | Key | Contents |
 |---|---|
-| `specs:url:<devId>` | Full spec payload JSON for one device. The sheet store |
-| `specs:index` | Sorted set of `<matched_device.lower>\|<devId>` members, score 0 |
+| `specs:url:<devId>` | Full spec payload JSON + additive `meta` (`status`, `updatedAt`, `dict_v`, hardware summary). Status-aware refresh: `Rumored`/`Upcoming` refresh after 10d, `Available` after 180d, `Discontinued` persistent |
+| `specs:index` | Sorted set of `<matched_device.lower>\|<devId>` members, score `-Number(devId)` (stable newest-ID-first for `ZRANGE offset offset+limit-1`) |
+| `specs:enriched` | Set of enriched `devId`s for 1-command `SMISMEMBER` existence checks |
 | `specs:index_names` | Hash of devId to matched device name (rename cleanup) |
 | `specs:index:complete` | Marker set by the index backfill; gates the fast ZSET read path |
-| `url_map:<lowered query>` | Alias from a past successful query to a device page URL, 30 day TTL |
-| `device:<code.lower>` | Codename dictionary: model code to matched device name |
-| `device:codes:backfilled`, `device:codes:cursor` | Dictionary backfill progress |
-| `lock:specs:<name.lower>`, `lock:specs:id:<devId>` | Scrape locks in the lookup pipeline, 25 second TTL, token compared on release (the seeder's per-device lock of the same name pattern uses 15 seconds) |
-| `scraper:key:<fingerprint>` | ScraperAPI key health state (see pool section) |
+| `url_map:<lowered query>` | Alias from a past successful query to a device page URL, `30d ± 10%` jitter |
+| `devmap:v2:<code.lower>`, `codename:v2:<device.lower>` | Persistent (no TTL) collision-safe candidate arrays ranked by source authority (`gsm_misc > play_csv > mobile_models > heuristic`) |
+| `device:<code.lower>` | Legacy codename dictionary maintained during migration (`NX` on non-authoritative writes) |
+| `qmiss:<sha1>`, `codemiss:<code>` | Short-lived jittered negative markers (20m / 10m) avoiding repeated miss lookups |
+| `telemetry:misses` | Capped top-500 sorted set of unresolved user queries feeding admin visibility |
+| `catalog:manifest` | Latest GitHub Releases offline bundle manifest with SHA-256 checksums |
+| `lock:specs:id:<devId>` | Unified scrape lock across by-model (re-keyed post-discovery), by-id, seeder, and bot, 25s TTL with Upstash key-locking Lua release |
+| `scraper:key:<fingerprint>`, `scraper:credits:<YYYY-MM-DD>` | ScraperAPI key health state and daily credit usage counter (48h TTL) |
 
 Payload writes update the sheet, index member, name hash, alias
 mappings, and dictionary codenames together, with one wrinkle: NX

@@ -13,7 +13,23 @@ import { isAuthLocked, recordAuthFailure, clearAuthFailures } from './_lib/ratel
 import { seedSpecsHandler } from './_lib/seed-specs.js';
 import { handleBotAction } from './_lib/device-bot.js';
 import { handleScraperAction } from './_lib/scraper-keys.js';
-import { getRawCatalog, parseCatalogDevices, scanKeys } from './_lib/gsmarena.js';
+import {
+  discoverLatestQuicksearchUrl,
+  getRawCatalog,
+  parseCatalogDevices,
+} from './_lib/gsmarena.js';
+import {
+  CATALOG_MANIFEST_KEY,
+  CODENAME_PREFIX,
+  DEVMAP_PREFIX,
+  TELEMETRY_MISSES_KEY,
+  decodePlaySupportedDevicesCsv,
+  mergeIdentityCandidates,
+  normalizeIdentityKey,
+  parsePlaySupportedDevicesCsv,
+  type IdentityCandidate,
+} from './_lib/device-identity.js';
+import { extractLeadingBrand } from './_lib/brands.js';
 
 const BRAND_ALIASES: Readonly<Record<string, string>> = {
   lge: 'lg',
@@ -179,15 +195,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return null;
       }
     };
-    const [lastSync, seedStats, cooldownRaw] = await Promise.all([
+    const [lastSync, seedStats, cooldownRaw, quicksearchUrl, manifestRaw] = await Promise.all([
       readJson('sync:stats'),
       readJson('sync:gsm_stats'),
       redis.get('sync_cooldown').catch(() => null),
+      redis.get('gsm:quicksearch_url').catch(() => null),
+      readJson(CATALOG_MANIFEST_KEY),
     ]);
-    let deviceKeys = 0;
-    try {
-      deviceKeys = (await scanKeys(redis, 'device:*')).length;
-    } catch { /* count is best effort */ }
+    // Read precomputed count from sync:stats instead of running SCAN across tens of thousands of keys.
+    const lastSyncObj = lastSync && typeof lastSync === 'object' ? (lastSync as Record<string, unknown>) : null;
+    const deviceKeys = Number(lastSyncObj?.processedKeys) || 0;
     let specsIndexMembers = 0;
     try {
       specsIndexMembers = Number(await redis.zcard('specs:index')) || 0;
@@ -196,11 +213,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
       specsIndexComplete = Number(await redis.exists('specs:index:complete')) > 0;
     } catch { /* best effort */ }
+    let topMisses: Array<{ query: string; count: number }> = [];
+    try {
+      if (typeof redis.zrange === 'function') {
+        const rawMisses = (await redis.zrange(TELEMETRY_MISSES_KEY, 0, 19, {
+          rev: true,
+          withScores: true,
+        })) as unknown[];
+        for (let i = 0; i + 1 < (rawMisses?.length ?? 0); i += 2) {
+          topMisses.push({ query: String(rawMisses[i]), count: Number(rawMisses[i + 1]) || 0 });
+        }
+      }
+    } catch { topMisses = []; }
     return sendJson(res, 200, {
       lastSync,
       seedStats,
       cooldownActive: Boolean(cooldownRaw),
       deviceKeys,
+      quicksearchUrl: typeof quicksearchUrl === 'string' ? quicksearchUrl : null,
+      manifest: manifestRaw,
+      topMisses,
       specsIndex: { members: specsIndexMembers, complete: specsIndexComplete },
       csrf: cookieOk ? cookieCsrf : null,
     });
@@ -226,13 +258,56 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return sendError(res, 429, 'Sync was recently run. Wait 2 minutes.');
   }
 
-  const sourceUrl = 'https://raw.githubusercontent.com/pbakondy/android-device-list/master/devices.json';
-  const response = await fetch(sourceUrl);
-  if (!response.ok) {
-    return sendError(res, 502, 'Failed to fetch device list');
+  // Refresh auto-discovered quicksearch URL before syncing device mappings.
+  const discoveredQuicksearch = await discoverLatestQuicksearchUrl(redis).catch(() => null);
+
+  interface RawDeviceEntry {
+    manufacturer: string;
+    marketName: string;
+    device: string;
+    model: string;
+  }
+  const sourceEntries: RawDeviceEntry[] = [];
+  let sourceName = 'play_csv';
+
+  // Primary source: Google Play official supported_devices.csv (UTF-16LE, includes ro.product.device).
+  try {
+    const csvResp = await fetch('https://storage.googleapis.com/play_public/supported_devices.csv', {
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (csvResp.ok) {
+      const buf = await csvResp.arrayBuffer();
+      const text = decodePlaySupportedDevicesCsv(buf);
+      const rows = parsePlaySupportedDevicesCsv(text);
+      for (const r of rows) {
+        sourceEntries.push({
+          manufacturer: r.retailBranding,
+          marketName: r.marketingName,
+          device: r.device,
+          model: r.model,
+        });
+      }
+    }
+  } catch { /* fall back to pbakondy mirror below */ }
+
+  if (sourceEntries.length === 0) {
+    sourceName = 'pbakondy';
+    const sourceUrl = 'https://raw.githubusercontent.com/pbakondy/android-device-list/master/devices.json';
+    const response = await fetch(sourceUrl, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) {
+      return sendError(res, 502, 'Failed to fetch device list');
+    }
+    const rawDevices = (await response.json()) as Array<Record<string, unknown>>;
+    for (const item of rawDevices) {
+      sourceEntries.push({
+        manufacturer: String(item.brand || item.manufacturer || '').trim(),
+        marketName: String(item.name || item.market_name || '').trim(),
+        device: String(item.device || '').trim(),
+        model: String(item.model || '').trim(),
+      });
+    }
   }
 
-  const rawDevices = (await response.json()) as Array<Record<string, unknown>>;
   let processedKeys = 0;
   let keptDevices = 0;
   let excludedDevices = 0;
@@ -253,10 +328,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     brandFilter = null;
   }
 
-  for (const item of rawDevices) {
-    const manufacturer = String(item.brand || item.manufacturer || '').trim();
-    const marketName = String(item.name || item.market_name || '').trim();
-    const model = String(item.model || '').trim();
+  // Group collision-safe candidate lists in memory so lower-authority syncs never clobber gsm_misc or siblings.
+  const devmapGroups = new Map<string, IdentityCandidate[]>();
+  const codenameGroups = new Map<string, IdentityCandidate[]>();
+  const legacyWrites = new Map<string, string>();
+
+  for (const item of sourceEntries) {
+    const { manufacturer, marketName, device, model } = item;
     if (!marketName) continue;
 
     const excluded =
@@ -264,51 +342,83 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       (brandFilter !== null && !brandAllowedByCatalog(manufacturer, brandFilter));
     if (excluded) {
       excludedDevices++;
-      for (const [key] of buildModelKeys(manufacturer, marketName, model)) {
-        pipe.del(key);
-        chunkCount++;
-        if (chunkCount >= 2000) {
-          await pipe.exec();
-          pipe = redis.pipeline();
-          chunkCount = 0;
-        }
-      }
       continue;
     }
     keptDevices++;
 
-    for (const [key, value] of buildModelKeys(manufacturer, marketName, model)) {
-      pipe.set(key, value);
-      processedKeys++;
-      chunkCount++;
-      if (chunkCount >= 2000) {
-        await pipe.exec();
-        pipe = redis.pipeline();
-        chunkCount = 0;
+    const fullName = manufacturer ? `${manufacturer} ${marketName}` : marketName;
+    const brandFamily = extractLeadingBrand(fullName) ?? normalizeBrandKey(manufacturer);
+    const candidate: IdentityCandidate = {
+      name: fullName,
+      brand: brandFamily,
+      src: 'play_csv',
+      conf: 85,
+    };
+
+    if (model) {
+      const mKey = normalizeIdentityKey(model);
+      if (mKey) {
+        const list = devmapGroups.get(mKey) ?? [];
+        devmapGroups.set(mKey, mergeIdentityCandidates(list, [candidate]));
       }
     }
+    if (device) {
+      const dKey = normalizeIdentityKey(device);
+      if (dKey) {
+        const list = codenameGroups.get(dKey) ?? [];
+        codenameGroups.set(dKey, mergeIdentityCandidates(list, [candidate]));
+      }
+    }
+    for (const [key, value] of buildModelKeys(manufacturer, marketName, model)) {
+      if (!legacyWrites.has(key)) legacyWrites.set(key, value);
+    }
   }
-  if (chunkCount > 0) await pipe.exec();
+
+  const flushIfNeeded = async (force = false): Promise<void> => {
+    if (chunkCount === 0) return;
+    if (!force && chunkCount < 2000) return;
+    await pipe.exec();
+    pipe = redis.pipeline();
+    chunkCount = 0;
+  };
+
+  for (const [key, value] of legacyWrites) {
+    // NX prevents overwriting authoritative GSMArena-learned mappings.
+    pipe.set(key, value, { nx: true });
+    processedKeys++;
+    chunkCount++;
+    await flushIfNeeded();
+  }
+  for (const [codeKey, candidates] of devmapGroups) {
+    pipe.set(`${DEVMAP_PREFIX}${codeKey}`, JSON.stringify(candidates), { nx: true });
+    processedKeys++;
+    chunkCount++;
+    await flushIfNeeded();
+  }
+  for (const [devKey, candidates] of codenameGroups) {
+    pipe.set(`${CODENAME_PREFIX}${devKey}`, JSON.stringify(candidates), { nx: true });
+    processedKeys++;
+    chunkCount++;
+    await flushIfNeeded();
+  }
+  await flushIfNeeded(true);
+
   await redis.set('sync_cooldown', 'active', { ex: 120 });
-  await redis
-    .set(
-      'sync:stats',
-      JSON.stringify({
-        at: new Date().toISOString(),
-        processedKeys,
-        sourceDevices: rawDevices.length,
-        keptDevices,
-        excludedDevices,
-      }),
-      { ex: 90 * 86400 },
-    )
-    .catch(() => {});
+  const stats = {
+    at: new Date().toISOString(),
+    source: sourceName,
+    quicksearchUrl: discoveredQuicksearch,
+    processedKeys,
+    sourceDevices: sourceEntries.length,
+    keptDevices,
+    excludedDevices,
+    devmapKeys: devmapGroups.size,
+    codenameKeys: codenameGroups.size,
+  };
+  await redis.set('sync:stats', JSON.stringify(stats), { ex: 90 * 86400 }).catch(() => {});
 
   return sendJson(res, 200, {
     success: true,
-    processedKeys,
-    sourceDevices: rawDevices.length,
-    keptDevices,
-    excludedDevices,
+    ...stats,
   });
 }

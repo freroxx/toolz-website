@@ -1,0 +1,51 @@
+name: Build Specs Snapshot
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: specs-snapshot
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build offline bundles and manifest
+        env:
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ENABLE_SITEMAP_SYNC: ${{ vars.ENABLE_SITEMAP_SYNC || '0' }}
+          UPDATE_REDIS_MANIFEST: "0"
+        run: node scripts/build-specs-snapshot.mjs
+      - name: Publish immutable GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG=$(node -e "console.log(JSON.parse(require('fs').readFileSync('dist-snapshots/manifest-v2.json','utf8')).releaseTag)")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-snapshots/* --clobber
+          else
+            gh release create "$TAG" dist-snapshots/* --title "Specs DB $TAG" --notes "Automated offline device identity and specs snapshot." --latest=false
+          fi
+      - name: Update Redis manifest and persistent dictionaries
+        if: ${{ env.HAS_REDIS == 'true' }}
+        env:
+          HAS_REDIS: ${{ secrets.UPSTASH_REDIS_REST_URL != '' }}
+          UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
+          UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PUSH_REDIS_FROM_FILE: "1"
+        run: node scripts/build-specs-snapshot.mjs

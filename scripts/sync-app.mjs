@@ -34,17 +34,42 @@ const LOGO_DEST = resolve(PUBLIC_APP_DIR, "toolz-logo.png");
 // source file in the app repo's fastlane screenshots. The app's manifest declares
 // no screenshots, so this table is the website's own pick list.
 const FASTLANE_SHOTS_REL = "fastlane/metadata/android/en-US/images/phoneScreenshots";
-// Dest names match the actual screen in each capture (verified by viewing
-// every file): 10 = Stopwatch recording, 16 = Music lyrics, 17 = Music
-// library, 18 = File Converter. Earlier names (vault/focus-flow/whisper)
-// were wrong and have been corrected.
+// Dest names are the label: <style>-<screen>.jpg, in the current fastlane
+// numbering (best-first, both dashboards lead). Verified by viewing every
+// capture: sources 1-32 in the toolz repo's phoneScreenshots set.
 const CURATED_SCREENSHOTS = [
-  { source: "5.jpg", dest: "notepad.jpg" },
-  { source: "7.jpg", dest: "browser.jpg" },
-  { source: "10.jpg", dest: "stopwatch.jpg" },
-  { source: "16.jpg", dest: "lyrics.jpg" },
-  { source: "17.jpg", dest: "music.jpg" },
-  { source: "18.jpg", dest: "converter.jpg" },
+  { source: "1.jpg", dest: "liquid-dashboard-dry-hands.jpg" },
+  { source: "2.jpg", dest: "expressive-dashboard.jpg" },
+  { source: "3.jpg", dest: "expressive-now-playing-the-perfect-pair.jpg" },
+  { source: "4.jpg", dest: "liquid-media-downloader.jpg" },
+  { source: "5.jpg", dest: "expressive-music-lyrics.jpg" },
+  { source: "6.jpg", dest: "liquid-periodic-table.jpg" },
+  { source: "7.jpg", dest: "expressive-stopwatch.jpg" },
+  { source: "8.jpg", dest: "liquid-calculator.jpg" },
+  { source: "9.jpg", dest: "expressive-focus-flow.jpg" },
+  { source: "10.jpg", dest: "liquid-calendar.jpg" },
+  { source: "11.jpg", dest: "expressive-media-downloader.jpg" },
+  { source: "12.jpg", dest: "liquid-device-info-my-device.jpg" },
+  { source: "13.jpg", dest: "expressive-music-library.jpg" },
+  { source: "14.jpg", dest: "liquid-voice-recorder.jpg" },
+  { source: "15.jpg", dest: "expressive-karaoke-mode.jpg" },
+  { source: "16.jpg", dest: "liquid-ai-assistant.jpg" },
+  { source: "17.jpg", dest: "liquid-sound-meter.jpg" },
+  { source: "18.jpg", dest: "expressive-now-playing-getting-over-you.jpg" },
+  { source: "19.jpg", dest: "liquid-password-vault.jpg" },
+  { source: "20.jpg", dest: "expressive-device-info-catalog.jpg" },
+  { source: "21.jpg", dest: "liquid-app-forge.jpg" },
+  { source: "22.jpg", dest: "expressive-fonts.jpg" },
+  { source: "23.jpg", dest: "liquid-periodic-table-tools.jpg" },
+  { source: "24.jpg", dest: "expressive-track-details.jpg" },
+  { source: "25.jpg", dest: "liquid-encrypter.jpg" },
+  { source: "26.jpg", dest: "expressive-lyrics-style.jpg" },
+  { source: "27.jpg", dest: "liquid-ai-settings.jpg" },
+  { source: "28.jpg", dest: "liquid-background-remover.jpg" },
+  { source: "29.jpg", dest: "expressive-todo-tasks.jpg" },
+  { source: "30.jpg", dest: "liquid-dashboard-focus.jpg" },
+  { source: "31.jpg", dest: "liquid-device-info-catalog.jpg" },
+  { source: "32.jpg", dest: "expressive-notification-vault.jpg" },
 ];
 const SHOTS_OUT_DIR = resolve(PUBLIC_APP_DIR, "shots");
 // Matches the previously hand-resized copies: 540px wide JPEG, quality 80.

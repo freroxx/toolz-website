@@ -3,6 +3,7 @@ import type { Redis } from '@upstash/redis';
 import { createHash } from 'node:crypto';
 import { timingSafeEqualStr } from './auth.js';
 import { sendError, sendJson } from './http.js';
+import { incrWithExpire } from './redis-utils.js';
 
 // ScraperAPI key pool: unlimited keys discovered from env names matching
 // SCRAPER_API_KEY or SCRAPER_API_KEY_<anything>, with remembered cooldowns
@@ -76,9 +77,69 @@ const MAX_DUE_CHECKS_PER_RUN = 12;
 // sync-devices maxDuration is 25s; stop probing well inside it so a slow
 // upstream returns a truncated result instead of a killed invocation.
 const CHECK_RUN_BUDGET_MS = 20_000;
+const CHECK_CONCURRENCY = 4;
 const STATE_KEY_PREFIX = 'scraper:key:';
+const DAILY_CREDITS_PREFIX = 'scraper:credits:';
+const DAILY_CREDITS_TTL_SEC = 48 * 3600;
 const PROBE_TARGET_URL = 'https://www.gsmarena.com/';
 const ACCOUNT_ENDPOINT = 'https://api.scraperapi.com/account/';
+
+function todayUtcStamp(now = Date.now()): string {
+  return new Date(now).toISOString().slice(0, 10);
+}
+
+export function getScraperDailyCreditBudget(
+  env: Record<string, string | undefined> = process.env,
+): number | null {
+  const raw = (env.SCRAPER_DAILY_CREDIT_BUDGET ?? '').trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.floor(n);
+}
+
+export async function recordScraperCredits(
+  redis: Redis | null,
+  credits: number,
+  now = Date.now(),
+): Promise<void> {
+  if (!redis || credits <= 0) return;
+  const key = `${DAILY_CREDITS_PREFIX}${todayUtcStamp(now)}`;
+  try {
+    if (typeof redis.incrby === 'function') {
+      const next = await redis.incrby(key, Math.floor(credits));
+      if (next === Math.floor(credits)) {
+        await redis.expire(key, DAILY_CREDITS_TTL_SEC).catch(() => {});
+      }
+      return;
+    }
+    await incrWithExpire(redis, key, DAILY_CREDITS_TTL_SEC);
+  } catch { /* credit tracking is best effort */ }
+}
+
+export async function getScraperDailyCreditsUsed(
+  redis: Redis | null,
+  now = Date.now(),
+): Promise<number> {
+  if (!redis) return 0;
+  try {
+    const val: unknown = await redis.get(`${DAILY_CREDITS_PREFIX}${todayUtcStamp(now)}`);
+    const n = Number(val);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function isScraperDailyBudgetExhausted(
+  redis: Redis | null,
+  now = Date.now(),
+): Promise<boolean> {
+  const budget = getScraperDailyCreditBudget();
+  if (budget === null || !redis) return false;
+  const used = await getScraperDailyCreditsUsed(redis, now);
+  return used >= budget;
+}
 
 // Fallback store for callers without Redis (matches key discovery order and
 // cooldown semantics within one warm serverless instance).
@@ -589,10 +650,17 @@ export interface ScraperCheckResult {
 
 export async function runScraperChecks(
   redis: Redis | null,
-  opts: { mode: 'due' | 'all' | 'one'; fingerprint?: string; name?: string; budgetMs?: number },
+  opts: {
+    mode: 'due' | 'all' | 'one';
+    fingerprint?: string;
+    name?: string;
+    budgetMs?: number;
+    concurrency?: number;
+  },
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ checked: ScraperCheckResult[]; truncated: boolean }> {
   const budgetMs = opts.budgetMs ?? CHECK_RUN_BUDGET_MS;
+  const concurrency = Math.max(1, Math.min(CHECK_CONCURRENCY, Math.floor(opts.concurrency ?? 1)));
   const pool = await getScraperPool(redis);
   const now = Date.now();
   let targets: ScraperKeyDef[] = [];
@@ -641,33 +709,38 @@ export async function runScraperChecks(
 
   const checked: ScraperCheckResult[] = [];
   const runStartedAt = Date.now();
-  for (const def of targets) {
+  for (let i = 0; i < targets.length; i += concurrency) {
     const remainingMs = budgetMs - (Date.now() - runStartedAt);
     if (remainingMs <= 0) {
       truncated = true;
       break;
     }
-    const state =
-      pool.states.get(def.fingerprint) ?? emptyKeyState(def);
-    const outcome = await probeScraperKey(def, fetchImpl, { budgetMs: remainingMs });
-    const at = Date.now();
-    state.checks += 1;
-    state.lastCheckedAt = at;
-    if (outcome.creditsRemaining !== null) state.creditsRemaining = outcome.creditsRemaining;
-    if (outcome.creditsUsed !== null) state.creditsUsed = outcome.creditsUsed;
-    if (outcome.planName !== null) state.planName = outcome.planName;
-    if (outcome.kind === 'ok') {
-      applySuccessToState(state, at);
-    } else {
-      applyFailureToState(state, outcome.kind, outcome.status, outcome.snippet, at);
-    }
-    await saveKeyState(redis, def, state);
-    checked.push({
-      id: def.fingerprint,
-      name: def.name,
-      result: outcome.kind,
-      creditsRemaining: outcome.creditsRemaining,
-    });
+    const batch = targets.slice(i, i + concurrency);
+    const batchResults = await Promise.all(
+      batch.map(async (def) => {
+        const state = pool.states.get(def.fingerprint) ?? emptyKeyState(def);
+        const outcome = await probeScraperKey(def, fetchImpl, { budgetMs: remainingMs });
+        const at = Date.now();
+        state.checks += 1;
+        state.lastCheckedAt = at;
+        if (outcome.creditsRemaining !== null) state.creditsRemaining = outcome.creditsRemaining;
+        if (outcome.creditsUsed !== null) state.creditsUsed = outcome.creditsUsed;
+        if (outcome.planName !== null) state.planName = outcome.planName;
+        if (outcome.kind === 'ok') {
+          applySuccessToState(state, at);
+        } else {
+          applyFailureToState(state, outcome.kind, outcome.status, outcome.snippet, at);
+        }
+        await saveKeyState(redis, def, state);
+        return {
+          id: def.fingerprint,
+          name: def.name,
+          result: outcome.kind,
+          creditsRemaining: outcome.creditsRemaining,
+        };
+      }),
+    );
+    checked.push(...batchResults);
   }
   return { checked, truncated };
 }
@@ -725,11 +798,15 @@ export async function buildScraperStatus(redis: Redis | null): Promise<{
     disabled: number;
     neverChecked: number;
     orphans: number;
+    dailyCreditsUsed: number;
+    dailyCreditBudget: number | null;
   };
   keys: ScraperKeyStatusRow[];
 }> {
   const pool = await getScraperPool(redis);
   const now = Date.now();
+  const dailyCreditsUsed = await getScraperDailyCreditsUsed(redis, now);
+  const dailyCreditBudget = getScraperDailyCreditBudget();
   let orphans = 0;
   if (redis) {
     try {
@@ -784,6 +861,8 @@ export async function buildScraperStatus(redis: Redis | null): Promise<{
       disabled: keys.filter((k) => k.status === 'disabled').length,
       neverChecked: keys.filter((k) => k.lastCheckedAt === null).length,
       orphans,
+      dailyCreditsUsed,
+      dailyCreditBudget,
     },
     keys,
   };
@@ -860,6 +939,7 @@ export async function handleScraperAction(
       mode,
       fingerprint: bodyString(body, 'id') || bodyString(body, 'fingerprint'),
       name: bodyString(body, 'name'),
+      concurrency: CHECK_CONCURRENCY,
     });
     const status = await buildScraperStatus(redis);
     sendJson(res, 200, { ok: true, mode, ...result, pool: status });

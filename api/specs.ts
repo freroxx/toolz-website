@@ -1,18 +1,39 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { Redis } from '@upstash/redis';
-import { clientIp } from './_lib/http.js';
+import {
+  syncPasswordFromRequest,
+  timingSafeEqualStr,
+  validateSyncAdminSession,
+} from './_lib/auth.js';
+import { clientIp, sendJsonWithEtag } from './_lib/http.js';
 import { sanitizeDeviceToken } from './_lib/validate.js';
 import { lookupSpecByModel } from './_lib/gsmarena.js';
 import { verifiedInternalIp } from './_lib/internal-auth.js';
 
-/**
- * Device Specs API: thin handler over the GSMArena resolution pipeline in
- * api/_lib/gsmarena.ts (catalog discovery, spec extraction, Redis tiers).
- * App contract: response fields, statuses, wildcard CORS, and the 502
- * error/url/timing_ms shape stay byte-compatible with the previous handler.
- */
-
 const TOTAL_BUDGET_MS = 20_000;
+
+async function canForceRefresh(req: VercelRequest, redis: Redis | null): Promise<boolean> {
+  const authHeader = req.headers.authorization;
+  if (
+    process.env.CRON_SECRET &&
+    typeof authHeader === 'string' &&
+    timingSafeEqualStr(authHeader, `Bearer ${process.env.CRON_SECRET}`)
+  ) {
+    return true;
+  }
+  const syncPw = process.env.SYNC_PASSWORD?.trim();
+  const providedPw = syncPasswordFromRequest(req);
+  if (syncPw && providedPw && timingSafeEqualStr(providedPw, syncPw)) {
+    return true;
+  }
+  if (redis) {
+    try {
+      const session = await validateSyncAdminSession(req, redis);
+      if (session.ok) return true;
+    } catch { /* fall through to public cache mode */ }
+  }
+  return false;
+}
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const startTime = Date.now();
@@ -37,18 +58,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: "Invalid 'model' query parameter" });
     }
     const cleanInput = sanitizedModel;
-    const forceRefresh = req.query.refresh === '1';
+    const requestedRefresh = req.query.refresh === '1';
 
     let redis: Redis | null = null;
     if (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN) {
       redis = Redis.fromEnv();
     }
 
-    // Server-to-self calls (api/spec auto-enrichment) carry an HMAC-signed
-    // end-user IP so their scrape attempts count against that user's
-    // bucket instead of one shared bucket for every user. Unsigned calls
-    // keep the edge-derived IP, and the signature cannot be forged without
-    // the server secret.
+    // Honor ?refresh=1 only for admin/cron callers; silently ignore for public clients so shipped APKs keep working.
+    const forceRefresh = requestedRefresh ? await canForceRefresh(req, redis) : false;
+
     const rateLimitIp =
       (await verifiedInternalIp(req.headers, cleanInput, redis)) ?? clientIp(req);
 
@@ -62,16 +81,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
 
     if (outcome.kind === 'hit') {
-      return res.status(200).json({
+      const cacheControl =
+        outcome.payload.cached && !forceRefresh
+          ? 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400'
+          : 'no-store';
+      const body = {
         ...outcome.payload,
         timing_ms: Date.now() - startTime,
         cached: outcome.payload.cached ?? false,
-      });
+      };
+      if (cacheControl !== 'no-store') {
+        sendJsonWithEtag(req, res, 200, body, cacheControl, outcome.payload);
+        return;
+      }
+      return res.status(200).json(body);
     }
     if (outcome.kind === 'miss') {
       return res.status(404).json({
         error: 'Device not found in GSMArena catalog',
         query: outcome.query,
+        suggestions: outcome.suggestions,
         timing_ms: Date.now() - startTime,
       });
     }

@@ -8,10 +8,10 @@ import {
   validateSyncAdminSession,
 } from './auth.js';
 import {
+  backfillModelCodes,
   buildCatalogDeviceUrl,
   buildSpecsPayload,
   extractDeviceSpecs,
-  extractModelCodes,
   getDeviceId,
   getRawCatalog,
   parseCatalogDevices,
@@ -20,6 +20,8 @@ import {
   writeSpecsCache,
   type ExtractionResult,
 } from './gsmarena.js';
+import { SPECS_ENRICHED_SET, computeIndexScore } from './device-identity.js';
+import { isScraperDailyBudgetExhausted } from './scraper-keys.js';
 import { clientIp, guardAdminOrigin, methodGuard, sendError, sendJson } from './http.js';
 import { isAuthLocked, recordAuthFailure, clearAuthFailures } from './ratelimit.js';
 
@@ -34,11 +36,9 @@ const INDEX_KEY = 'specs:index';
 const INDEX_NAMES_KEY = 'specs:index_names';
 const INDEX_COMPLETE_KEY = 'specs:index:complete';
 const BACKFILL_CURSOR_KEY = 'specs:index:backfill_cursor';
-const DICT_COMPLETE_KEY = 'device:codes:backfilled';
-const DICT_CURSOR_KEY = 'device:codes:cursor';
 const TIME_BUDGET_MS = 18_000;
 const FETCH_TIMEOUT_MS = 7_000;
-const USER_LOCK_TTL_SEC = 15;
+const USER_LOCK_TTL_SEC = 25;
 const POLITE_DELAY_MS = 500;
 const EXISTS_PREFETCH = 10;
 const BACKFILL_MGET_BATCH = 100;
@@ -129,9 +129,12 @@ export async function backfillIndex(redis: Redis): Promise<number> {
       const deviceId = getDeviceId(sourceUrl);
       if (!deviceId || !/^\d+$/.test(deviceId)) continue;
 
-      pipe.zadd(INDEX_KEY, { score: 0, member: `${matched.toLowerCase()}|${deviceId}` });
+      pipe.zadd(INDEX_KEY, { score: computeIndexScore(deviceId), member: `${matched.toLowerCase()}|${deviceId}` });
       pipe.hset(INDEX_NAMES_KEY, { [deviceId]: matched });
-      ops += 2;
+      if (typeof pipe.sadd === 'function') {
+        pipe.sadd(SPECS_ENRICHED_SET, deviceId);
+      }
+      ops += 3;
       backfilled++;
       if (ops >= BACKFILL_PIPELINE_OPS) await flush();
     }
@@ -151,88 +154,6 @@ export async function backfillIndex(redis: Redis): Promise<number> {
     await redis.del(BACKFILL_CURSOR_KEY).catch(() => {});
   }
   return backfilled;
-}
-
-// Seeder logic lives in _lib and runs behind sync-devices?action=seed so the
-// deployment stays within the Hobby plan function limit (12 max). Behavior,
-// auth, mutex, cooldown, cursor, and stats are unchanged from the former
-// standalone /api/seed-specs endpoint.
-// One-time codename dictionary build from already-cached payloads: every
-// Misc > Models code on a stored spec sheet becomes device:<code> ->
-// matched_device, so codename lookups resolve by translation afterwards.
-// Resumable via cursor, time-sliced like the index backfill.
-async function backfillModelCodes(redis: Redis): Promise<number> {
-  const marker: unknown = await redis.get(DICT_COMPLETE_KEY).catch(() => null);
-  if (marker !== null && marker !== undefined && marker !== '') return 0;
-
-  const sliceStartedAt = Date.now();
-  const allKeys = (await scanKeys(redis, 'specs:url:*')).filter(Boolean).sort();
-
-  let cursorKey = '';
-  try {
-    const storedCursor: unknown = await redis.get(DICT_CURSOR_KEY);
-    if (typeof storedCursor === 'string') cursorKey = storedCursor;
-    else if (storedCursor !== null && storedCursor !== undefined) cursorKey = String(storedCursor);
-  } catch { /* start from the beginning on cursor read failure */ }
-
-  let startIdx = 0;
-  if (cursorKey) {
-    const atCursor = allKeys.indexOf(cursorKey);
-    if (atCursor >= 0) {
-      startIdx = atCursor + 1;
-    } else {
-      const firstAfter = allKeys.findIndex((key) => key > cursorKey);
-      startIdx = firstAfter >= 0 ? firstAfter : allKeys.length;
-    }
-  }
-
-  let written = 0;
-  let pipe = redis.pipeline();
-  let ops = 0;
-  let lastProcessedKey = cursorKey;
-
-  const flush = async (): Promise<void> => {
-    if (ops === 0) return;
-    await pipe.exec();
-    pipe = redis.pipeline();
-    ops = 0;
-  };
-
-  for (let i = startIdx; i < allKeys.length; i += BACKFILL_MGET_BATCH) {
-    if (Date.now() - sliceStartedAt > BACKFILL_TIME_SLICE_MS) break;
-    const chunk = allKeys.slice(i, i + BACKFILL_MGET_BATCH);
-    const rawPayloads = await redis.mget<unknown[]>(...chunk);
-    for (const raw of rawPayloads ?? []) {
-      const payload = parseStoredPayload(raw);
-      if (!payload) continue;
-      const matched = payload.matched_device;
-      if (typeof matched !== 'string' || !matched.trim()) continue;
-      const specs = payload.specifications;
-      if (!specs || typeof specs !== 'object') continue;
-      const codes = extractModelCodes(specs as Record<string, Record<string, string>>);
-      for (const code of codes) {
-        pipe.set(`device:${code.toLowerCase()}`, matched, { nx: true });
-        ops += 1;
-        written += 1;
-        if (ops >= BACKFILL_PIPELINE_OPS) await flush();
-      }
-    }
-    await flush();
-    lastProcessedKey = chunk[chunk.length - 1] ?? lastProcessedKey;
-    if (lastProcessedKey) {
-      await redis.set(DICT_CURSOR_KEY, lastProcessedKey);
-    }
-  }
-
-  const scanComplete =
-    allKeys.length === 0 ||
-    startIdx >= allKeys.length ||
-    lastProcessedKey === allKeys[allKeys.length - 1];
-  if (scanComplete) {
-    await redis.set(DICT_COMPLETE_KEY, '1');
-    await redis.del(DICT_CURSOR_KEY).catch(() => {});
-  }
-  return written;
 }
 
 export async function seedSpecsHandler(req: VercelRequest, res: VercelResponse) {
@@ -394,7 +315,7 @@ export async function seedSpecsHandler(req: VercelRequest, res: VercelResponse) 
         continue;
       }
 
-      const lockKey = `lock:specs:${entry.fullName.toLowerCase()}`;
+      const lockKey = `lock:specs:id:${String(entry.devId)}`;
       const lockToken = crypto.randomUUID();
       const lockRes = await redis.set(lockKey, lockToken, {
         nx: true,
@@ -415,8 +336,13 @@ export async function seedSpecsHandler(req: VercelRequest, res: VercelResponse) 
         const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
         let extraction: ExtractionResult | null = null;
         let fetchFailed = false;
+        const allowProxy =
+          process.env.SEED_USE_PROXY === '1' && !(await isScraperDailyBudgetExhausted(redis));
         try {
-          extraction = await extractDeviceSpecs(url, controller.signal, { directOnly: true, redis });
+          extraction = await extractDeviceSpecs(url, controller.signal, {
+            directOnly: !allowProxy,
+            redis,
+          });
         } catch (err) {
           fetchFailed = true;
           console.error('[seed-specs] extraction failed:', err);
@@ -486,6 +412,7 @@ export async function seedSpecsHandler(req: VercelRequest, res: VercelResponse) 
     }
     const passComplete = wrapped || steps >= catalog.length;
 
+    const attempted = seeded + errors + blocked;
     const stats = {
       success: true,
       catalogSize: catalog.length,
@@ -495,6 +422,7 @@ export async function seedSpecsHandler(req: VercelRequest, res: VercelResponse) 
       skippedLocked,
       errors,
       blocked,
+      blockedRate: attempted > 0 ? Math.round((blocked / attempted) * 1000) / 1000 : 0,
       backfilled,
       stoppedReason,
       cursorNextDevId,

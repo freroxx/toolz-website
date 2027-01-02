@@ -389,6 +389,30 @@ Toolz combines timers, converters, a password vault, media tools, and sensor too
 
 ---
 
+## 📱 Screenshots
+
+Real captures from the current release in both styles — **Liquid glass** and **Material 3 Expressive**. The full set of 32 labeled captures lives in [`fastlane/metadata/android/en-US/images/phoneScreenshots/`](fastlane/metadata/android/en-US/images/phoneScreenshots/) (numbered best-first); the best eight are below.
+
+### Liquid glass
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" alt="Toolz dashboard in Liquid glass style with frosted glass navigation" width="180" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" alt="Toolz Media Downloader in Liquid glass style" width="180" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg" alt="Toolz Periodic Table in Liquid glass style" width="180" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8.jpg" alt="Toolz Calculator in Liquid glass style" width="180" />
+</p>
+
+### Material 3 Expressive
+
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" alt="Toolz dashboard in Material 3 Expressive style" width="180" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" alt="Toolz Music Player now playing in Material 3 Expressive style" width="180" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.jpg" alt="Toolz synced lyrics in Material 3 Expressive style" width="180" />
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7.jpg" alt="Toolz Stopwatch with lap timeline in Material 3 Expressive style" width="180" />
+</p>
+
+---
+
 ## 📦 Tool Catalog
 
 Toolz includes **50+ tools**, grouped below into 9 sections. In the app, 51 of them are dashboard entries across 6 dashboard categories (see `DefaultToolCatalog.kt`, the single source of truth for the dashboard registry); the 52nd, the Network Power Suite, is an additional in-app network screen rather than a dashboard entry. The dashboard's Smart Search bar is a search feature, not a separate tool, so it is not counted twice:
@@ -688,6 +712,8 @@ Toolz is an independent project, made substantially better by early adopters and
 | **MinosPrime** (`tkodrift`)             | Major bug reports and suggestions (OG member)                                                            | [Discord Profile](https://discord.com/users/747397160558919692) |
 | **Gigi_15** (`gigijpr0palestine_90200`) | Suggested adding the Italian language to Toolz (now available as Italiano)                               | [Discord Profile](https://discord.com/users/1387362642989154337) |
 | **Wallstreet** (`wallstreet1660`) | Helped fix a crash related to the Shizuku binder's shell commands                         | [Discord Profile](https://discord.com/users/958901481409507328) |
+| **ahhhhhhhhhhh** (`a4hhhhhhhhhh`) | Reported the App Forge keyboard blank-screen bug and the specs backend device-matching bug (`Nothing A059P` → `Samsung Galaxy A05`) | [Discord Profile](https://discord.com/users/1452053099655991356) |
+| **meta.mk** (`meta.mk`) | Suggested adding direct unit value input/conversion to the Unit Converter tool (implemented) | [Discord Profile](https://discord.com/users/946116063408586832) |
 
 *Report bugs with Developer Mode Fast Reports, open pull requests, or share ideas in the [Discord server](https://discord.gg/aAswRUerwh).*
 
@@ -1328,6 +1354,15 @@ Query parameters:
 | `limit` | 200 (max 200) | Enriched page size |
 | `indexOffset` | 0 | Offset into the catalog index list |
 | `indexLimit` | none | Index page size. A present, parseable value enables the index segment; `0` returns `indexTotal` with zero entries (and forces `no-store`), which suits first specs-phase requests |
+| `action` | none | Optional folded action: `manifest`, `delta`, `batch`, `facets`, or `download` (keeps deployment at 10/12 Vercel Hobby functions) |
+
+Offline and sync actions on `/api/spec`:
+
+- `GET /api/spec?action=manifest`: returns the latest v2 snapshot manifest (schemaVersion, counts, GitHub Releases URLs for Tier 0 `identity`, Tier 1 `summary`, Tier 2 `full`, and per-brand bundles with SHA-256 checksums, plus delta endpoint). Cached with ETag/304.
+- `GET /api/spec?action=delta&since=<epochMsOrIso>&limit=500`: returns cached spec sheets updated after `since`, sorted oldest-first for incremental sync.
+- `GET /api/spec?action=batch&ids=13649,12771,...`: fetches up to 50 cached sheets in one `MGET`, returning `missingIds` for uncached entries (never scrapes).
+- `GET /api/spec?action=facets`: returns pre-computed brand counts and total catalog/enriched counts with ETag/304.
+- `GET /api/spec?action=download&devId=13649`: returns a single cached sheet as a downloadable JSON attachment.
 
 Response fields: `totalInRedis` (indexed sheet count), `count` and `total`
 (enriched segment), `offset`, `limit`, `query`, `autoEnriched` (whether this
@@ -1374,7 +1409,7 @@ model token, codename) to one device and returns its full spec payload.
 | Parameter | Meaning |
 |---|---|
 | `model` (required) | Name or codename, nonempty to 80 chars after trimming (a 1-char model enters lookup and usually 404s); URLs and HTML-shaped input are rejected with 400 |
-| `refresh=1` | Bypass cache reads and re-scrape (still writes the result back) |
+| `refresh=1` | Honored only for admin/cron callers (`CRON_SECRET` bearer, `SYNC_PASSWORD` header, or valid sync admin session cookie). Silently ignored for public callers so shipped apps continue to work without exposing paid scrapes |
 
 Matching is forgiving: case, spacing, compact forms (`galaxys24ultra`,
 `iphone16`), market names, and common codenames all resolve. Resolution
@@ -1383,7 +1418,7 @@ alt-name matches rank highest), then GSMArena site search. If a codename
 query resolves to a page whose Misc codes contradict the code, the
 endpoint returns 404 instead of the wrong device.
 
-Statuses: `200` payload, `400` invalid model, `404` device not found,
+Statuses: `200` payload (cached hits include `ETag` and `304 Not Modified` support), `400` invalid model, `404` device not found (now includes `suggestions`),
 `405` non-GET method, `429` rate limited, `500` internal failure,
 `502` extraction failed (body includes `url` and `timing_ms`).
 
@@ -1624,28 +1659,46 @@ contracts live in the [API reference](api-reference.md).
 ## Source data
 
 - **Quicksearch catalog**: GSMArena's public quicksearch index (about
-  6,190 phones and tablets) provides `devId`, brand, model name,
+  6,244 phones and tablets, auto-discovered `quicksearch-<id>.jpg` with
+  default `quicksearch-83281.jpg`) provides `devId`, brand, model name,
   keywords, alt name, and image per device. It is cached in Redis for 7
-  days (`cache:gsm_quicksearch_catalog:<hash>`) with singleflight fetch
-  coalescing. Catalog rows are the identity authority for by-id lookups.
+  days (with 10% TTL jitter) under `cache:gsm_quicksearch_catalog:<hash>`
+  with singleflight fetch coalescing. Catalog rows are the identity
+  authority for by-id lookups.
+- **Google Play & MobileModels identity sync**: `sync-devices` pulls
+  Google Play's official UTF-16LE `supported_devices.csv` (preserving
+  `ro.product.device` codenames) with `pbakondy` JSON as fallback. The
+  scheduled GitHub Actions workflow (`scripts/build-specs-snapshot.mjs`)
+  combines quicksearch, Play CSV, `KHwang9883/MobileModels`, and optional
+  `sitemaps/phones.xml` (`ENABLE_SITEMAP_SYNC=1`) into immutable gzipped
+  **GitHub Releases** bundles (Tier 0 `identity`, Tier 1 `summary`,
+  Tier 2 `full`, and per-brand NDJSON) and publishes `catalog:manifest`
+  plus persistent `devmap:v2:*` and `codename:v2:*` dictionaries.
 - **Device pages**: spec sheets are parsed from GSMArena HTML tables
-  (section, key, value rows) by a Cheerio extractor. A page behind a
-  bot challenge is retried through the ScraperAPI proxy pool (below),
-  first plain, then with JS rendering on the same key.
+  (preserving `<br>` line breaks and continuation rows, plus `data-spec`
+  attributes into additive `meta`) by a Cheerio extractor. Challenged
+  pages rotate across configured ScraperAPI keys using smart escalation:
+  direct -> plain (1 credit) -> `premium=true` (10 credits) ->
+  `render=true&premium=true` (25 credits), with optional daily credit
+  budget tracking (`SCRAPER_DAILY_CREDIT_BUDGET`).
 
 ## Redis data model
 
 | Key | Contents |
 |---|---|
-| `specs:url:<devId>` | Full spec payload JSON for one device. The sheet store |
-| `specs:index` | Sorted set of `<matched_device.lower>\|<devId>` members, score 0 |
+| `specs:url:<devId>` | Full spec payload JSON + additive `meta` (`status`, `updatedAt`, `dict_v`, hardware summary). Status-aware refresh: `Rumored`/`Upcoming` refresh after 10d, `Available` after 180d, `Discontinued` persistent |
+| `specs:index` | Sorted set of `<matched_device.lower>\|<devId>` members, score `-Number(devId)` (stable newest-ID-first for `ZRANGE offset offset+limit-1`) |
+| `specs:enriched` | Set of enriched `devId`s for 1-command `SMISMEMBER` existence checks |
 | `specs:index_names` | Hash of devId to matched device name (rename cleanup) |
 | `specs:index:complete` | Marker set by the index backfill; gates the fast ZSET read path |
-| `url_map:<lowered query>` | Alias from a past successful query to a device page URL, 30 day TTL |
-| `device:<code.lower>` | Codename dictionary: model code to matched device name |
-| `device:codes:backfilled`, `device:codes:cursor` | Dictionary backfill progress |
-| `lock:specs:<name.lower>`, `lock:specs:id:<devId>` | Scrape locks in the lookup pipeline, 25 second TTL, token compared on release (the seeder's per-device lock of the same name pattern uses 15 seconds) |
-| `scraper:key:<fingerprint>` | ScraperAPI key health state (see pool section) |
+| `url_map:<lowered query>` | Alias from a past successful query to a device page URL, `30d ± 10%` jitter |
+| `devmap:v2:<code.lower>`, `codename:v2:<device.lower>` | Persistent (no TTL) collision-safe candidate arrays ranked by source authority (`gsm_misc > play_csv > mobile_models > heuristic`) |
+| `device:<code.lower>` | Legacy codename dictionary maintained during migration (`NX` on non-authoritative writes) |
+| `qmiss:<sha1>`, `codemiss:<code>` | Short-lived jittered negative markers (20m / 10m) avoiding repeated miss lookups |
+| `telemetry:misses` | Capped top-500 sorted set of unresolved user queries feeding admin visibility |
+| `catalog:manifest` | Latest GitHub Releases offline bundle manifest with SHA-256 checksums |
+| `lock:specs:id:<devId>` | Unified scrape lock across by-model (re-keyed post-discovery), by-id, seeder, and bot, 25s TTL with Upstash key-locking Lua release |
+| `scraper:key:<fingerprint>`, `scraper:credits:<YYYY-MM-DD>` | ScraperAPI key health state and daily credit usage counter (48h TTL) |
 
 Payload writes update the sheet, index member, name hash, alias
 mappings, and dictionary codenames together, with one wrinkle: NX

@@ -1,16 +1,46 @@
 import type { Redis } from '@upstash/redis';
 import * as cheerio from 'cheerio';
 import { createHash, randomUUID } from 'node:crypto';
+import {
+  BRAND_STRIP_RE,
+  brandContradictsQuery,
+  extractLeadingBrand,
+} from './brands.js';
+import {
+  CODENAME_PREFIX,
+  DEVMAP_PREFIX,
+  DICT_SCHEMA_VERSION,
+  SPECS_ENRICHED_SET,
+  TELEMETRY_MISSES_KEY,
+  computeIndexScore,
+  extractSpecMeta,
+  isPayloadStale,
+  mergeIdentityCandidates,
+  normalizeIdentityKey,
+  parseIdentityCandidates,
+  type IdentityCandidate,
+  type SpecMeta,
+} from './device-identity.js';
 import { rateLimited } from './ratelimit.js';
+import {
+  mgetChunked,
+  releaseTokenLock,
+  scanKeys,
+  ttlWithJitter,
+} from './redis-utils.js';
 import {
   classifyScraperError,
   eligibleKeyDefs,
   getScraperPool,
+  isScraperDailyBudgetExhausted,
   recordKeyFailure,
   recordKeySuccess,
+  recordScraperCredits,
   sanitizeErrorSnippet,
   type ScraperKeyDef,
 } from './scraper-keys.js';
+
+export { brandContradictsQuery, extractLeadingBrand, releaseTokenLock, scanKeys };
 
 export interface SpecPayload {
   search_query: string;
@@ -19,6 +49,7 @@ export interface SpecPayload {
   source_url: string;
   image: string;
   specifications: Record<string, Record<string, string>>;
+  meta?: SpecMeta;
   timing_ms?: number;
   cached?: boolean;
 }
@@ -31,6 +62,7 @@ export interface CatalogDevice {
   searchable: string;
   img: string;
   altName: string;
+  slug?: string;
 }
 
 export interface QuicksearchMatch {
@@ -43,6 +75,7 @@ export interface ExtractionResult {
   name: string;
   img: string;
   specifications: Record<string, Record<string, string>> | null;
+  dataSpecs?: Record<string, string>;
   blocked?: boolean;
 }
 
@@ -65,66 +98,12 @@ const TOTAL_BUDGET_MS = 20_000;
 const MAX_FETCH_BYTES = 5 * 1024 * 1024;
 export const URL_MAP_TTL_SEC: number = 30 * 86400;
 const CATALOG_TTL_SEC = 604800;
-const DEFAULT_QUICKSEARCH_URL = 'https://www.gsmarena.com/quicksearch-82698.jpg';
+const QUICKSEARCH_DISCOVERY_TTL_SEC = 86400;
+const QMISS_TTL_SEC = 20 * 60;
+const CODEMISS_TTL_SEC = 10 * 60;
+const DEFAULT_QUICKSEARCH_URL = 'https://www.gsmarena.com/quicksearch-83281.jpg';
 const REDIS_QUICKSEARCH_URL_KEY = 'gsm:quicksearch_url';
-
-const BRAND_FAMILY_MAP: Record<string, string> = {
-  samsung: 'samsung',
-  nothing: 'nothing',
-  cmf: 'nothing',
-  xiaomi: 'xiaomi',
-  redmi: 'xiaomi',
-  poco: 'xiaomi',
-  google: 'google',
-  pixel: 'google',
-  apple: 'apple',
-  iphone: 'apple',
-  ipad: 'apple',
-  oneplus: 'oneplus',
-  oppo: 'oppo',
-  realme: 'realme',
-  vivo: 'vivo',
-  iqoo: 'vivo',
-  motorola: 'motorola',
-  moto: 'motorola',
-  huawei: 'huawei',
-  honor: 'honor',
-  zte: 'zte',
-  nubia: 'zte',
-  redmagic: 'zte',
-  sony: 'sony',
-  asus: 'asus',
-  nokia: 'nokia',
-  infinix: 'infinix',
-  tecno: 'tecno',
-  meizu: 'meizu',
-  lenovo: 'lenovo',
-  sharp: 'sharp',
-};
-
-const BRAND_STRIP_RE = new RegExp(
-  `^(${Object.keys(BRAND_FAMILY_MAP).join('|')})\\s+`,
-);
-
-export function extractLeadingBrand(text: string): string | null {
-  const match = text.trim().match(/^([a-z0-9]+)/i);
-  if (!match) return null;
-  return BRAND_FAMILY_MAP[match[1].toLowerCase()] ?? null;
-}
-
-/**
- * True when both query and matched device name start with known brands from
- * different families (e.g. "Nothing A059P" vs "Samsung Galaxy A05").
- * Sub-brands within the same family (Xiaomi/Redmi/Poco, Nothing/CMF,
- * ZTE/Nubia/RedMagic, Vivo/iQOO, Motorola/Moto) never conflict.
- */
-export function brandContradictsQuery(query: string, matchedDevice: string): boolean {
-  const qBrand = extractLeadingBrand(query);
-  if (!qBrand) return false;
-  const mBrand = extractLeadingBrand(matchedDevice);
-  if (!mBrand) return false;
-  return qBrand !== mBrand;
-}
+const REDIS_QUICKSEARCH_DISCOVERED_AT_KEY = 'gsm:quicksearch_url:checked_at';
 
 function payloadContradictsQuery(query: string, payload: SpecPayload): boolean {
   return (
@@ -134,9 +113,12 @@ function payloadContradictsQuery(query: string, payload: SpecPayload): boolean {
 }
 
 const BUILTIN_MODEL_MAP: Record<string, string> = {
+  'S948': 'Samsung Galaxy S26 Ultra', 'S947': 'Samsung Galaxy S26+', 'S942': 'Samsung Galaxy S26',
+  'S938': 'Samsung Galaxy S25 Ultra', 'S936': 'Samsung Galaxy S25+', 'S931': 'Samsung Galaxy S25',
   'S928': 'Samsung Galaxy S24 Ultra', 'S926': 'Samsung Galaxy S24+', 'S921': 'Samsung Galaxy S24',
   'S918': 'Samsung Galaxy S23 Ultra', 'S916': 'Samsung Galaxy S23+', 'S911': 'Samsung Galaxy S23',
   'S908': 'Samsung Galaxy S22 Ultra', 'S906': 'Samsung Galaxy S22+', 'S901': 'Samsung Galaxy S22',
+  'S721': 'Samsung Galaxy S24 FE', 'S711': 'Samsung Galaxy S23 FE',
   'G998': 'Samsung Galaxy S21 Ultra', 'G996': 'Samsung Galaxy S21+', 'G991': 'Samsung Galaxy S21',
   'G780': 'Samsung Galaxy S20 FE', 'G781': 'Samsung Galaxy S20 FE 5G',
   'G988': 'Samsung Galaxy S20 Ultra', 'G986': 'Samsung Galaxy S20+', 'G981': 'Samsung Galaxy S20',
@@ -154,9 +136,9 @@ const BUILTIN_MODEL_MAP: Record<string, string> = {
   'HUSKY': 'Google Pixel 8 Pro', 'SHIBA': 'Google Pixel 8', 'AKITA': 'Google Pixel 8a',
   'CHEETAH': 'Google Pixel 7 Pro', 'PANTHER': 'Google Pixel 7', 'BLUEJAY': 'Google Pixel 6a',
   'ORIOLE': 'Google Pixel 6', 'RAVEN': 'Google Pixel 6 Pro',
-  'CAIMAN': 'Google Pixel 9 Pro', 'KOMODO': 'Google Pixel 9 Pro XL', 'TOKY': 'Google Pixel 9',
+  'CAIMAN': 'Google Pixel 9 Pro', 'KOMODO': 'Google Pixel 9 Pro XL', 'TOKAY': 'Google Pixel 9',
 
-  '2201116SG': 'Xiaomi Poco X4 Pro 5G', '2201116SI': 'Xiaomi Poco X4 Pro 5G',
+  '2201116SG': 'Xiaomi Redmi Note 11 Pro 5G', '2201116PG': 'Xiaomi Poco X4 Pro 5G',
   '2312DRA50G': 'Redmi Note 13 Pro+', '2312DRA50C': 'Redmi Note 13 Pro+',
   '2407FPN8EG': 'Xiaomi 14T Pro', '2311DRK48G': 'Xiaomi Poco X6 Pro',
   '23127PN0CG': 'Xiaomi 14', '24031PN0DC': 'Xiaomi 14 Ultra',
@@ -167,6 +149,8 @@ const BUILTIN_MODEL_MAP: Record<string, string> = {
 
 function samsungMarketName(letter: string, num: string): string | null {
   if (letter === 'S' && num.length === 3) {
+    const exact = BUILTIN_MODEL_MAP[`S${num}`];
+    if (exact) return exact;
     const genDigit = num[1];
     const variantDigit = num[2];
     const genMap: Record<string, string> = { '2': '24', '1': '23', '0': '22' };
@@ -395,6 +379,12 @@ export async function fetchHtml(
     }
   };
 
+  if (await isScraperDailyBudgetExhausted(redis)) {
+    return sawTurnstile
+      ? { text: null, status: lastStatus, turnstile: true }
+      : { text: null, status: lastStatus };
+  }
+
   for (const def of eligibleKeyDefs(pool, Date.now())) {
     if (signal?.aborted) break;
     const pUrl = new URL('https://api.scraperapi.com/');
@@ -405,17 +395,31 @@ export async function fetchHtml(
       pUrl.searchParams.set('premium', 'true');
     }
     const proxyRes = await doFetch(pUrl.toString(), true);
+    await recordScraperCredits(redis, render ? 25 : 1);
     await recordTransport(def, proxyRes);
     if (proxyRes.text && !proxyRes.turnstile) return proxyRes;
     if (proxyRes.turnstile) sawTurnstile = true;
 
     if (proxyRes.turnstile && !render) {
-      pUrl.searchParams.set('render', 'true');
-      pUrl.searchParams.set('premium', 'true');
-      const renderRes = await doFetch(pUrl.toString(), true);
-      await recordTransport(def, renderRes);
-      if (renderRes.text && !renderRes.turnstile) return renderRes;
-      if (renderRes.turnstile) sawTurnstile = true;
+      // Escalate premium without render first (10 credits), then render+premium (25 credits) only if still blocked.
+      const premUrl = new URL('https://api.scraperapi.com/');
+      premUrl.searchParams.set('api_key', def.value);
+      premUrl.searchParams.set('url', targetUrl);
+      premUrl.searchParams.set('premium', 'true');
+      const premRes = await doFetch(premUrl.toString(), true);
+      await recordScraperCredits(redis, 10);
+      await recordTransport(def, premRes);
+      if (premRes.text && !premRes.turnstile) return premRes;
+      if (premRes.turnstile) sawTurnstile = true;
+
+      if (premRes.turnstile && !signal?.aborted) {
+        premUrl.searchParams.set('render', 'true');
+        const renderRes = await doFetch(premUrl.toString(), true);
+        await recordScraperCredits(redis, 25);
+        await recordTransport(def, renderRes);
+        if (renderRes.text && !renderRes.turnstile) return renderRes;
+        if (renderRes.turnstile) sawTurnstile = true;
+      }
     }
   }
 
@@ -431,6 +435,53 @@ function isValidCatalogShape(data: unknown): boolean {
 }
 
 let catalogInFlight: Promise<unknown> | null = null;
+
+export function extractQuicksearchUrlFromHtml(html: string): string | null {
+  const match = html.match(/quicksearch-(\d+)\.jpg/i);
+  if (!match) return null;
+  return `https://www.gsmarena.com/quicksearch-${match[1]}.jpg`;
+}
+
+export async function discoverLatestQuicksearchUrl(
+  redis: Redis | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string | null> {
+  if (redis) {
+    try {
+      const checkedAt = Number(await redis.get(REDIS_QUICKSEARCH_DISCOVERED_AT_KEY));
+      if (Number.isFinite(checkedAt) && Date.now() - checkedAt < QUICKSEARCH_DISCOVERY_TTL_SEC * 1000) {
+        const saved = await redis.get<string>(REDIS_QUICKSEARCH_URL_KEY);
+        if (saved && /^https:\/\/www\.gsmarena\.com\/quicksearch-\d+\.jpg$/i.test(saved)) {
+          return saved;
+        }
+      }
+    } catch { /* proceed to discovery */ }
+  }
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 6_000);
+  try {
+    const resp = await fetchImpl('https://www.gsmarena.com/', {
+      headers: { 'User-Agent': randomUA(), Accept: 'text/html' },
+      signal: ac.signal,
+    });
+    if (!resp.ok) return null;
+    const html = await readCappedText(resp, 1024 * 1024);
+    const found = html ? extractQuicksearchUrlFromHtml(html) : null;
+    if (found && redis) {
+      await redis.set(REDIS_QUICKSEARCH_URL_KEY, found).catch(() => {});
+      await redis
+        .set(REDIS_QUICKSEARCH_DISCOVERED_AT_KEY, String(Date.now()), {
+          ex: ttlWithJitter(QUICKSEARCH_DISCOVERY_TTL_SEC),
+        })
+        .catch(() => {});
+    }
+    return found;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function getRawCatalog(redis: Redis | null, opts?: { forceRefresh?: boolean }): Promise<any | null> {
@@ -451,6 +502,11 @@ export async function getRawCatalog(redis: Redis | null, opts?: { forceRefresh?:
         } catch { /* keep default */ }
       }
     } catch { /* keep default */ }
+  }
+
+  if (opts?.forceRefresh) {
+    const discovered = await discoverLatestQuicksearchUrl(redis).catch(() => null);
+    if (discovered) indexUrl = discovered;
   }
 
   const cacheKey = `cache:gsm_quicksearch_catalog:${createHash('sha256').update(indexUrl).digest('hex').slice(0, 12)}`;
@@ -494,7 +550,9 @@ export async function getRawCatalog(redis: Redis | null, opts?: { forceRefresh?:
       if (raw === null) return null;
       const data = JSON.parse(raw);
       if (redis && isValidCatalogShape(data)) {
-        await redis.set(cacheKey, JSON.stringify(data), { ex: CATALOG_TTL_SEC }).catch(() => {});
+        await redis
+          .set(cacheKey, JSON.stringify(data), { ex: ttlWithJitter(CATALOG_TTL_SEC) })
+          .catch(() => {});
       }
       return data;
     } catch {
@@ -540,7 +598,7 @@ export function parseCatalogDevices(rawCatalog: any): CatalogDevice[] {
 
   for (const dev of rawDevices) {
     if (!Array.isArray(dev) || dev.length < 4) continue;
-    const [brandId, devId, modelName, keywords = '', imgFile = '', altName = ''] = dev;
+    const [brandId, devId, modelName, keywords = '', imgFile = '', altName = '', slug = ''] = dev;
 
     const devIdStr = fieldString(devId);
     const cleanModel = fieldString(modelName).trim();
@@ -551,7 +609,9 @@ export function parseCatalogDevices(rawCatalog: any): CatalogDevice[] {
     const keywordsStr = fieldString(keywords);
     const imgStr = fieldString(imgFile);
     const altStr = fieldString(altName);
-    const searchable = `${fullName} ${keywordsStr} ${altStr} ${imgStr}`.toLowerCase();
+    const slugStr = fieldString(slug);
+    // Keep image filename out of searchable text so compact queries never match "jpg" or "-new".
+    const searchable = `${fullName} ${keywordsStr} ${altStr}`.toLowerCase();
 
     catalog.push({
       devId: devIdStr,
@@ -561,6 +621,7 @@ export function parseCatalogDevices(rawCatalog: any): CatalogDevice[] {
       searchable,
       img: imgStr,
       altName: altStr,
+      ...(slugStr ? { slug: slugStr } : {}),
     });
   }
 
@@ -578,9 +639,13 @@ export function tokenizeQuery(q: string): string[] {
 }
 
 export function buildCatalogDeviceUrl(entry: CatalogDevice): { url: string; image: string } {
+  const canonicalSlug = entry.slug
+    ? entry.slug.replace(/^\/+/, '').replace(/\.php$/i, '')
+    : '';
   const imgSlug = entry.img.replace('.jpg', '').replace(/-thumb2|-new$/i, '');
+  const slugPart = canonicalSlug || `${imgSlug}-${entry.devId}`;
   return {
-    url: `https://www.gsmarena.com/${imgSlug}-${entry.devId}.php`,
+    url: `https://www.gsmarena.com/${slugPart}.php`,
     image: entry.img ? `https://fdn2.gsmarena.com/vv/bigpic/${entry.img}` : '',
   };
 }
@@ -623,16 +688,18 @@ function cachedCompactSearchable(dev: CatalogDevice): string {
 }
 
 function scoreCandidate(dev: CatalogDevice, cleanQ: string, tokens: string[]): number {
+  if (brandContradictsQuery(cleanQ, dev.fullName)) return 0;
   const searchable = dev.searchable.toLowerCase();
   const candidateTokens = cachedCandidateTokenSet(dev);
-  const perTokenWeight = tokens.length > 0 ? 100 / tokens.length : 0;
-  let matchedWeight = 0;
+  // Track exact integer units (4 units = 1 full token, 1 unit = 0.25 prefix match) to avoid IEEE-754 drift at n=12.
+  let matchedUnits = 0;
+  const fullUnits = tokens.length * 4;
   let exactDigitMatches = 0;
 
   for (const t of tokens) {
     const isDigitToken = /\d/.test(t);
     if (candidateTokens.has(t)) {
-      matchedWeight += perTokenWeight;
+      matchedUnits += 4;
       if (isDigitToken) exactDigitMatches += 1;
       continue;
     }
@@ -646,38 +713,27 @@ function scoreCandidate(dev: CatalogDevice, cleanQ: string, tokens: string[]): n
       }
     }
     if (prefixMatch) {
-      matchedWeight += perTokenWeight * 0.25;
+      matchedUnits += 1;
     } else if (searchable.includes(t)) {
-      matchedWeight += perTokenWeight;
+      matchedUnits += 4;
     } else {
       return 0;
     }
   }
 
-  // Exact digit-token eligibility is kept on purpose: allowing a prefix-only
-  // digit match would make OnePlus 12 match a lone 12R entry. Prefix points
-  // only help candidates that already have at least one exact digit token.
-  // Exception: spacing-free input whose whole compact form appears in the
-  // candidate (galaxys24ultra, iphone16) is eligible at full token weight,
-  // because the user typed the name without spaces rather than a neighbor.
   const hasDigitToken = tokens.some((t) => /\d/.test(t));
   const compactQuery = tokens.join('');
-  // Single-token spacing-free input only: a spaced query like "oneplus 12"
-  // must keep exact digit eligibility so it cannot match a lone 12R entry.
   const compactContains =
     tokens.length === 1 &&
     compactQuery.length >= 4 &&
     cachedCompactSearchable(dev).includes(compactQuery);
   if (hasDigitToken && exactDigitMatches === 0 && !compactContains) return 0;
-  if (compactContains && matchedWeight < perTokenWeight) matchedWeight = perTokenWeight;
+  if (compactContains && matchedUnits < fullUnits) matchedUnits = fullUnits;
 
-  const fullLower = dev.fullName.toLowerCase();
-  let score = matchedWeight;
+  const fullMatch = fullUnits > 0 && matchedUnits >= fullUnits;
+  let score = fullMatch ? 100 : fullUnits > 0 ? Math.floor((matchedUnits * 100) / fullUnits) : 0;
   if (compactContains) score += 200;
 
-  // Exact alt-name match outranks token ties: GSMArena distinguishes
-  // siblings like RedMagic Astra vs RedMagic Astra 2 by alt name, while
-  // token scoring alone ties them and catalog order picks the wrong one.
   const altNorm = dev.altName
     ? dev.altName.toLowerCase().replace(/\s+/g, ' ').trim()
     : '';
@@ -696,6 +752,7 @@ function scoreCandidate(dev: CatalogDevice, cleanQ: string, tokens: string[]): n
     }
   }
 
+  const fullLower = dev.fullName.toLowerCase();
   if (cleanQ === fullLower) {
     score += 2000;
   } else if (fullLower.startsWith(cleanQ)) {
@@ -706,13 +763,11 @@ function scoreCandidate(dev: CatalogDevice, cleanQ: string, tokens: string[]): n
     score += 200;
   }
 
-  const extraWords = Math.max(0, dev.model.split(/\s+/).length - tokens.length);
+  const qWithoutBrand =
+    tokens[0] && tokens[0] === dev.brand.toLowerCase() ? tokens.length - 1 : tokens.length;
+  const extraWords = Math.max(0, dev.model.split(/\s+/).length - qWithoutBrand);
   score -= extraWords * 2;
-  // Full token coverage must always clear the match threshold: the
-  // extra-words penalty ranks shorter names among full matches, it must
-  // not disqualify them (ZTE RedMagic Astra query vs Tablet 3 Pro entry
-  // scored 98 and missed despite every token matching).
-  if (matchedWeight >= 100) score = Math.max(score, 100);
+  if (fullMatch) score = Math.max(score, 100);
   return score;
 }
 
@@ -759,8 +814,92 @@ export async function discoverDeviceUrl(
 
   const cleanInput = inputQuery.trim();
   const candidateQueries: string[] = [];
+  const candidateDevIds: string[] = [];
   const queryBrand = extractLeadingBrand(cleanInput);
   const allowSamsungHeuristics = !queryBrand || queryBrand === 'samsung';
+
+  if (redis) {
+    try {
+      const lower = cleanInput.toLowerCase();
+      const brandStripped = lower.replace(BRAND_STRIP_RE, '');
+      const baseVariants = [...new Set([
+        lower,
+        brandStripped,
+        lower.split('/')[0],
+        lower.replace(/^(sm-|gt-|sch-|sgh-|sph-)/, ''),
+        normalizeIdentityKey(cleanInput),
+        normalizeIdentityKey(brandStripped),
+      ].filter(Boolean))];
+
+      const v2Keys = [
+        ...baseVariants.map((v) => `${DEVMAP_PREFIX}${v}`),
+        ...baseVariants.map((v) => `${CODENAME_PREFIX}${v}`),
+      ];
+      const legacyKeys = baseVariants.map((v) => `device:${v}`);
+      const allVals = await mgetChunked<unknown>(redis, [...v2Keys, ...legacyKeys], 100);
+      let foundTranslation = false;
+
+      const v2Candidates: IdentityCandidate[] = [];
+      for (let i = 0; i < v2Keys.length; i += 1) {
+        const parsed = parseIdentityCandidates(allVals[i]);
+        for (const c of parsed) {
+          if (queryBrand && c.brand && brandContradictsQuery(cleanInput, `${c.brand} ${c.name}`)) {
+            continue;
+          }
+          v2Candidates.push(c);
+        }
+      }
+      const mergedV2 = mergeIdentityCandidates([], v2Candidates);
+      for (const c of mergedV2) {
+        if (c.devId && /^\d+$/.test(c.devId)) candidateDevIds.push(c.devId);
+        if (c.name.trim().length >= 2) {
+          candidateQueries.push(c.name.trim());
+          foundTranslation = true;
+        }
+      }
+
+      for (let i = v2Keys.length; i < allVals.length; i += 1) {
+        const t = allVals[i];
+        if (typeof t === 'string' && t.trim().length >= 2) {
+          if (!queryBrand || !brandContradictsQuery(cleanInput, t.trim())) {
+            candidateQueries.push(t.trim());
+            foundTranslation = true;
+          }
+        }
+      }
+
+      const isCodenameToken = (s: string): boolean =>
+        /^[A-Za-z0-9][A-Za-z0-9-]{2,19}$/.test(s) && /\d/.test(s) && /[A-Za-z]/.test(s);
+      const codenameLike = isCodenameToken(cleanInput) || isCodenameToken(brandStripped);
+      if (!foundTranslation && codenameLike) {
+        await backfillModelCodes(redis).catch(() => 0);
+        const retryVals = await mgetChunked<unknown>(redis, legacyKeys, 50);
+        for (const t of retryVals) {
+          if (typeof t === 'string' && t.trim().length >= 2) {
+            if (!queryBrand || !brandContradictsQuery(cleanInput, t.trim())) {
+              candidateQueries.push(t.trim());
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.error('[Redis] Model translation lookup failed:', e);
+    }
+  }
+
+  // Exact devId match from devmap:v2 / codename:v2 outranks heuristic and fuzzy scoring.
+  for (const devId of candidateDevIds) {
+    const entry = catalog.find((d) => d.devId === devId);
+    if (!entry) continue;
+    if (queryBrand && brandContradictsQuery(cleanInput, entry.fullName)) continue;
+    const built = buildCatalogDeviceUrl(entry);
+    console.info(`[Discovery] Query "${inputQuery}" matched via devId ${devId} → ${entry.fullName}`);
+    return {
+      url: built.url,
+      matchedName: entry.fullName,
+      image: built.image,
+    };
+  }
 
   const upperRaw = cleanInput.toUpperCase();
   if (allowSamsungHeuristics) {
@@ -779,45 +918,6 @@ export async function discoverDeviceUrl(
     const samsungParsed = parseSamsungDynamic(cleanInput);
     if (samsungParsed) {
       candidateQueries.push(samsungParsed);
-    }
-  }
-
-  if (redis) {
-    try {
-      const lower = cleanInput.toLowerCase();
-      const brandStripped = lower.replace(BRAND_STRIP_RE, '');
-      const keysToCheck = [
-        `device:${lower}`,
-        `device:${brandStripped}`,
-        `device:${lower.split('/')[0]}`,
-        `device:${lower.replace(/^(sm-|gt-|sch-|sgh-|sph-)/, '')}`,
-      ];
-      const uniqueKeys = [...new Set(keysToCheck)];
-      const translations = await redis.mget<(string | null)[]>(...uniqueKeys);
-      let foundTranslation = false;
-      for (const t of translations) {
-        if (t && typeof t === 'string' && t.trim().length >= 2) {
-          candidateQueries.push(t.trim());
-          foundTranslation = true;
-        }
-      }
-      // Codename-only input (or "<brand> <codename>") with no dictionary
-      // entry yet: learn codenames from already-cached payloads once
-      // (marker-gated, singleflight), then retry before search tiers.
-      const isCodenameToken = (s: string): boolean =>
-        /^[A-Za-z0-9][A-Za-z0-9-]{2,19}$/.test(s) && /\d/.test(s) && /[A-Za-z]/.test(s);
-      const codenameLike = isCodenameToken(cleanInput) || isCodenameToken(brandStripped);
-      if (!foundTranslation && codenameLike) {
-        await backfillModelCodes(redis).catch(() => 0);
-        const retryVals = await redis.mget<(string | null)[]>(...uniqueKeys);
-        for (const t of retryVals ?? []) {
-          if (t && typeof t === 'string' && t.trim().length >= 2) {
-            candidateQueries.push(t.trim());
-          }
-        }
-      }
-    } catch (e) {
-      console.error('[Redis] Model translation lookup failed:', e);
     }
   }
 
@@ -843,9 +943,9 @@ export async function discoverDeviceUrl(
     const ranked = searchCatalogRanked(catalog, q, 1);
     if (ranked.length === 0) continue;
     const top = ranked[0];
+    if (queryBrand && brandContradictsQuery(cleanInput, top.match.matchedName)) continue;
     if (top.score >= 100 && (!best || top.score > best.score)) {
       best = { match: top.match, score: top.score, candidate: q };
-      // Scoring scale caps at base 100 plus the exact-name bonus of 2000.
       if (best.score >= 2100) break;
     }
   }
@@ -859,14 +959,13 @@ export async function discoverDeviceUrl(
     };
   }
 
-  // Codename-only inputs (NP05J) share no tokens with catalog text, so
-  // catalog scoring can never match them. GSMArena's own site search
-  // indexes model numbers the quicksearch catalog omits; use it as the
-  // last discovery tier (proxy-capable fetch handles its challenge page).
-  const viaSearch = await discoverViaGsmarenaSearch(cleanInput, opts?.signal ?? null, { redis });
-  if (viaSearch) {
-    console.info(`[Discovery] Query "${inputQuery}" matched via GSMArena site search → ${viaSearch.matchedName}`);
-    return viaSearch;
+  // GSMArena res.php3 is disallowed in robots.txt and Turnstile-gated; disabled by default unless opted in.
+  if (process.env.ENABLE_GSMARENA_SITE_SEARCH === '1') {
+    const viaSearch = await discoverViaGsmarenaSearch(cleanInput, opts?.signal ?? null, { redis });
+    if (viaSearch) {
+      console.info(`[Discovery] Query "${inputQuery}" matched via GSMArena site search → ${viaSearch.matchedName}`);
+      return viaSearch;
+    }
   }
 
   return null;
@@ -984,6 +1083,21 @@ export function parseSpecPage(html: string): ExtractionResult {
     }
   }
 
+  const dataSpecs: Record<string, string> = {};
+
+  const extractCellText = (el: ReturnType<typeof $>): string => {
+    const clone = el.clone();
+    clone.find('table').remove();
+    clone.find('br').replaceWith('\n');
+    return clone
+      .text()
+      .replace(/\u00a0/g, ' ')
+      .split('\n')
+      .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n');
+  };
+
   $('#specs-list table').each((_, table) => {
     const ownIn = (root: unknown, selector: string) =>
       $(root as Parameters<typeof $>[0]).find(selector).filter((__, el) => $(el).closest('table').get(0) === table);
@@ -992,12 +1106,24 @@ export function parseSpecPage(html: string): ExtractionResult {
 
     const merged: Record<string, string> = { ...(specs[section] ?? {}) };
     let added = 0;
+    let lastKey = '';
     $(table).find('tr').each((_, tr) => {
       if ($(tr).closest('table').get(0) !== table) return;
-      const key = ownIn(tr, '.ttl').first().text().trim();
-      const val = ownIn(tr, '.nfo').first().text().replace(/\s+/g, ' ').trim();
+      const key = ownIn(tr, '.ttl').first().text().replace(/\u00a0/g, ' ').trim();
+      const nfoEl = ownIn(tr, '.nfo').first();
+      const val = nfoEl.length ? extractCellText(nfoEl) : '';
+      const dataSpecName = nfoEl.attr('data-spec')?.trim();
+      if (dataSpecName && val) {
+        dataSpecs[dataSpecName] = dataSpecs[dataSpecName]
+          ? `${dataSpecs[dataSpecName]}\n${val}`
+          : val;
+      }
       if (key && val) {
         merged[key] = val;
+        lastKey = key;
+        added += 1;
+      } else if (!key && val && lastKey) {
+        merged[lastKey] = `${merged[lastKey]}\n${val}`;
         added += 1;
       }
     });
@@ -1011,6 +1137,7 @@ export function parseSpecPage(html: string): ExtractionResult {
     name,
     img,
     specifications: Object.keys(specs).length > 0 ? specs : null,
+    ...(Object.keys(dataSpecs).length > 0 ? { dataSpecs } : {}),
   };
 }
 
@@ -1086,6 +1213,26 @@ export function buildSpecsPayload(args: {
   startedAt: number;
 }): SpecPayload {
   const finalDeviceName = (args.extraction.name || args.matchedDeviceName || args.cleanInput).trim();
+  const deviceId = getDeviceId(args.targetDeviceUrl);
+  let slug: string | null = null;
+  try {
+    const u = new URL(args.targetDeviceUrl);
+    const seg = u.pathname.split('/').pop() ?? '';
+    slug = seg.replace(/\.php$/i, '') || null;
+  } catch {
+    slug = null;
+  }
+  const codes = args.extraction.specifications
+    ? extractModelCodes(args.extraction.specifications, args.extraction.dataSpecs)
+    : [];
+  const meta = extractSpecMeta({
+    devId: deviceId,
+    slug,
+    matchedDevice: finalDeviceName,
+    rawDataSpecs: args.extraction.dataSpecs,
+    specifications: args.extraction.specifications,
+    models: codes,
+  });
   return {
     search_query: args.cleanInput,
     search_name: args.matchedDeviceName,
@@ -1093,6 +1240,7 @@ export function buildSpecsPayload(args: {
     source_url: args.targetDeviceUrl,
     image: args.extraction.img || args.suggestImage || '',
     specifications: args.extraction.specifications ?? {},
+    meta,
     timing_ms: Date.now() - args.startedAt,
     cached: false,
   };
@@ -1155,27 +1303,31 @@ function isValidTargetUrl(url: unknown): url is string {
  */
 export function extractModelCodes(
   specifications: Record<string, Record<string, string>> | null | undefined,
+  dataSpecs?: Record<string, string> | null,
 ): string[] {
-  if (!specifications) return [];
   const codes = new Set<string>();
-  for (const rows of Object.values(specifications)) {
-    if (!rows) continue;
-    for (const [key, value] of Object.entries(rows)) {
-      if (!/models?/i.test(key)) continue;
-      // Misc values pack variants many ways: "SM-S928B, SM-S928U",
-      // "SM-S928B/DS", "NP06J (5G)". Strip parenthetical qualifiers,
-      // split on every separator kind, and require >=3 chars so tails
-      // like "5G"/"DS" never become codes of their own.
-      const stripped = String(value).replace(/\([^)]*\)/g, ' ');
-      for (const part of stripped.split(/[,;/\s]+/)) {
-        const token = part.trim().replace(/\.$/, '');
-        if (
-          /^[A-Za-z0-9][A-Za-z0-9.-]{2,23}$/.test(token) &&
-          /\d/.test(token) &&
-          /[A-Za-z]/.test(token)
-        ) {
-          codes.add(token);
-        }
+  const collectFromValue = (value: string): void => {
+    const stripped = String(value).replace(/\([^)]*\)/g, ' ');
+    for (const part of stripped.split(/[,;/\s]+/)) {
+      const token = part.trim().replace(/\.$/, '');
+      if (
+        /^[A-Za-z0-9][A-Za-z0-9.-]{2,23}$/.test(token) &&
+        /\d/.test(token) &&
+        /[A-Za-z]/.test(token)
+      ) {
+        codes.add(token);
+      }
+    }
+  };
+  if (dataSpecs?.models) {
+    collectFromValue(dataSpecs.models);
+  }
+  if (specifications) {
+    for (const rows of Object.values(specifications)) {
+      if (!rows) continue;
+      for (const [key, value] of Object.entries(rows)) {
+        if (!/^models?$/i.test(key.trim()) && !/model\s*(number|name|code)/i.test(key)) continue;
+        collectFromValue(value);
       }
     }
   }
@@ -1214,29 +1366,17 @@ export function isCodeLikeQuery(query: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9-]{0,23}$/.test(q) && /\d/.test(q) && /[A-Za-z]/.test(q);
 }
 
-function commonPrefixLength(a: string, b: string): number {
-  const limit = Math.min(a.length, b.length);
-  let i = 0;
-  while (i < limit && a[i] === b[i]) i += 1;
-  return i;
-}
-
 function codeSegments(raw: string): string[] {
   return raw.toLowerCase().split('-').filter(Boolean);
 }
 
-/**
- * True when a payload's own Misc model codes contradict a codename query:
- * the page we resolved to is a different device than the code asked for
- * (the NP05J -> Astra 2 failure). A listed code matches the query when:
- * normalized forms are exactly equal; or they share a >=6 char prefix
- * (regional variants of one family, SM-A556E vs SM-A556B); or the query's
- * hyphen segments form a contiguous run inside the code's segments with
- * each segment equal or a prefix of the code segment (S928 shorthand
- * inside SM-S928B). Single-segment codes therefore require exact or
- * long-prefix agreement: NP05J vs NP05JA still contradicts. Payloads
- * with no listed codes never contradict: many legit pages omit them.
- */
+function isSamsungRegionalPair(a: string, b: string): boolean {
+  const re = /^(sm[a-z]\d{3})[a-z0-9]{0,2}$/;
+  const ma = a.match(re);
+  const mb = b.match(re);
+  return Boolean(ma && mb && ma[1] === mb[1]);
+}
+
 export function payloadContradictsCodeQuery(query: string, payload: SpecPayload): boolean {
   if (!isCodeLikeQuery(query)) return false;
   const codes = extractModelCodes(payload.specifications);
@@ -1247,12 +1387,10 @@ export function payloadContradictsCodeQuery(query: string, payload: SpecPayload)
   return !codes.some((code) => {
     const normalized = normalizeCodeToken(code);
     if (normalized === wanted) return true;
-    if (commonPrefixLength(wanted, normalized) >= 6) return true;
+    // Allow regional variant suffix only on Samsung SM-X###Y codes; never allow prefix collisions like 2201116SG vs 2201116PG.
+    if (isSamsungRegionalPair(wanted, normalized)) return true;
     const segs = codeSegments(code);
     if (wantedSegs.length > 1 || segs.length > 1) {
-      // Contiguous segment run either way (S928 inside SM-S928B, or a
-      // bare S928B code inside an SM-S928B query). Prefix matching needs
-      // a >=3 char wanted segment; shorter segments must match exactly.
       const matchRun = (haystack: string[], needle: string[]): boolean => {
         for (let i = 0; i + needle.length <= haystack.length; i += 1) {
           let ok = true;
@@ -1274,25 +1412,36 @@ export function payloadContradictsCodeQuery(query: string, payload: SpecPayload)
   });
 }
 
-/**
- * Teach the device dictionary one payload's codenames (best effort).
- * Used on cache hits so pre-existing payloads heal the dictionary without
- * waiting for a seed backfill.
- */
+const learnedDevIdsByRedis = new WeakMap<Redis, Set<string>>();
+
+function getLearnedSet(redis: Redis): Set<string> {
+  let set = learnedDevIdsByRedis.get(redis);
+  if (!set) {
+    set = new Set<string>();
+    learnedDevIdsByRedis.set(redis, set);
+  }
+  return set;
+}
+
 export async function learnModelCodes(redis: Redis, payload: SpecPayload): Promise<void> {
   try {
     if (!payload.matched_device) return;
+    const devId = getDeviceId(payload.source_url || null);
+    const learned = getLearnedSet(redis);
+    if (devId && (payload.meta?.dict_v === DICT_SCHEMA_VERSION || learned.has(devId))) {
+      return;
+    }
     const codes = extractModelCodes(payload.specifications);
-    if (codes.length === 0) return;
+    if (codes.length === 0) {
+      if (devId) learned.add(devId);
+      return;
+    }
     const pipe = redis.pipeline();
     for (const code of codes) {
-      // Claim-only: never steal a codename another device owns. The
-      // payload is filed under its own devId, so its codes are its own;
-      // an NX set keeps a conflicting mapping stable instead of flipping
-      // it on every cache hit.
       pipe.set(`device:${code.toLowerCase()}`, payload.matched_device, { nx: true });
     }
     await pipe.exec();
+    if (devId) learned.add(devId);
   } catch { /* dictionary learning is best effort */ }
 }
 
@@ -1409,38 +1558,62 @@ export async function writeSpecsCache(
   // come from fuzzy discovery, so they claim codenames atomically with
   // SET NX: unclaimed codes are learned, foreign-owned codes stay put,
   // and concurrent writers cannot race past each other.
-  const dictCodes = matchedDevice ? extractModelCodes(payload.specifications) : [];
+  const dictCodes = matchedDevice ? extractModelCodes(payload.specifications, payload.meta?.models ? { models: payload.meta.models.join(', ') } : undefined) : [];
+  const existingV2Map = new Map<string, IdentityCandidate[]>();
+  if (dictCodes.length > 0 && typeof redis.mget === 'function') {
+    try {
+      const v2Keys = dictCodes.map((c) => `${DEVMAP_PREFIX}${normalizeIdentityKey(c)}`);
+      const existingVals = await mgetChunked<unknown>(redis, v2Keys, 100);
+      dictCodes.forEach((c, idx) => {
+        existingV2Map.set(c.toLowerCase(), parseIdentityCandidates(existingVals[idx]));
+      });
+    } catch { /* merge falls back to incoming candidates only */ }
+  }
 
   const addUrlMapWrites = (pipe: ReturnType<Redis['pipeline']>): void => {
-    // Never bind a query to a payload whose Misc codes or brand contradict
-    // it; that binding would poison later lookups. The payload still files
-    // under its own devId.
     if (searchQuery && !payloadContradictsQuery(searchQuery, payload)) {
-      pipe.set(`url_map:${searchQuery.toLowerCase()}`, targetDeviceUrl, { ex: URL_MAP_TTL_SEC });
+      pipe.set(`url_map:${searchQuery.toLowerCase()}`, targetDeviceUrl, { ex: ttlWithJitter(URL_MAP_TTL_SEC) });
     }
     if (matchedDevice && matchedDevice.toLowerCase() !== searchQuery.toLowerCase()) {
-      pipe.set(`url_map:${matchedDevice.toLowerCase()}`, targetDeviceUrl, { ex: URL_MAP_TTL_SEC });
+      pipe.set(`url_map:${matchedDevice.toLowerCase()}`, targetDeviceUrl, { ex: ttlWithJitter(URL_MAP_TTL_SEC) });
     }
   };
 
   const addIndexWrites = (pipe: ReturnType<Redis['pipeline']>): void => {
     if (deviceId && matchedDevice && newMember) {
-      pipe.zadd('specs:index', { score: 0, member: newMember });
+      pipe.zadd('specs:index', { score: computeIndexScore(deviceId), member: newMember });
       if (oldMember && typeof pipe.zrem === 'function') {
         pipe.zrem('specs:index', oldMember);
       }
       pipe.hset('specs:index_names', { [deviceId]: matchedDevice });
+      if (typeof pipe.sadd === 'function') {
+        pipe.sadd(SPECS_ENRICHED_SET, deviceId);
+      }
     }
   };
 
   const addDictionaryWrites = (pipe: ReturnType<Redis['pipeline']>): void => {
     if (!matchedDevice) return;
+    const brand = extractLeadingBrand(matchedDevice) ?? '';
     for (const code of dictCodes) {
+      const codeLower = code.toLowerCase();
       if (opts?.nx) {
-        pipe.set(`device:${code.toLowerCase()}`, matchedDevice);
+        pipe.set(`device:${codeLower}`, matchedDevice);
       } else {
-        pipe.set(`device:${code.toLowerCase()}`, matchedDevice, { nx: true });
+        pipe.set(`device:${codeLower}`, matchedDevice, { nx: true });
       }
+      const normKey = `${DEVMAP_PREFIX}${normalizeIdentityKey(code)}`;
+      const merged = mergeIdentityCandidates(existingV2Map.get(codeLower) ?? [], [
+        {
+          name: matchedDevice,
+          brand,
+          ...(deviceId ? { devId: deviceId } : {}),
+          src: 'gsm_misc',
+          conf: 100,
+        },
+      ]);
+      // Persistent mapping (no TTL) so trusted gsm_misc identities never expire silently.
+      pipe.set(normKey, JSON.stringify(merged));
     }
   };
 
@@ -1477,74 +1650,22 @@ export async function writeSpecsCache(
   return { written: true };
 }
 
-export async function scanKeys(redis: Redis, pattern: string): Promise<string[]> {
-  const out = new Set<string>();
-  const visitedCursors = new Set<string>(['0']);
-  const startedAt = Date.now();
-  let cursor = '0';
-  for (let i = 0; i < 10_000; i++) {
-    if (Date.now() - startedAt > 10_000) break;
-    const res = (await redis.scan(cursor, { match: pattern, count: 1000 })) as unknown;
-    let cursorRaw: unknown;
-    let batch: unknown[] = [];
-    if (Array.isArray(res)) {
-      if (res.length < 1) break;
-      cursorRaw = res[0];
-      if (Array.isArray(res[1])) {
-        batch = res[1];
-      } else if (res.length > 2) {
-        batch = res.slice(1);
-      } else if (typeof res[1] === 'string') {
-        batch = [res[1]];
-      }
-    } else if (res && typeof res === 'object') {
-      const obj = res as Record<string, unknown>;
-      cursorRaw = obj.cursor ?? obj.nextCursor ?? obj.next_cursor;
-      const keysRaw = obj.keys ?? obj.result ?? obj.data;
-      if (Array.isArray(keysRaw)) batch = keysRaw;
-    } else {
-      break;
-    }
-
-    for (const entry of batch) {
-      if (typeof entry === 'string' && entry) {
-        out.add(entry);
-      } else if (entry && typeof entry === 'object' && typeof (entry as { key?: unknown }).key === 'string') {
-        out.add((entry as { key: string }).key);
-      }
-    }
-
-    const next =
-      typeof cursorRaw === 'number' || typeof cursorRaw === 'string'
-        ? String(cursorRaw).trim()
-        : '';
-    if (next === '0') break;
-    if (!/^\d+$/.test(next)) break;
-    if (visitedCursors.has(next)) break;
-    visitedCursors.add(next);
-    cursor = next;
-  }
-  return [...out];
-}
-
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-const RELEASE_LOCK_SCRIPT =
-  "if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end";
-
-export async function releaseTokenLock(redis: Redis, key: string, token: string): Promise<void> {
+async function recordTelemetryMiss(redis: Redis | null, query: string): Promise<void> {
+  if (!redis) return;
+  const norm = query.trim().toLowerCase().slice(0, 80);
+  if (norm.length < 2) return;
   try {
-    if (typeof redis.eval !== 'function') throw new Error('eval unavailable');
-    await redis.eval(RELEASE_LOCK_SCRIPT, [key], [token]);
-    return;
-  } catch {
-    try {
-      const current: unknown = await redis.get(key);
-      if (current === token) await redis.del(key);
-    } catch { /* lock release is best effort */ }
-  }
+    if (typeof redis.zincrby === 'function') {
+      await redis.zincrby(TELEMETRY_MISSES_KEY, 1, norm);
+    }
+    if (typeof redis.zremrangebyrank === 'function') {
+      await redis.zremrangebyrank(TELEMETRY_MISSES_KEY, 0, -501);
+    }
+  } catch { /* telemetry is best effort */ }
 }
 
 export async function lookupSpecByModel(args: {
@@ -1560,6 +1681,7 @@ export async function lookupSpecByModel(args: {
   const startTime = args.startTime ?? Date.now();
   const urlMapKey = `url_map:${cleanInput.toLowerCase()}`;
   const lockKey = `lock:specs:${cleanInput.toLowerCase()}`;
+  let lockKeyRef = lockKey;
   const lockToken = redis ? randomUUID() : '';
   let lockAcquired = false;
   let targetDeviceUrl: string | null = null;
@@ -1580,10 +1702,16 @@ export async function lookupSpecByModel(args: {
     if (!cached) return { status: 'miss' };
     const payload = parseCachedPayload(cached);
     if (isValidPayload(payload)) {
+      if (!args.forceRefresh && isPayloadStale(payload.meta, payload.specifications)) {
+        return { status: 'miss' };
+      }
       await learnModelCodes(redis, payload);
       return { status: 'hit', payload: { ...payload, cached: true } };
     }
     await redis.del(`specs:url:${deviceId}`).catch(() => {});
+    if (typeof redis.srem === 'function') {
+      await redis.srem(SPECS_ENRICHED_SET, deviceId).catch(() => {});
+    }
     const evictedName =
       isPlainObject(payload) && typeof payload.matched_device === 'string'
         ? payload.matched_device
@@ -1655,20 +1783,21 @@ export async function lookupSpecByModel(args: {
     return [];
   };
 
-  // Short-lived negative marker for codename contradictions: without it
-  // every repeat of the same bad code re-runs site-search discovery up
-  // to the full budget. Lives in its own codemiss: namespace so device:
-  // dictionary readers and counts never mistake it for a translation.
   const codeMissKey = `codemiss:${normalizeCodeQuery(cleanInput).toLowerCase()}`;
+  const qMissKey = `qmiss:${createHash('sha1').update(cleanInput.toLowerCase()).digest('hex').slice(0, 16)}`;
   const noteCodeMiss = async (): Promise<void> => {
     if (!redis || !isCodeLikeQuery(cleanInput)) return;
-    await redis.set(codeMissKey, '1', { ex: 600 }).catch(() => {});
+    await redis.set(codeMissKey, '1', { ex: ttlWithJitter(CODEMISS_TTL_SEC) }).catch(() => {});
+  };
+  const noteQueryMiss = async (): Promise<void> => {
+    if (!redis) return;
+    await redis.set(qMissKey, '1', { ex: ttlWithJitter(QMISS_TTL_SEC) }).catch(() => {});
+    await recordTelemetryMiss(redis, cleanInput);
   };
 
-  // When heuristic discovery lands on a contradicting codename match (e.g.
-  // bare "A059P" -> Samsung Galaxy A05 with SM-A055F), retry once through
-  // GSMArena site search before giving up and stamping codemiss.
+  // Optional opt-in res.php3 retry when explicitly enabled (disabled by default per robots.txt / Turnstile).
   const trySiteSearchFallback = async (excludedUrl: string): Promise<SpecPayload | null> => {
+    if (process.env.ENABLE_GSMARENA_SITE_SEARCH !== '1') return null;
     if (args.signal.aborted || !isCodeLikeQuery(cleanInput)) return null;
     const fallback = await discoverViaGsmarenaSearch(cleanInput, args.signal, { redis });
     if (!fallback || !isValidTargetUrl(fallback.url) || fallback.url === excludedUrl) {
@@ -1824,6 +1953,11 @@ export async function lookupSpecByModel(args: {
             return { kind: 'miss', query: cleanInput, suggestions: await buildSuggestions() };
           }
         }
+      } else if (redis && !args.forceRefresh) {
+        const generalMiss: unknown = await redis.get(qMissKey).catch(() => null);
+        if (generalMiss) {
+          return { kind: 'miss', query: cleanInput, suggestions: await buildSuggestions() };
+        }
       }
       const catalog = await loadCatalogOnce();
       const discovery = await discoverDeviceUrl(cleanInput, redis, {
@@ -1842,7 +1976,44 @@ export async function lookupSpecByModel(args: {
     }
 
     if (!targetDeviceUrl) {
+      await noteQueryMiss();
       return { kind: 'miss', query: cleanInput, suggestions: await buildSuggestions() };
+    }
+
+    // Re-key onto unified devId lock once resolved so by-model, by-id, seed, and bot cannot race on the same phone.
+    if (redis && lockAcquired && !args.forceRefresh) {
+      const resolvedDevId = getDeviceId(targetDeviceUrl);
+      if (resolvedDevId) {
+        const idLockKey = `lock:specs:id:${resolvedDevId}`;
+        const idLockAcquired =
+          (await redis.set(idLockKey, lockToken, { nx: true, ex: 25 }).catch(() => null)) === 'OK';
+        if (idLockAcquired) {
+          await releaseTokenLock(redis, lockKey, lockToken);
+          lockKeyRef = idLockKey;
+        } else {
+          const waitDeadline = Math.min(Date.now() + 6_000, startTime + TOTAL_BUDGET_MS);
+          let waitDelay = 300;
+          while (Date.now() < waitDeadline && !args.signal.aborted) {
+            await sleep(Math.min(waitDelay, waitDeadline - Date.now()));
+            waitDelay = Math.min(waitDelay * 2, 1000);
+            const polled = await readCachedPayload(targetDeviceUrl);
+            if (polled.status === 'hit') {
+              if (!payloadContradictsQuery(cleanInput, polled.payload)) {
+                await redis.set(urlMapKey, targetDeviceUrl, { ex: ttlWithJitter(URL_MAP_TTL_SEC) }).catch(() => {});
+                return { kind: 'hit', payload: polled.payload };
+              }
+              break;
+            }
+            const retriedLock =
+              (await redis.set(idLockKey, lockToken, { nx: true, ex: 25 }).catch(() => null)) === 'OK';
+            if (retriedLock) {
+              await releaseTokenLock(redis, lockKey, lockToken);
+              lockKeyRef = idLockKey;
+              break;
+            }
+          }
+        }
+      }
     }
 
     if (redis && !args.forceRefresh) {
@@ -1901,7 +2072,7 @@ export async function lookupSpecByModel(args: {
     return { kind: 'hit', payload };
   } finally {
     if (redis && lockAcquired) {
-      await releaseTokenLock(redis, lockKey, lockToken);
+      await releaseTokenLock(redis, lockKeyRef, lockToken);
     }
   }
 }
@@ -1939,21 +2110,16 @@ export async function lookupSpecById(args: {
     if (cached == null) return null;
     const parsed = parseCachedPayload(cached);
     if (isValidPayload(parsed)) {
-      // Self-heal the codename dictionary from cached payloads too: a by-id
-      // hit on a pre-fix payload still teaches device:<code> mappings.
-      try {
-        const codes = extractModelCodes(parsed.specifications);
-        if (codes.length > 0) {
-          const pipe = redis.pipeline();
-          for (const code of codes) {
-            pipe.set(`device:${code.toLowerCase()}`, parsed.matched_device, { nx: true });
-          }
-          await pipe.exec();
-        }
-      } catch { /* dictionary learning is best effort */ }
+      if (isPayloadStale(parsed.meta, parsed.specifications)) {
+        return null;
+      }
+      await learnModelCodes(redis, parsed);
       return { ...parsed, cached: true };
     }
     await redis.del(`specs:url:${devId}`).catch(() => {});
+    if (typeof redis.srem === 'function') {
+      await redis.srem(SPECS_ENRICHED_SET, devId).catch(() => {});
+    }
     const evictedName =
       isPlainObject(parsed) && typeof parsed.matched_device === 'string'
         ? parsed.matched_device
@@ -2069,4 +2235,8 @@ export async function lookupSpecById(args: {
       await releaseTokenLock(redis, lockKey, lockToken);
     }
   }
+}
+
+export function __resetLearnedDevIdsForTests(): void {
+  // WeakMap entries clear automatically when each test's Redis mock is discarded.
 }
