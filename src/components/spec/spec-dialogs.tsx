@@ -12,6 +12,7 @@ import {
   getBrand,
   getChipSummary,
   getKeyFacts,
+  payloadDevId,
   type DevicebotSuggestion,
   type IndexDeviceEntry,
   type SpecPayload,
@@ -79,6 +80,41 @@ export const SpecDetailsDialog = ({
   const sourceUrl = device.source_url?.trim() ?? "";
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const [shareCopied, setShareCopied] = useState(false);
+  const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current !== null) clearTimeout(shareTimerRef.current);
+    };
+  }, []);
+
+  const handleShare = useCallback(async () => {
+    const devId = payloadDevId(device);
+    const params = new URLSearchParams();
+    if (devId && /^\d{1,10}$/.test(devId)) params.set("device", devId);
+    if (device.matched_device?.trim()) params.set("name", device.matched_device.trim());
+    const url = `${window.location.origin}/specs?${params.toString()}`;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({
+          title: `${device.matched_device} specifications`,
+          url,
+        });
+        return;
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      if (shareTimerRef.current !== null) clearTimeout(shareTimerRef.current);
+      shareTimerRef.current = setTimeout(() => setShareCopied(false), 2000);
+    } catch {
+      // Clipboard unavailable (insecure context or permission denied).
+    }
+  }, [device]);
 
   // Scroll only the dialog's own container (not the page behind it), landing
   // below the pinned section nav (row 44px + py-3 = 68px, plus 8px breathing).
@@ -259,10 +295,26 @@ export const SpecDetailsDialog = ({
               rel="noopener noreferrer"
               className={cn(BTN_OUTLINED, "h-12 min-w-0 flex-1 px-3 sm:flex-none sm:px-5")}
             >
-              <span className="truncate">View on GSMArena</span>
+              <span className="truncate">GSMArena</span>
               <Symbol name="open_in_new" size={14} className="shrink-0" />
             </a>
           )}
+          <button
+            type="button"
+            onClick={() => void handleShare()}
+            aria-label={shareCopied ? "Link copied" : `Share ${device.matched_device}`}
+            title={shareCopied ? "Link copied" : "Share link"}
+            className={cn(
+              BTN_TONAL,
+              "h-12 shrink-0 px-3 sm:px-4",
+              shareCopied ? "text-primary-ink" : "w-12 sm:w-auto"
+            )}
+          >
+            <Symbol name={shareCopied ? "check" : "share"} size={18} />
+            <span className={cn(shareCopied ? "inline" : "hidden sm:inline")}>
+              {shareCopied ? "Copied" : "Share"}
+            </span>
+          </button>
         </div>
       </div>
     </DialogContent>

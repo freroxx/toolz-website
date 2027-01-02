@@ -273,7 +273,8 @@ const SpecPage = () => {
     []
   );
 
-  // Keep the query shareable / SEO-friendly without remounting the route.
+  // Sync dialog device param for shareable deep links without remounting.
+  const deepLinkHandledRef = useRef(false);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (debouncedSearch) params.set("q", debouncedSearch);
@@ -685,6 +686,61 @@ const SpecPage = () => {
     });
     setIndexDetails({ entry, status: "loading" });
   }, []);
+
+  // Open ?device=<devId>&name=<name> links directly into the device sheet.
+  useEffect(() => {
+    if (deepLinkHandledRef.current) return;
+    deepLinkHandledRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const rawId = (params.get("device") ?? params.get("id") ?? "").trim();
+    const rawName = (params.get("name") ?? "").trim();
+    if (/^\d{1,10}$/.test(rawId)) {
+      openIndexEntry({
+        name: rawName || `Device ${rawId}`,
+        model: rawName || rawId,
+        image: "",
+        sourceUrl: "",
+        enriched: false,
+        devId: rawId,
+      });
+    } else if (rawName && !isInvalidSpecQuery(rawName)) {
+      openIndexEntry({
+        name: rawName,
+        model: rawName,
+        image: "",
+        sourceUrl: "",
+        enriched: false,
+        devId: "",
+      });
+    }
+  }, [openIndexEntry]);
+
+  // Keep URL query params aligned with the open spec sheet without wiping on initial mount.
+  const hadDialogOpenRef = useRef(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (detailsDevice) {
+      hadDialogOpenRef.current = true;
+      const devId = payloadDevId(detailsDevice);
+      if (devId && /^\d{1,10}$/.test(devId)) params.set("device", devId);
+      else params.delete("device");
+      params.delete("id");
+      if (detailsDevice.matched_device?.trim()) {
+        params.set("name", detailsDevice.matched_device.trim());
+      }
+      const qs = params.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+    } else if (indexDetails) {
+      hadDialogOpenRef.current = true;
+    } else if (hadDialogOpenRef.current && (params.has("device") || params.has("id") || params.has("name"))) {
+      hadDialogOpenRef.current = false;
+      params.delete("device");
+      params.delete("id");
+      params.delete("name");
+      const qs = params.toString();
+      window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+    }
+  }, [detailsDevice, indexDetails]);
 
   const retryIndexLoad = useCallback(() => {
     setIndexDetails((prev) =>

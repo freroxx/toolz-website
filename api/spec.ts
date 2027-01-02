@@ -17,6 +17,7 @@ import {
   getBrand,
   normalizeBrandFilter,
 } from './_lib/brands.js';
+import { compareByPopularity } from './_lib/device-popularity.js';
 import {
   buildCatalogDeviceUrl,
   getDeviceId,
@@ -350,6 +351,11 @@ let catalogMemo: {
   entries: CatalogDevice[];
   orderMap: Map<string, number>;
 } | null = null;
+let indexOrderMemo: {
+  at: number;
+  zcard: number;
+  members: string[];
+} | null = null;
 
 /**
  * Load catalog entries through the 60s instance memo (backed by the 7d TTL
@@ -462,17 +468,26 @@ async function resolveCatalogIndex(args: {
     return translatedNames.some((t) => fuzzyTokenMatch(t, candidateText));
   });
 
-  filtered.sort((a, b) => {
-    const an = String(a.fullName ?? '').toLowerCase();
-    const bn = String(b.fullName ?? '').toLowerCase();
-    if (an < bn) return -1;
-    if (an > bn) return 1;
-    const ad = String(a.devId ?? '');
-    const bd = String(b.devId ?? '');
-    if (ad < bd) return -1;
-    if (ad > bd) return 1;
-    return 0;
-  });
+  if (args.activeQuery) {
+    filtered.sort((a, b) => {
+      const an = String(a.fullName ?? '').toLowerCase();
+      const bn = String(b.fullName ?? '').toLowerCase();
+      if (an < bn) return -1;
+      if (an > bn) return 1;
+      const ad = String(a.devId ?? '');
+      const bd = String(b.devId ?? '');
+      if (ad < bd) return -1;
+      if (ad > bd) return 1;
+      return 0;
+    });
+  } else {
+    filtered.sort((a, b) =>
+      compareByPopularity(
+        { name: String(a.fullName ?? ''), devId: a.devId },
+        { name: String(b.fullName ?? ''), devId: b.devId },
+      ),
+    );
+  }
 
   const seen = new Set<string>();
   const deduped: CatalogDevice[] = [];
@@ -810,6 +825,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return sendError(res, 400, 'Invalid device query');
   }
 
+  const sortMode = firstQueryValue(req.query.sort).trim().toLowerCase() || 'popular';
   const offset = parseOffset(firstQueryValue(req.query.offset));
   const limit = parseLimit(firstQueryValue(req.query.limit));
   const brandFilter = normalizeBrandFilter(firstQueryValue(req.query.brand));
@@ -916,11 +932,36 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     };
 
     if (redis && useSpecsIndex && !isFiltered) {
-      // Unfiltered slice reads directly from scored ZSET (-devId ordering) without ranging the entire set.
       total = totalInRedis;
-      const sliceMembers = (
-        (await redis.zrange<string[]>('specs:index', offset, offset + limit - 1)) ?? []
-      ).map((m) => String(m));
+      let sliceMembers: string[];
+      if (sortMode === 'newest') {
+        sliceMembers = (
+          (await redis.zrange<string[]>('specs:index', offset, offset + limit - 1)) ?? []
+        ).map((m) => String(m));
+      } else if (
+        indexOrderMemo &&
+        Date.now() - indexOrderMemo.at < CATALOG_MEMO_TTL_MS &&
+        indexOrderMemo.zcard === totalInRedis
+      ) {
+        sliceMembers = indexOrderMemo.members.slice(offset, offset + limit);
+      } else {
+        const allMembers = (
+          (await redis.zrange<string[]>('specs:index', 0, -1)) ?? []
+        ).map((m) => String(m));
+        const orderedMembers =
+          sortMode === 'az'
+            ? [...allMembers].sort((a, b) => indexMemberName(a).localeCompare(indexMemberName(b)))
+            : [...allMembers].sort((a, b) =>
+                compareByPopularity(
+                  { name: indexMemberName(a), devId: indexMemberDevId(a) },
+                  { name: indexMemberName(b), devId: indexMemberDevId(b) },
+                ),
+              );
+        if (sortMode === 'popular') {
+          indexOrderMemo = { at: Date.now(), zcard: allMembers.length, members: orderedMembers };
+        }
+        sliceMembers = orderedMembers.slice(offset, offset + limit);
+      }
       devices = await loadPayloads(
         redis,
         sliceMembers.map((m) => `specs:url:${indexMemberDevId(m)}`),
@@ -937,6 +978,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const filteredMembers = qMatchedMembers.filter((m) =>
         matchesBrandByName(indexMemberName(m)),
       );
+      if (!activeQuery && sortMode !== 'az') {
+        filteredMembers.sort((a, b) =>
+          compareByPopularity(
+            { name: indexMemberName(a), devId: indexMemberDevId(a) },
+            { name: indexMemberName(b), devId: indexMemberDevId(b) },
+          ),
+        );
+      }
       if (activeQuery && qMatchedMembers.length === 0) {
         // Probe the alias map first: a mapped cached payload counts as the
         // enriched result and avoids the /api/specs fetch entirely.
@@ -993,17 +1042,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         );
       }
     } else if (redis && sortedKeys.length > 0 && !isFiltered) {
-      // No q/brand filter: load every valid payload (batched mget), order by
-      // catalog position with unknowns last by devId, then slice. This loads
-      // all payloads per origin hit; the s-maxage edge cache absorbs repeats.
-      // Total semantics stay as before: raw key count.
       total = totalInRedis;
       const allPayloads = await loadPayloads(redis, sortedKeys);
-      const catalogOrder = await getCatalogOrderMap(redis);
-      devices = orderPayloadsByCatalog(allPayloads, catalogOrder).slice(
-        offset,
-        offset + limit,
-      );
+      devices =
+        sortMode === 'popular'
+          ? [...allPayloads]
+              .sort((a, b) =>
+                compareByPopularity(
+                  { name: a.matched_device ?? '', devId: getDeviceId(a.source_url ?? null) },
+                  { name: b.matched_device ?? '', devId: getDeviceId(b.source_url ?? null) },
+                ),
+              )
+              .slice(offset, offset + limit)
+          : orderPayloadsByCatalog(allPayloads, await getCatalogOrderMap(redis)).slice(
+              offset,
+              offset + limit,
+            );
     } else if (redis && sortedKeys.length > 0) {
       const allDevices = await loadPayloads(redis, sortedKeys);
       const queryMatched = allDevices.filter(matchesQuery);
