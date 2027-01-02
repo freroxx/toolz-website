@@ -2,8 +2,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import type { Redis } from '@upstash/redis';
 import {
+  brandContradictsQuery,
   buildCatalogDeviceUrl,
   extractDeviceSpecs,
+  extractLeadingBrand,
   extractModelCodes,
   getDeviceId,
   getRawCatalog,
@@ -1350,6 +1352,180 @@ describe('discoverViaGsmarenaSearch + codename lookup', () => {
       });
       expect(outcome.kind).toBe('hit');
       expect(fake.store.get('device:np05j')).toBe('ZTE RedMagic Astra');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('brand conflict guard and Nothing A059P regression', () => {
+  const mixedCatalog = () =>
+    parseCatalogDevices([
+      { 1: 'Samsung', 2: 'Nothing' },
+      [
+        [1, 12548, 'Galaxy A05', 'galaxy a05', 'samsung-galaxy-a05.jpg', ''],
+        [1, 13265, 'Galaxy A06', 'galaxy a06', 'samsung-galaxy-a06.jpg', ''],
+        [2, 13649, 'Phone (3a) Pro', 'phone 3a pro', 'nothing-phone-3a-pro.jpg', ''],
+      ],
+    ]);
+
+  const a05Html =
+    '<html><body><h1 class="specs-phone-name-title">Samsung Galaxy A05</h1>' +
+    '<div id="specs-list"><table><tr><th>Misc</th></tr>' +
+    '<tr><td class="ttl">Models</td><td class="nfo">SM-A055F, SM-A055F/DS, SM-A055M</td></tr>' +
+    '<tr><td class="ttl">Colors</td><td class="nfo">Black</td></tr>' +
+    '<tr><td class="ttl">SAR</td><td class="nfo">1.0</td></tr></table></div></body></html>';
+
+  const nothing3aProHtml =
+    '<html><body><h1 class="specs-phone-name-title">Nothing Phone (3a) Pro</h1>' +
+    '<div id="specs-list"><table><tr><th>Misc</th></tr>' +
+    '<tr><td class="ttl">Models</td><td class="nfo">A059P</td></tr>' +
+    '<tr><td class="ttl">Colors</td><td class="nfo">Black, Gray</td></tr>' +
+    '<tr><td class="ttl">SAR</td><td class="nfo">0.9</td></tr></table></div></body></html>';
+
+  const nothingSearchHtml =
+    '<html><body><div class="makers"><ul>' +
+    '<li><a href="nothing-phone-3a-pro-13649.php">Nothing Phone (3a) Pro</a></li>' +
+    '</ul></div></body></html>';
+
+  it('extracts canonical brand families and flags only cross-family conflicts', () => {
+    expect(extractLeadingBrand('Nothing A059P')).toBe('nothing');
+    expect(extractLeadingBrand('CMF Phone 1')).toBe('nothing');
+    expect(extractLeadingBrand('Redmi Note 13')).toBe('xiaomi');
+    expect(brandContradictsQuery('Nothing A059P', 'Samsung Galaxy A05')).toBe(true);
+    expect(brandContradictsQuery('Xiaomi Redmi Note 13', 'Redmi Note 13')).toBe(false);
+    expect(brandContradictsQuery('Nothing CMF Phone 1', 'CMF Phone 1')).toBe(false);
+    expect(brandContradictsQuery('ZTE RedMagic Astra', 'nubia RedMagic Astra')).toBe(false);
+    expect(brandContradictsQuery('Vivo iQOO 12', 'iQOO 12')).toBe(false);
+    expect(brandContradictsQuery('Motorola Edge 50', 'Moto Edge 50')).toBe(false);
+    expect(brandContradictsQuery('A059P', 'Samsung Galaxy A05')).toBe(false);
+    expect(brandContradictsQuery('phone A556B', 'Samsung Galaxy A55')).toBe(false);
+  });
+
+  it('never applies Samsung heuristics to explicit non-Samsung brand queries', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<html></html>', { status: 200 })));
+    try {
+      expect(await discoverDeviceUrl('Nothing A059P', null, { catalog: mixedCatalog() })).toBeNull();
+      expect(await discoverDeviceUrl('Nothing A065', null, { catalog: mixedCatalog() })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('resolves Nothing A059P through the device dictionary when learned', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('device:a059p', 'Nothing Phone (3a) Pro');
+    const found = await discoverDeviceUrl('Nothing A059P', asRedis(fake), { catalog: mixedCatalog() });
+    expect(found?.matchedName).toBe('Nothing Phone (3a) Pro');
+    expect(found?.url).toContain('-13649.php');
+  });
+
+  it('refuses to bind a cross-brand url_map alias in writeSpecsCache', async () => {
+    const fake = new FakeRedis();
+    const wrongPayload = validPayload({
+      search_query: 'Nothing A059P',
+      matched_device: 'Samsung Galaxy A05',
+      specifications: {
+        Misc: { Models: 'SM-A055F' },
+        Display: { Type: 'PLS LCD' },
+      },
+    });
+    await writeSpecsCache(
+      asRedis(fake),
+      wrongPayload,
+      'https://www.gsmarena.com/samsung-galaxy-a05-12548.php',
+    );
+    expect(fake.store.has('url_map:nothing a059p')).toBe(false);
+    expect(fake.store.get('url_map:samsung galaxy a05')).toBe(
+      'https://www.gsmarena.com/samsung-galaxy-a05-12548.php',
+    );
+  });
+
+  it('evicts a poisoned url_map:nothing a059p binding and resolves via site search', async () => {
+    const fake = new FakeRedis();
+    fake.store.set('url_map:nothing a059p', 'https://www.gsmarena.com/samsung-galaxy-a05-12548.php');
+    fake.store.set(
+      'specs:url:12548',
+      JSON.stringify(
+        validPayload({
+          search_query: 'Nothing A059P',
+          matched_device: 'Samsung Galaxy A05',
+          specifications: {
+            Misc: { Models: 'SM-A055F' },
+            Display: { Type: 'PLS LCD' },
+          },
+        }),
+      ),
+    );
+    const catalogJson = JSON.stringify([
+      { 1: 'Samsung', 2: 'Nothing' },
+      [
+        [1, '12548', 'Galaxy A05', 'galaxy a05', 'samsung-galaxy-a05.jpg', ''],
+        [2, '13649', 'Phone (3a) Pro', 'phone 3a pro', 'nothing-phone-3a-pro.jpg', ''],
+      ],
+    ]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: unknown) => {
+        const u = String(url);
+        if (u.includes('quicksearch')) return new Response(catalogJson, { status: 200 });
+        if (u.includes('res.php3')) return new Response(nothingSearchHtml, { status: 200 });
+        if (u.includes('13649')) return new Response(nothing3aProHtml, { status: 200 });
+        return new Response('not found', { status: 404 });
+      }),
+    );
+    try {
+      const outcome = await lookupSpecByModel({
+        model: 'Nothing A059P',
+        redis: asRedis(fake),
+        signal: new AbortController().signal,
+      });
+      expect(outcome.kind).toBe('hit');
+      if (outcome.kind === 'hit') {
+        expect(outcome.payload.matched_device).toBe('Nothing Phone (3a) Pro');
+      }
+      expect(fake.store.get('url_map:nothing a059p')).toBe(
+        'https://www.gsmarena.com/nothing-phone-3a-pro-13649.php',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('falls back to GSMArena site search when bare A059P heuristic contradicts Misc models', async () => {
+    const fake = new FakeRedis();
+    const catalogJson = JSON.stringify([
+      { 1: 'Samsung', 2: 'Nothing' },
+      [
+        [1, '12548', 'Galaxy A05', 'galaxy a05', 'samsung-galaxy-a05.jpg', ''],
+        [2, '13649', 'Phone (3a) Pro', 'phone 3a pro', 'nothing-phone-3a-pro.jpg', ''],
+      ],
+    ]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: unknown) => {
+        const u = String(url);
+        if (u.includes('quicksearch')) return new Response(catalogJson, { status: 200 });
+        if (u.includes('12548')) return new Response(a05Html, { status: 200 });
+        if (u.includes('res.php3')) return new Response(nothingSearchHtml, { status: 200 });
+        if (u.includes('13649')) return new Response(nothing3aProHtml, { status: 200 });
+        return new Response('not found', { status: 404 });
+      }),
+    );
+    try {
+      const outcome = await lookupSpecByModel({
+        model: 'A059P',
+        redis: asRedis(fake),
+        signal: new AbortController().signal,
+      });
+      expect(outcome.kind).toBe('hit');
+      if (outcome.kind === 'hit') {
+        expect(outcome.payload.matched_device).toBe('Nothing Phone (3a) Pro');
+      }
+      expect(fake.store.get('url_map:a059p')).toBe(
+        'https://www.gsmarena.com/nothing-phone-3a-pro-13649.php',
+      );
+      expect(fake.store.get('device:a059p')).toBe('Nothing Phone (3a) Pro');
     } finally {
       vi.unstubAllGlobals();
     }

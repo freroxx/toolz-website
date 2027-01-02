@@ -4,6 +4,7 @@ import { applyPublicCors, clientIp, methodGuard, sendError, sendJson } from './_
 import { rateLimited } from './_lib/ratelimit.js';
 import { sanitizeDeviceToken } from './_lib/validate.js';
 import {
+  brandContradictsQuery,
   buildCatalogDeviceUrl,
   getDeviceId,
   getRawCatalog,
@@ -847,9 +848,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             const probedDevId = mappedIsGsmarena ? getDeviceId(mappedUrl) : null;
             if (probedDevId) {
               const loaded = await loadPayloads(redis, [`specs:url:${probedDevId}`]);
-              if (loaded.length > 0 && payloadContradictsCodeQuery(activeQuery, loaded[0])) {
+              if (
+                loaded.length > 0 &&
+                (payloadContradictsCodeQuery(activeQuery, loaded[0]) ||
+                  brandContradictsQuery(activeQuery, loaded[0].matched_device))
+              ) {
                 // Poisoned alias binding: heal it here and let the
-                // guarded /api/specs path re-resolve the code.
+                // guarded /api/specs path re-resolve the query.
                 await redis.del(`url_map:${cleanQ}`).catch(() => {});
               } else if (loaded.length > 0 && matchesBrand(loaded[0])) {
                 probedList = [loaded[0]];

@@ -68,6 +68,71 @@ const CATALOG_TTL_SEC = 604800;
 const DEFAULT_QUICKSEARCH_URL = 'https://www.gsmarena.com/quicksearch-82698.jpg';
 const REDIS_QUICKSEARCH_URL_KEY = 'gsm:quicksearch_url';
 
+const BRAND_FAMILY_MAP: Record<string, string> = {
+  samsung: 'samsung',
+  nothing: 'nothing',
+  cmf: 'nothing',
+  xiaomi: 'xiaomi',
+  redmi: 'xiaomi',
+  poco: 'xiaomi',
+  google: 'google',
+  pixel: 'google',
+  apple: 'apple',
+  iphone: 'apple',
+  ipad: 'apple',
+  oneplus: 'oneplus',
+  oppo: 'oppo',
+  realme: 'realme',
+  vivo: 'vivo',
+  iqoo: 'vivo',
+  motorola: 'motorola',
+  moto: 'motorola',
+  huawei: 'huawei',
+  honor: 'honor',
+  zte: 'zte',
+  nubia: 'zte',
+  redmagic: 'zte',
+  sony: 'sony',
+  asus: 'asus',
+  nokia: 'nokia',
+  infinix: 'infinix',
+  tecno: 'tecno',
+  meizu: 'meizu',
+  lenovo: 'lenovo',
+  sharp: 'sharp',
+};
+
+const BRAND_STRIP_RE = new RegExp(
+  `^(${Object.keys(BRAND_FAMILY_MAP).join('|')})\\s+`,
+);
+
+export function extractLeadingBrand(text: string): string | null {
+  const match = text.trim().match(/^([a-z0-9]+)/i);
+  if (!match) return null;
+  return BRAND_FAMILY_MAP[match[1].toLowerCase()] ?? null;
+}
+
+/**
+ * True when both query and matched device name start with known brands from
+ * different families (e.g. "Nothing A059P" vs "Samsung Galaxy A05").
+ * Sub-brands within the same family (Xiaomi/Redmi/Poco, Nothing/CMF,
+ * ZTE/Nubia/RedMagic, Vivo/iQOO, Motorola/Moto) never conflict.
+ */
+export function brandContradictsQuery(query: string, matchedDevice: string): boolean {
+  const qBrand = extractLeadingBrand(query);
+  if (!qBrand) return false;
+  const mBrand = extractLeadingBrand(matchedDevice);
+  if (!mBrand) return false;
+  return qBrand !== mBrand;
+}
+
+function payloadContradictsQuery(query: string, payload: SpecPayload): boolean {
+  return (
+    payloadContradictsCodeQuery(query, payload) ||
+    brandContradictsQuery(query, payload.matched_device)
+  );
+}
+
 const BUILTIN_MODEL_MAP: Record<string, string> = {
   'S928': 'Samsung Galaxy S24 Ultra', 'S926': 'Samsung Galaxy S24+', 'S921': 'Samsung Galaxy S24',
   'S918': 'Samsung Galaxy S23 Ultra', 'S916': 'Samsung Galaxy S23+', 'S911': 'Samsung Galaxy S23',
@@ -694,31 +759,36 @@ export async function discoverDeviceUrl(
 
   const cleanInput = inputQuery.trim();
   const candidateQueries: string[] = [];
+  const queryBrand = extractLeadingBrand(cleanInput);
+  const allowSamsungHeuristics = !queryBrand || queryBrand === 'samsung';
 
   const upperRaw = cleanInput.toUpperCase();
-  if (BUILTIN_MODEL_MAP[upperRaw]) {
-    candidateQueries.push(BUILTIN_MODEL_MAP[upperRaw]);
-  }
-  const strippedCode = upperRaw.replace(/^(?:SM-|GT-|SCH-|SGH-|SPH-)?([A-Z0-9]+)$/, '$1');
-  if (BUILTIN_MODEL_MAP[strippedCode]) {
-    candidateQueries.push(BUILTIN_MODEL_MAP[strippedCode]);
-  }
-  const trailingStrippedCode = strippedCode.replace(/(\d)[A-Z]+$/, '$1');
-  if (trailingStrippedCode !== strippedCode && BUILTIN_MODEL_MAP[trailingStrippedCode]) {
-    candidateQueries.push(BUILTIN_MODEL_MAP[trailingStrippedCode]);
-  }
+  if (allowSamsungHeuristics) {
+    if (BUILTIN_MODEL_MAP[upperRaw]) {
+      candidateQueries.push(BUILTIN_MODEL_MAP[upperRaw]);
+    }
+    const strippedCode = upperRaw.replace(/^(?:SM-|GT-|SCH-|SGH-|SPH-)?([A-Z0-9]+)$/, '$1');
+    if (BUILTIN_MODEL_MAP[strippedCode]) {
+      candidateQueries.push(BUILTIN_MODEL_MAP[strippedCode]);
+    }
+    const trailingStrippedCode = strippedCode.replace(/(\d)[A-Z]+$/, '$1');
+    if (trailingStrippedCode !== strippedCode && BUILTIN_MODEL_MAP[trailingStrippedCode]) {
+      candidateQueries.push(BUILTIN_MODEL_MAP[trailingStrippedCode]);
+    }
 
-  const samsungParsed = parseSamsungDynamic(cleanInput);
-  if (samsungParsed) {
-    candidateQueries.push(samsungParsed);
+    const samsungParsed = parseSamsungDynamic(cleanInput);
+    if (samsungParsed) {
+      candidateQueries.push(samsungParsed);
+    }
   }
 
   if (redis) {
     try {
       const lower = cleanInput.toLowerCase();
+      const brandStripped = lower.replace(BRAND_STRIP_RE, '');
       const keysToCheck = [
         `device:${lower}`,
-        `device:${lower.replace(/^(samsung|google|xiaomi|poco|redmi|oneplus|oppo|realme|motorola|apple)\s+/, '')}`,
+        `device:${brandStripped}`,
         `device:${lower.split('/')[0]}`,
         `device:${lower.replace(/^(sm-|gt-|sch-|sgh-|sph-)/, '')}`,
       ];
@@ -731,13 +801,12 @@ export async function discoverDeviceUrl(
           foundTranslation = true;
         }
       }
-      // Codename-only input with no dictionary entry yet: learn codenames
-      // from already-cached payloads once (marker-gated, singleflight),
-      // then retry the translation lookup before giving up to search tiers.
-      const codenameLike =
-        /^[A-Za-z0-9][A-Za-z0-9-]{2,19}$/.test(cleanInput.trim()) &&
-        /\d/.test(cleanInput) &&
-        /[A-Za-z]/.test(cleanInput);
+      // Codename-only input (or "<brand> <codename>") with no dictionary
+      // entry yet: learn codenames from already-cached payloads once
+      // (marker-gated, singleflight), then retry before search tiers.
+      const isCodenameToken = (s: string): boolean =>
+        /^[A-Za-z0-9][A-Za-z0-9-]{2,19}$/.test(s) && /\d/.test(s) && /[A-Za-z]/.test(s);
+      const codenameLike = isCodenameToken(cleanInput) || isCodenameToken(brandStripped);
       if (!foundTranslation && codenameLike) {
         await backfillModelCodes(redis).catch(() => 0);
         const retryVals = await redis.mget<(string | null)[]>(...uniqueKeys);
@@ -759,7 +828,9 @@ export async function discoverDeviceUrl(
     candidateQueries.push(cleanPunctuation);
   }
 
-  const unanchoredMatch = upperRaw.match(/([ASFGMEZT])(\d{2,3})[0-9A-Z]*/);
+  const unanchoredMatch = allowSamsungHeuristics
+    ? upperRaw.match(/\b([ASFGMEZT])(\d{2,3})[0-9A-Z]*\b/)
+    : null;
   if (unanchoredMatch) {
     const unanchoredParsed = samsungMarketName(unanchoredMatch[1], unanchoredMatch[2]);
     if (unanchoredParsed) candidateQueries.push(unanchoredParsed);
@@ -1341,10 +1412,10 @@ export async function writeSpecsCache(
   const dictCodes = matchedDevice ? extractModelCodes(payload.specifications) : [];
 
   const addUrlMapWrites = (pipe: ReturnType<Redis['pipeline']>): void => {
-    // Never bind a codename query to a payload whose own Misc codes say
-    // it is a different device; that binding would poison every later
-    // lookup for the code. The payload still files under its own devId.
-    if (searchQuery && !payloadContradictsCodeQuery(searchQuery, payload)) {
+    // Never bind a query to a payload whose Misc codes or brand contradict
+    // it; that binding would poison later lookups. The payload still files
+    // under its own devId.
+    if (searchQuery && !payloadContradictsQuery(searchQuery, payload)) {
       pipe.set(`url_map:${searchQuery.toLowerCase()}`, targetDeviceUrl, { ex: URL_MAP_TTL_SEC });
     }
     if (matchedDevice && matchedDevice.toLowerCase() !== searchQuery.toLowerCase()) {
@@ -1594,6 +1665,41 @@ export async function lookupSpecByModel(args: {
     await redis.set(codeMissKey, '1', { ex: 600 }).catch(() => {});
   };
 
+  // When heuristic discovery lands on a contradicting codename match (e.g.
+  // bare "A059P" -> Samsung Galaxy A05 with SM-A055F), retry once through
+  // GSMArena site search before giving up and stamping codemiss.
+  const trySiteSearchFallback = async (excludedUrl: string): Promise<SpecPayload | null> => {
+    if (args.signal.aborted || !isCodeLikeQuery(cleanInput)) return null;
+    const fallback = await discoverViaGsmarenaSearch(cleanInput, args.signal, { redis });
+    if (!fallback || !isValidTargetUrl(fallback.url) || fallback.url === excludedUrl) {
+      return null;
+    }
+    if (redis && !args.forceRefresh) {
+      const cached = await readCachedPayload(fallback.url);
+      if (cached.status === 'hit' && !payloadContradictsQuery(cleanInput, cached.payload)) {
+        await redis.set(urlMapKey, fallback.url, { ex: URL_MAP_TTL_SEC }).catch(() => {});
+        return cached.payload;
+      }
+    }
+    if (args.signal.aborted) return null;
+    const fallbackExtraction = await extractDeviceSpecs(fallback.url, args.signal, { redis });
+    if (!fallbackExtraction.specifications || !passesSanity(fallbackExtraction.specifications)) {
+      return null;
+    }
+    const fallbackPayload = buildSpecsPayload({
+      cleanInput,
+      matchedDeviceName: fallback.matchedName,
+      extraction: fallbackExtraction,
+      targetDeviceUrl: fallback.url,
+      suggestImage: fallback.image,
+      startedAt: startTime,
+    });
+    if (redis) {
+      await writeSpecsCache(redis, fallbackPayload, fallback.url);
+    }
+    return payloadContradictsQuery(cleanInput, fallbackPayload) ? null : fallbackPayload;
+  };
+
   try {
     if (redis && !args.forceRefresh) {
       try {
@@ -1606,9 +1712,9 @@ export async function lookupSpecByModel(args: {
             targetDeviceUrl = mapped;
             const cachedRead = await readCachedPayload(mapped);
             if (cachedRead.status === 'hit') {
-              if (payloadContradictsCodeQuery(cleanInput, cachedRead.payload)) {
-                // Poisoned codename binding: drop it and re-resolve from
-                // scratch instead of serving the wrong device's sheet.
+              if (payloadContradictsQuery(cleanInput, cachedRead.payload)) {
+                // Poisoned codename or brand binding: drop it and
+                // re-resolve from scratch instead of serving the wrong device.
                 await redis.del(urlMapKey).catch(() => {});
                 targetDeviceUrl = null;
               } else {
@@ -1663,7 +1769,7 @@ export async function lookupSpecByModel(args: {
               } else {
                 const polled = await readCachedPayload(polledUrl);
                 if (polled.status === 'hit') {
-                  if (payloadContradictsCodeQuery(cleanInput, polled.payload)) {
+                  if (payloadContradictsQuery(cleanInput, polled.payload)) {
                     await redis.del(urlMapKey).catch(() => {});
                     pollContradiction = true;
                     break;
@@ -1742,7 +1848,11 @@ export async function lookupSpecByModel(args: {
     if (redis && !args.forceRefresh) {
       const rechecked = await readCachedPayload(targetDeviceUrl);
       if (rechecked.status === 'hit') {
-        if (payloadContradictsCodeQuery(cleanInput, rechecked.payload)) {
+        if (payloadContradictsQuery(cleanInput, rechecked.payload)) {
+          if (payloadContradictsCodeQuery(cleanInput, rechecked.payload)) {
+            const fallbackHit = await trySiteSearchFallback(targetDeviceUrl);
+            if (fallbackHit) return { kind: 'hit', payload: fallbackHit };
+          }
           await redis.del(urlMapKey).catch(() => {});
           await noteCodeMiss();
           return { kind: 'miss', query: cleanInput, suggestions: await buildSuggestions() };
@@ -1778,7 +1888,11 @@ export async function lookupSpecByModel(args: {
       await writeSpecsCache(redis, payload, targetDeviceUrl);
     }
 
-    if (payloadContradictsCodeQuery(cleanInput, payload)) {
+    if (payloadContradictsQuery(cleanInput, payload)) {
+      if (payloadContradictsCodeQuery(cleanInput, payload)) {
+        const fallbackHit = await trySiteSearchFallback(targetDeviceUrl);
+        if (fallbackHit) return { kind: 'hit', payload: fallbackHit };
+      }
       if (redis) await redis.del(urlMapKey).catch(() => {});
       await noteCodeMiss();
       return { kind: 'miss', query: cleanInput, suggestions: await buildSuggestions() };
